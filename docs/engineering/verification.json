@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-28",
+  "frontendBaseline": "494f16c3376daa949ee7f148e36067460782295a",
+  "backendSuites": [
+    {
+      "name": "com.bandup.gateway.GatewaySecurityTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.775"
+    },
+    {
+      "name": "com.bandup.profile.ProfileIntegrationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "5.082"
+    },
+    {
+      "name": "com.bandup.profile.JwtValidationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.023"
+    }
+  ],
+  "backendTests": 8,
+  "composeAcceptance": [
+    "PASS local identity admin",
+    "PASS create disposable browser account",
+    "PASS FE login \u2192 onboarding \u2192 Settings save \u2192 reload persistence",
+    "PASS browser OIDC login, PKCE, token relay, CSRF and IdP logout",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS service account",
+    "PASS lookup learner role",
+    "PASS assign scoped test role",
+    "PASS issue real signed access token",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS service account",
+    "PASS lookup learner role",
+    "PASS assign scoped test role",
+    "PASS issue real signed access token",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS issue real signed access token",
+    "PASS anonymous denied",
+    "PASS invalid token denied",
+    "PASS wrong role denied by service",
+    "PASS JWT route through gateway",
+    "PASS second learner isolation",
+    "PASS persist preferences with CSRF",
+    "PASS stale revision rejected",
+    "PASS internal route blocked",
+    "PASS internal containers have no public ports",
+    "PASS database role isolation",
+    "PASS database/service restart recovery",
+    "PASS isolated foundation acceptance; no env files or paid providers used"
+  ],
+  "sourceScan": {
+    "tool": "Trivy 0.76.2",
+    "criticalVulnerabilities": 0,
+    "secretFindings": 0
+  },
+  "limitations": [
+    "No staging/production deployment",
+    "No paid provider calls",
+    "SMTP delivery/registration verification/reset email not exercised",
+    "Container release scan is a release gate, not claimed complete by source scan",
+    "M3\u2013M10 domain workflows are not implemented in this release"
+  ]
+}

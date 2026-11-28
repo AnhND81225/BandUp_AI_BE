@@ -1,0 +1,11 @@
+# BandUp AI agent instructions
+
+Read [docs/MASTER.md](docs/MASTER.md) first. It is the navigation entry point, not a giant context dump. Select exactly one milestone and read its required documents. Read nearest existing repository instructions before edits. If this file already exists, merge these project-specific directions rather than overwriting existing instructions.
+
+Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engineering/AGENT-WORKFLOW.md). Ponytail full governs implementation, without weakening security/env policy. User approved implementation of the M0–M10 plan; this authorizes sequential work within that scope, not direct main pushes, merges or production deployment. Do not read/write secret-bearing `.env` files. Existing provider keys will be configured by the user for staging; no live paid calls in CI. Deepgram is the approved Speaking STT provider; OpenAI remains the text evaluation/conversation provider.
+
+- Do not implement future milestones or silently change architecture/contract.
+- Keep gateway and service authorization, per-service DB ownership, versioned API/event schemas, and Flyway migration boundaries. No secrets, production data, or live paid AI in deterministic tests.
+- Preserve existing design/screens. Do not replace failing data calls with fake success.
+- Verify actual code before claiming tests pass; report commands, evidence, blockers and changed files.
+- Update docs/engineering/STATUS.md and applicable spec. Stop for missing prerequisites. Human approval required before next milestone or risky PR merge/deploy.

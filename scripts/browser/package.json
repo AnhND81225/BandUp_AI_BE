@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {"check": "node login.mjs"},
+  "devDependencies": {"playwright": "1.59.1"}
+}

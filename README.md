@@ -1,2 +1,53 @@
-# BandUp_AI_BE
-BandUp AI Java backend: authenticated IELTS learning services
+# BandUp AI Backend
+
+Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the approved BandUp M0–M10 plan.
+
+## Current implementation
+
+Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives on the paired `codex/backend-integration` branch of AnhND81225/BandUp_AI_FE.
+
+Content, Practice, Assessment, AI Tutor, adaptive learning, RAG and audio are later milestones and are not advertised as implemented. OpenAI text and Deepgram STT keys will be supplied by the owner at staging setup. No paid provider or secret env file is needed for local verification.
+
+## Verify
+
+Requires JDK 21, Docker Engine/Compose, Node 24+ and Python 3. Run from repository root:
+
+```sh
+./mvnw -B verify
+python3 scripts/check-secret-boundaries.py
+npm ci --ignore-scripts --prefix scripts/browser
+npx --prefix scripts/browser playwright install chromium
+python3 scripts/local-check.py
+```
+
+On macOS, the browser smoke uses an installed Google Chrome automatically; on CI it uses installed Playwright Chromium. The acceptance stack uses random, memory-only local test passwords and a randomly named Compose project. It never loads `.env`, never contacts paid providers, and removes only its own disposable containers/volume when finished. Ports 8080 and 8081 must be free.
+
+For full local FE acceptance, place the paired FE checkout alongside this repo, install its npm dependencies, then run:
+
+```sh
+python3 scripts/local-check.py --frontend
+```
+
+That builds the FE, runs its server on a temporary loopback port, and checks hosted login → onboarding → Settings save → reload → logout, plus backend isolation/recovery checks. Ordinary scripts never delete persistent deployment volumes.
+
+## Development and staging
+
+The operator supplies runtime variables using the environment or secret manager, following `.env.example` (blank secret placeholders only). This repo does not create/read/write secret-bearing env files. Start an operator-configured local stack with:
+
+```sh
+docker compose --env-file /dev/null -f infra/compose.yaml up -d --build --wait
+```
+
+Local HTTP requires an explicit `SESSION_COOKIE_SECURE=false`; staging/prod requires HTTPS and secure cookies. BFF and Keycloak origins must match registered redirects exactly. Domain services, Redis and PostgreSQL have no host-published ports. Keycloak registration/email verification/reset requires operator-configured SMTP; SMTP delivery is not claimed verified by the local preverified test account.
+
+Staging inputs: VPS/SSH access, app/identity DNS names, TLS, SMTP, private registry pull access and backup destination. None is provisioned by this change. The manually dispatched image workflow builds/tests/scans before GHCR publication. `scripts/deploy-staging.sh` consumes pre-injected runtime variables and prebuilt commit-tagged images; it does not source an env file. Apply `infra/compose.staging.yaml` with the core file, using `infra/nginx.conf.example` as the reverse-proxy template. No production deployment, automatic merge or real provider call is performed.
+
+## Contracts, migrations and handoff
+
+- Implemented contract: `contracts/openapi/profile-v1.json`.
+- Planned first writing slice: `contracts/openapi/writing-v1.draft.json` (not implemented).
+- Navigation: [docs/MASTER.md](docs/MASTER.md).
+- Evidence and remaining work: [docs/engineering/STATUS.md](docs/engineering/STATUS.md).
+- Development/security boundaries: [AGENTS.md](AGENTS.md) and [ADL + ponytail](docs/engineering/AGENT-WORKFLOW.md).
+
+Existing databases: PostgreSQL init SQL only provisions new empty volumes. V1/V2 are additive service-owned migrations. Do not edit applied migrations or run deployment `down --volumes`. Back out app images only when the previous version remains compatible; test backup/restore before any real pilot.

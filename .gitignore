@@ -1,0 +1,16 @@
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+**/target/
+.idea/
+.DS_Store
+*.log
+*.pem
+*.key
+*.p12
+*.jks
+.secrets/
+work/
+node_modules/
+**/node_modules/
