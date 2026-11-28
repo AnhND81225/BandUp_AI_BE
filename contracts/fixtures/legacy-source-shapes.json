@@ -1,0 +1,58 @@
+{
+  "evidence": "Static source inspection only, no live Gemini call or provider result captured",
+  "commit": "494f16c3376daa949ee7f148e36067460782295a",
+  "endpoints": {
+    "coach": {
+      "requestFields": [
+        "context",
+        "question",
+        "learnerProfile"
+      ],
+      "responseFields": [
+        "reply"
+      ]
+    },
+    "writing-check": {
+      "requestFields": [
+        "prompt",
+        "essay",
+        "targetBand",
+        "taskType"
+      ],
+      "responseFields": [
+        "estimatedBand",
+        "summary",
+        "taskResponse",
+        "coherence",
+        "lexical",
+        "grammar",
+        "issues"
+      ]
+    },
+    "speaking-reply": {
+      "requestFields": [
+        "part",
+        "cueCard",
+        "learnerTurn",
+        "mode"
+      ],
+      "responseFields": [
+        "examinerReply",
+        "strengthTag",
+        "coachTip"
+      ]
+    },
+    "revision-check": {
+      "requestFields": [
+        "original",
+        "revision",
+        "goal"
+      ],
+      "responseFields": [
+        "passed",
+        "title",
+        "feedback"
+      ]
+    }
+  }
+}
