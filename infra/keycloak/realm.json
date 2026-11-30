@@ -28,6 +28,10 @@
       "name": "bandup-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
       "consentRequired": false,
       "config": {"included.custom.audience":"bandup-api", "id.token.claim":"false", "access.token.claim":"true"}
+    }, {
+      "name": "bandup-bff-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+      "consentRequired": false,
+      "config": {"included.client.audience":"bandup-bff", "id.token.claim":"false", "access.token.claim":"true"}
     }]
   }]
 }

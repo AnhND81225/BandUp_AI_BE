@@ -1,46 +1,207 @@
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { createInterface } from "node:readline";
 
-let input = "";
-for await (const chunk of process.stdin) input += chunk;
-const { origin, username, password, ui } = JSON.parse(input);
+const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+const { origin, username, password, ui, identity, adminToken, mailSink } = JSON.parse((await lines.next()).value);
 const browser = await chromium.launch({ headless: true, ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
-try {
-  const context = await browser.newContext();
+const admin = async (path, method = "GET", data) => {
+  const response = await fetch(`${identity}/admin/realms/bandup${path}`, { method,
+    headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
+  assert.ok(response.ok, `Test admin operation failed: HTTP ${response.status}`);
+  return response.status === 204 ? undefined : response.json();
+};
+const profile = async context => {
+  const response = await context.request.get(`${origin}/api/v1/profile/me`);
+  if (response.status() !== 200) {
+    const problem = await response.json().catch(() => ({}));
+    const code = /^[A-Z_]+$/.test(problem.code) ? problem.code : "UNKNOWN";
+    throw new Error(`BFF token relay HTTP ${response.status()}; code ${code}`);
+  }
+  return response.json();
+};
+async function login(context, name, secret) {
   const page = await context.newPage();
   await page.goto(`${origin}/oauth2/authorization/bandup`);
-  await page.locator("#username").fill(username);
-  await page.locator("#password").fill(password);
+  await page.locator("#username").fill(name);
+  await page.locator("#password").fill(secret);
   await page.locator("#kc-login").click();
   await page.waitForURL(url => url.origin === origin, { timeout: 30000 });
   const session = await context.request.get(`${origin}/api/v1/auth/session`);
-  if (!(await session.json()).authenticated) throw new Error("OIDC login did not establish session");
-  const profile = await context.request.get(`${origin}/api/v1/profile/me`);
-  if (profile.status() !== 200) throw new Error(`BFF token relay failed: HTTP ${profile.status()}`);
+  if (!(await session.json()).authenticated) throw new Error(`Login returned path ${new URL(page.url()).pathname}; session HTTP ${session.status()}`);
+  return page;
+}
+async function actionLink(email, after) {
+  for (let i = 0; i < 40; i++) {
+    const messages = await (await fetch(`${mailSink}/messages`)).json();
+    for (const entry of messages.slice(after).reverse()) {
+      const message = Buffer.from(entry, "base64").toString().replace(/=\r?\n/g, "").replace(/=3D/gi, "=");
+      if (!message.includes(email)) continue;
+      const link = message.match(/https?:\/\/[^<>\s"']+\/login-actions\/action-token\?[^<>\s"']+/)?.[0];
+      if (link) return link.replaceAll("&amp;", "&");
+    }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error("Test email action did not arrive");
+}
+const messageCount = async () => (await (await fetch(`${mailSink}/messages`)).json()).length;
+async function logout(context, page, throughUi = false) {
+  assert.equal((await context.request.post(`${origin}/api/v1/auth/logout`)).status(), 403, "Missing-CSRF logout must be denied");
+  if (throughUi) {
+    await page.goto(`${origin}/#settings`);
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.waitForURL(url => url.origin === origin && url.pathname === "/" && url.hash === "");
+    assert.equal((await (await context.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false, "Logout left BFF session authenticated");
+    return;
+  }
+  const csrf = await (await context.request.get(`${origin}/api/v1/auth/csrf`)).json();
+  const response = await context.request.post(`${origin}/api/v1/auth/logout`, { form: { _csrf: csrf.token }, maxRedirects: 0 });
+  assert.ok([302, 303].includes(response.status()));
+  assert.ok(response.headers().location?.includes("/protocol/openid-connect/logout"));
+  await page.goto(response.headers().location);
+  assert.equal((await (await context.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false, "Logout left BFF session authenticated");
+}
+let phase = "initial login";
+try {
+  const context = await browser.newContext();
+  const page = await login(context, username, password);
+  const cookie = (await context.cookies()).find(cookie => cookie.name === "SESSION");
+  assert.ok(cookie?.httpOnly); assert.equal(cookie.sameSite, "Lax");
+  phase = "initial profile";
+  const initial = await profile(context);
+  assert.equal(initial.onboardingStatus, "INCOMPLETE");
+  assert.equal(initial.officialScore, null);
   if (ui) {
+    phase = "UI onboarding skip";
     await page.waitForURL("**/#onboarding");
-    for (let i=0;i<4;i++) await page.getByRole("button",{name:"Next Step",exact:true}).click();
-    await page.getByRole("button",{name:"Start Diagnostic",exact:true}).click();
+    await page.getByRole("button", { name: "Skip setup", exact: true }).click();
+    await page.waitForURL("**/#today");
+    await page.reload();
+    await page.getByRole("button", { name: "Continue setup", exact: true }).waitFor();
+    assert.equal((await profile(context)).onboardingStatus, "INCOMPLETE");
+    await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+    phase = "UI complete onboarding";
+    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next Step", exact: true }).click();
+    await page.getByRole("button", { name: "Start Diagnostic", exact: true }).click();
     await page.waitForURL("**/#diagnostic");
+    phase = "UI Settings save";
     await page.goto(`${origin}/#settings`);
     await page.locator("#set-name").fill("Browser verified learner");
-    await page.getByRole("button",{name:"Save Changes",exact:true}).click();
-    await page.getByText("Preferences saved",{exact:true}).waitFor();
+    await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await page.getByText("Preferences saved", { exact: true }).waitFor();
     await page.reload();
     await page.locator("#set-name").waitFor();
-    if (await page.locator("#set-name").inputValue() !== "Browser verified learner") throw new Error("Settings did not survive reload");
-    console.log("PASS FE login → onboarding → Settings save → reload persistence");
+    assert.equal(await page.locator("#set-name").inputValue(), "Browser verified learner");
+    await page.goto(`${origin}/#writing-studio`);
+    await page.locator("#essay-editor").fill("private first-account draft");
+    await page.waitForFunction(() => Object.values(localStorage).includes("private first-account draft"));
+    console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
-  const denied = await context.request.post(`${origin}/api/v1/auth/logout`);
-  if (denied.status() !== 403) throw new Error("Unsafe browser request without CSRF was accepted");
-  const csrf = await (await context.request.get(`${origin}/api/v1/auth/csrf`)).json();
-  const logout = await context.request.post(`${origin}/api/v1/auth/logout`, { form: { _csrf: csrf.token }, maxRedirects: 0 });
-  if (![302,303].includes(logout.status())) throw new Error(`OIDC logout did not redirect: HTTP ${logout.status()}`);
-  const location = logout.headers().location;
-  if (!location?.includes("/protocol/openid-connect/logout")) throw new Error("Logout omitted IdP end-session");
-  await page.goto(location);
-  const after = await context.request.get(`${origin}/api/v1/auth/session`);
-  if ((await after.json()).authenticated) throw new Error("Logout left session authenticated");
-  console.log("PASS browser OIDC login, PKCE, token relay, CSRF and IdP logout");
+  phase = "second device login";
+  const device = await browser.newContext();
+  const devicePage = await login(device, username, password);
+  assert.equal((await profile(device)).ownerId, initial.ownerId);
+  assert.equal((await profile(device)).name, (await profile(context)).name);
+  // Token lifespan is shortened only in the disposable realm; this crosses actual expiry.
+  await new Promise(resolve => setTimeout(resolve, 17000));
+  await profile(context);
+  console.log("PASS two-device profile persistence and refresh after access-token expiry");
+  console.log("READY gateway restart");
+  await lines.next();
+  phase = "session after gateway restart";
+  await profile(context);
+  console.log("PASS Redis-backed BFF session and authorized client survive gateway restart");
+  phase = "FE logout and independent second device";
+  await logout(context, page, ui);
+  await profile(device);
+  phase = "hosted password change";
+  await devicePage.goto(`${origin}/oauth2/authorization/bandup?action=password`);
+  await devicePage.locator("#password-new").fill(password + "changed");
+  await devicePage.locator("#password-confirm").fill(password + "changed");
+  await devicePage.locator('#kc-passwd-update-form [name="login"]').click();
+  await devicePage.waitForURL(url => url.origin === origin);
+  const fresh = await browser.newContext();
+  await login(fresh, username, password + "changed");
+  console.log("PASS hosted password change, independent device sessions and CSRF/IdP logout");
+
+  phase = "hosted registration";
+  const registration = await browser.newContext();
+  const registerPage = await registration.newPage();
+  const email = `registered-${Date.now()}@example.invalid`;
+  const newPassword = password + "registered";
+  const count = await messageCount();
+  await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
+  await registerPage.getByRole("link", { name: "Register", exact: true }).click();
+  phase = "registration email";
+  await registerPage.locator("#email").fill(email);
+  for (const [field, value] of [["firstName", "Registered"], ["lastName", "Learner"]]) {
+    const input = registerPage.locator(`[name="${field}"]`);
+    if (await input.count()) await input.fill(value);
+  }
+  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
+  await registerPage.getByText(/verify your email|email verification/i).first().waitFor();
+  assert.equal((await (await registration.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false);
+  phase = "email verification";
+  await registerPage.goto(await actionLink(email, count));
+  // Keycloak 26.8 verifies the email before collecting a new account's password.
+  phase = "registration password after verified email";
+  await registerPage.locator("#password-new").fill(newPassword);
+  await registerPage.locator("#password-confirm").fill(newPassword);
+  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
+  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
+  const registered = await profile(registration);
+  const users = await admin(`/users?email=${encodeURIComponent(email)}&exact=true`);
+  assert.equal(users.length, 1);
+  assert.equal(users[0].emailVerified, true);
+  const roles = await admin(`/users/${users[0].id}/role-mappings/realm/composite`);
+  assert.deepEqual(roles.filter(r => ["LEARNER", "ADMIN", "CONTENT_AUTHOR", "CONTENT_REVIEWER"].includes(r.name)).map(r => r.name), ["LEARNER"]);
+  assert.equal(registered.name, ""); assert.equal(registered.onboardingStatus, "INCOMPLETE");
+  await logout(registration, registerPage);
+  phase = "password reset";
+  const resetCount = await messageCount();
+  await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
+  await registerPage.getByRole("link", { name: /forgot password/i }).click();
+  await registerPage.locator("#username").fill(email);
+  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
+  await registerPage.goto(await actionLink(email, resetCount));
+  await registerPage.locator("#password-new").fill(newPassword + "reset");
+  await registerPage.locator("#password-confirm").fill(newPassword + "reset");
+  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
+  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
+  const resetDevice = await browser.newContext();
+  const resetPage = await login(resetDevice, email, newPassword + "reset");
+  assert.equal((await profile(resetDevice)).ownerId, registered.ownerId);
+  if (ui) {
+    // Exercise the rendered editor, independently of the storage key implementation.
+    await login(context, email, newPassword + "reset");
+    await page.goto(`${origin}/#onboarding`);
+    await page.reload();
+    await page.getByRole("button", {name:"Skip setup",exact:true}).click();
+    await page.waitForURL("**/#today");
+    await page.goto(`${origin}/#writing-studio`);
+    await page.locator("#essay-editor").waitFor();
+    assert.notEqual(await page.locator("#essay-editor").inputValue(), "private first-account draft");
+    assert.equal(await page.evaluate(() => Object.values(localStorage).includes("private first-account draft")), true);
+    console.log("PASS same-browser account switch retains owner draft without cross-account display");
+  }
+  console.log("PASS hosted registration → email verification → LEARNER-only provisioning → password reset");
+  phase = "disabled account";
+  await admin(`/users/${users[0].id}`, "PUT", { enabled: false });
+  assert.equal((await resetDevice.request.get(`${origin}/api/v1/profile/me`)).status(), 401);
+  if (ui) {
+    await resetPage.goto(`${origin}/#settings`);
+    await resetPage.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await resetPage.getByRole("button", { name: "Sign in / Create account", exact: true }).waitFor();
+    assert.equal(await resetPage.locator("#set-name").count(), 0);
+  }
+  console.log("PASS disabled account denied immediately at BFF and protected UI cleared");
+} catch (error) {
+  const failedPage = browser.contexts().at(-1)?.pages().at(-1);
+  const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
+  console.log(`FAIL form field IDs: ${fields}`);
+  console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
+  process.exitCode = 1;
 } finally {
   await browser.close();
+  process.stdin.destroy();
 }

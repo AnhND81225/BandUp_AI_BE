@@ -46,8 +46,8 @@ Read only the selected milestone, required linked specs, and applicable reposito
 | Next | Milestone | Exit demo |
 |---|---|---|
 |  | [M0 — Audit Contracts](milestones/M0-AUDIT-CONTRACTS.md) | Verified FE baseline and agreed API contracts |
-| → | [M1 — Engineering Foundation](milestones/M1-ENGINEERING-FOUNDATION.md) | One-command local stack + authenticated smoke + CI |
-|  | [M2 — Auth Profile](milestones/M2-AUTH-PROFILE.md) | Login, roles, ownership, persisted onboarding |
+|  | [M1 — Engineering Foundation](milestones/M1-ENGINEERING-FOUNDATION.md) | One-command local stack + authenticated smoke + CI |
+| → | [M2 — Auth Profile](milestones/M2-AUTH-PROFILE.md) | Login, roles, ownership, persisted onboarding |
 |  | [M3 — Content](milestones/M3-CONTENT.md) | Published real writing task |
 |  | [M4 — Practice](milestones/M4-PRACTICE.md) | Persisted immutable submission and outbox |
 |  | [M5 — Openai Assessment](milestones/M5-OPENAI-ASSESSMENT.md) | OpenAI rubric feedback and evidence |
@@ -55,7 +55,7 @@ Read only the selected milestone, required linked specs, and applicable reposito
 |  | [M7 — Knowledge Rag](milestones/M7-KNOWLEDGE-RAG.md) | Approved source retrieval/grounded tutor |
 |  | [M8 — Fe Integration](milestones/M8-FE-INTEGRATION.md) | Complete real-data FE writing loop |
 |  | [M9 — Production](milestones/M9-PRODUCTION.md) | Secure observable writing pilot with restore |
-| → | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Real speaking, reading, listening, exam and SRS |
+|  | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Real speaking, reading, listening, exam and SRS |
 
 ## Working rules
 1. Read root AGENTS.md (merge with repository-specific instructions if already present), this index, selected milestone and linked specs.

@@ -50,6 +50,22 @@ class SecurityConfig {
         source.registerCorsConfiguration("/**", cors);
         var resolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
+        var passwordResolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
+        passwordResolver.setAuthorizationRequestCustomizer(request -> {
+            OAuth2AuthorizationRequestCustomizers.withPkce().accept(request);
+            request.additionalParameters(parameters -> parameters.put("kc_action", "UPDATE_PASSWORD"));
+        });
+        var actions = new org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver() {
+            private boolean password(org.springframework.web.server.ServerWebExchange exchange) {
+                return "password".equals(exchange.getRequest().getQueryParams().getFirst("action"));
+            }
+            public reactor.core.publisher.Mono<org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest> resolve(org.springframework.web.server.ServerWebExchange exchange) {
+                return (password(exchange) ? passwordResolver : resolver).resolve(exchange);
+            }
+            public reactor.core.publisher.Mono<org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest> resolve(org.springframework.web.server.ServerWebExchange exchange, String registration) {
+                return (password(exchange) ? passwordResolver : resolver).resolve(exchange, registration);
+            }
+        };
         return http.cors(c -> c.configurationSource(source))
             .csrf(c -> c.csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
@@ -59,7 +75,7 @@ class SecurityConfig {
                 .pathMatchers("/api/v1/**").authenticated().anyExchange().denyAll())
             .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401))
                 .accessDeniedHandler((exchange, error) -> problems.respond(exchange,403)))
-            .oauth2Login(o -> o.authorizationRequestResolver(resolver))
+            .oauth2Login(o -> o.authorizationRequestResolver(actions))
             .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
                 .authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401)))
             .logout(l -> l.logoutUrl("/api/v1/auth/logout").logoutSuccessHandler(logout)).build();

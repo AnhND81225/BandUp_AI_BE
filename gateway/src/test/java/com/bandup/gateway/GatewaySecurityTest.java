@@ -38,4 +38,12 @@ class GatewaySecurityTest {
                 org.assertj.core.api.Assertions.assertThat(location).contains("code_challenge=", "code_challenge_method=S256", "redirect_uri=http://localhost:3000/login/oauth2/code/bandup");
             });
     }
+    @Test void passwordChangeUsesHostedRequiredActionWithPkceAndCorsRejectsOtherOrigin() {
+        client.get().uri("/oauth2/authorization/bandup?action=password").exchange().expectStatus().is3xxRedirection()
+            .expectHeader().value("Location", location -> org.assertj.core.api.Assertions.assertThat(location)
+                .contains("kc_action=UPDATE_PASSWORD", "code_challenge_method=S256"));
+        client.options().uri("/api/v1/profile/preferences").header("Origin", "https://evil.example")
+            .header("Access-Control-Request-Method", "PATCH").exchange().expectStatus().isForbidden();
+    }
+
 }

@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-01",
+  "milestone": "M2",
+  "state": "READY_FOR_REVIEW",
+  "gate": "Stop before M2 merge/deploy and M3 until owner approval",
+  "m1Merged": {
+    "backend": "e7ab6a9961e670109a63ecb2e1a379d913d4f5ff",
+    "frontend": "26c0b5f2dc7c3a26f4bc01207b2ad9da7ec063d4"
+  },
+  "backendSuites": [
+    {
+      "name": "com.bandup.gateway.ActiveSessionFilterTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.bandup.gateway.GatewaySecurityTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.bandup.profile.JwtValidationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.bandup.profile.ProfileIntegrationTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "backendTests": 15,
+  "frontendTests": 17,
+  "contracts": {
+    "files": 3,
+    "errors": 0,
+    "warnings": 9,
+    "implementedVersion": "1.2.0"
+  },
+  "composeAcceptance": [
+    "PASS FE skip persists incomplete → complete onboarding → Settings save → reload",
+    "PASS two-device profile persistence and refresh after access-token expiry",
+    "PASS Redis-backed BFF session and authorized client survive gateway restart",
+    "PASS hosted password change, independent device sessions and CSRF/IdP logout",
+    "PASS same-browser account switch retains owner draft without cross-account display",
+    "PASS hosted registration → email verification → LEARNER-only provisioning → password reset",
+    "PASS disabled account denied immediately at BFF and protected UI cleared",
+    "PASS remove implicit roles from test identity",
+    "PASS ADMIN alone cannot read private learner profile",
+    "PASS CONTENT_REVIEWER alone cannot read private learner profile",
+    "PASS CONTENT_AUTHOR alone cannot read private learner profile",
+    "PASS anonymous denied",
+    "PASS invalid token denied",
+    "PASS wrong role denied by service",
+    "PASS JWT route through gateway",
+    "PASS traced gateway/profile request",
+    "PASS W3C trace propagation and structured redacted service logging",
+    "PASS second learner isolation",
+    "PASS persist preferences with CSRF",
+    "PASS stale revision rejected",
+    "PASS internal route blocked",
+    "PASS internal containers have no public ports",
+    "PASS database role isolation",
+    "PASS database outage returns explicit 503",
+    "PASS readiness reflects DB outage while process liveness stays healthy",
+    "PASS database/service restart recovery",
+    "PASS isolated foundation acceptance; no env files or paid providers used"
+  ],
+  "sourceScans": [
+    {
+      "repository": "be",
+      "criticalVulnerabilities": 0,
+      "secretFindings": 0
+    },
+    {
+      "repository": "fe",
+      "criticalVulnerabilities": 0,
+      "secretFindings": 0
+    }
+  ],
+  "remoteCI": "See paired M2 PR checks for exact latest head; not inferred from local tests",
+  "limitations": [
+    "No staging/production deployment or paid provider call",
+    "Real SMTP/TLS, image scans and operational release gates remain",
+    "No secret env-file edit or provider key access",
+    "Local preview drafts remain browser storage; durable server practice drafts are M4",
+    "Private branch protection unavailable under current plan",
+    "No M3 implementation or proposed business policy activation"
+  ]
+}
