@@ -12,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/profile")
@@ -53,7 +52,8 @@ class ProfileController {
             .param("minutes", p.dailyMinutes()).param("interests", json(p.interests()))
             .param("level", p.currentLevel()==null ? "Not sure yet" : p.currentLevel())
             .param("owner", owner).param("revision", p.expectedRevision()).update();
-        if (changed == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Reload the latest preferences");
+        if (changed == 0) throw new ProfileProblem(HttpStatus.CONFLICT, "PROFILE_REVISION_CONFLICT",
+            "Your settings changed in another session. Reload the latest preferences before saving.", null);
         return read(owner);
     }
 
@@ -62,7 +62,8 @@ class ProfileController {
     Map<String, Object> complete(@AuthenticationPrincipal Jwt jwt) {
         ensure(jwt.getSubject());
         var p = read(jwt.getSubject());
-        if (((String)p.get("name")).isBlank()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Set preferences before completing onboarding");
+        if (((String)p.get("name")).isBlank()) throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED",
+            "Enter your name and save preferences before completing onboarding.", "name");
         db.sql("UPDATE learner_preference SET onboarding_completed_at=COALESCE(onboarding_completed_at,now()) WHERE owner_id=:owner")
             .param("owner", jwt.getSubject()).update();
         return read(jwt.getSubject());
@@ -83,12 +84,19 @@ class ProfileController {
         return p;
     }
     static void validate(Preferences p) {
-        try { ZoneId.of(p.timezone()); } catch (java.time.DateTimeException ex) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid timezone"); }
-        if (!List.of("Academic", "General Training").contains(p.examTrack()) || !List.of(5,15,30,60).contains(p.dailyMinutes())
-            || p.targetBand()*2 != Math.rint(p.targetBand()*2) || p.officialScore()!=null && p.officialScore()*2 != Math.rint(p.officialScore()*2))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid preference value");
+        try { ZoneId.of(p.timezone()); } catch (java.time.DateTimeException ex) {
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose a valid timezone before saving.", "timezone");
+        }
+        if (!List.of("Academic", "General Training").contains(p.examTrack()))
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose Academic or General Training.", "examTrack");
+        if (!List.of(5,15,30,60).contains(p.dailyMinutes()))
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose 5, 15, 30 or 60 study minutes.", "dailyMinutes");
+        if (p.targetBand()*2 != Math.rint(p.targetBand()*2))
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_TARGET_BAND_INVALID", "Enter a target band from 0 to 9 in half-band steps.", "targetBand");
+        if (p.officialScore()!=null && p.officialScore()*2 != Math.rint(p.officialScore()*2))
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Enter a self-reported score in half-band steps, or leave it empty.", "officialScore");
         if (p.examDate()!=null && p.examDate().isBefore(LocalDate.now(ZoneId.of(p.timezone()))))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Exam date must not be in the past");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_EXAM_DATE_INVALID", "Choose today or a future date, or select Not booked.", "examDate");
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); }

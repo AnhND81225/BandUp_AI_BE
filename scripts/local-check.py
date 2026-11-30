@@ -48,7 +48,11 @@ def request(method, url, data=None, token=None, form=False, extra_headers=None):
             raw = r.read()
             return r.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
-        return e.code, None
+        try:
+            body = json.loads(e.read())
+        except (ValueError, UnicodeError):
+            body = None
+        return e.code, body
 
 def expect(status, result, label):
     if result[0] != status:
@@ -128,8 +132,15 @@ def smoke():
     print('PASS database role isolation',flush=True)
     compose('stop','postgres',capture=True)
     started = time.monotonic()
-    expect(503,request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
+    failure = expect(503,request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
+    assert failure['code']=='SERVICE_TEMPORARILY_UNAVAILABLE' and failure['action']=='RETRY_REQUEST'
+    assert failure['traceId'] and failure['retryable'] is True, 'Outage recovery metadata is missing'
     assert time.monotonic()-started < 8, 'Dependency failure was not bounded'
+    for probe, expected in [('readiness','503'),('liveness','200')]:
+        result = compose('exec','-T','learning-profile-service','curl','--silent','--max-time','8',
+            '--output','/dev/null','--write-out','%{http_code}',f'http://localhost:8085/actuator/health/{probe}',capture=True)
+        assert result.stdout.decode() == expected, f'Unexpected {probe} status during database outage'
+    print('PASS readiness reflects DB outage while process liveness stays healthy',flush=True)
     compose('restart','learning-profile-service','postgres',capture=True)
     for _ in range(60):
         try:

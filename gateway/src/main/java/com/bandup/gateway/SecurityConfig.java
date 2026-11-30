@@ -1,14 +1,9 @@
 package com.bandup.gateway;
 
-import java.net.URI;
 import java.util.List;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.client.oidc.web.server.logout.OidcClientInitiatedServerLogoutSuccessHandler;
@@ -26,8 +21,6 @@ import org.springframework.security.web.server.csrf.CookieServerCsrfTokenReposit
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
-import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
 
 @Configuration
 @org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
@@ -44,7 +37,7 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityWebFilterChain security(ServerHttpSecurity http, ReactiveClientRegistrationRepository registrations,
+    SecurityWebFilterChain security(ServerHttpSecurity http, ReactiveClientRegistrationRepository registrations, ProblemHandler problems,
                                    @Value("${bandup.public-origin}") String origin) {
         var logout = new OidcClientInitiatedServerLogoutSuccessHandler(registrations);
         logout.setPostLogoutRedirectUri(origin);
@@ -64,19 +57,12 @@ class SecurityConfig {
                 .pathMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/auth/session", "/api/v1/auth/csrf", "/oauth2/**", "/login/**").permitAll()
                 .pathMatchers("/internal/**", "/actuator/**").denyAll()
                 .pathMatchers("/api/v1/**").authenticated().anyExchange().denyAll())
-            .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problem(exchange, 401, "Authentication required"))
-                .accessDeniedHandler((exchange, error) -> problem(exchange, 403, "Access denied")))
+            .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401))
+                .accessDeniedHandler((exchange, error) -> problems.respond(exchange,403)))
             .oauth2Login(o -> o.authorizationRequestResolver(resolver))
             .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
-                .authenticationEntryPoint((exchange, error) -> problem(exchange, 401, "Invalid access token")))
+                .authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401)))
             .logout(l -> l.logoutUrl("/api/v1/auth/logout").logoutSuccessHandler(logout)).build();
     }
 
-    static Mono<Void> problem(ServerWebExchange exchange, int status, String title) {
-        var response = exchange.getResponse();
-        response.setStatusCode(HttpStatus.valueOf(status));
-        response.getHeaders().setContentType(MediaType.APPLICATION_PROBLEM_JSON);
-        var body = "{\"type\":\"about:blank\",\"title\":\"" + title + "\",\"status\":" + status + "}";
-        return response.writeWith(Mono.just(response.bufferFactory().wrap(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
-    }
 }

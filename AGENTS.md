@@ -2,7 +2,7 @@
 
 Read [docs/MASTER.md](docs/MASTER.md) first. It is the navigation entry point, not a giant context dump. Select exactly one milestone and read its required documents. Read nearest existing repository instructions before edits. If this file already exists, merge these project-specific directions rather than overwriting existing instructions.
 
-Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engineering/AGENT-WORKFLOW.md). Ponytail full governs implementation, without weakening security/env policy. User approved implementation of the M0–M10 plan; this authorizes sequential work within that scope, not direct main pushes, merges or production deployment. Do not read/write secret-bearing `.env` files. Existing provider keys will be configured by the user for staging; no live paid calls in CI. Deepgram is the approved Speaking STT provider; OpenAI remains the text evaluation/conversation provider.
+Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engineering/AGENT-WORKFLOW.md). Ponytail full governs implementation, without weakening security/env policy. User requires exactly one milestone at a time. Current target is M1: complete verification, stop and report, then wait for explicit approval before M2. Existing experimental Auth/Profile code is a preview, not an approved M2 completion. No direct main pushes, merges or production deployment. Do not read/write secret-bearing `.env` files. Existing provider keys will be configured by the user for staging; no live paid calls in CI. Deepgram is the approved Speaking STT provider; OpenAI remains the text evaluation/conversation provider.
 
 - Do not implement future milestones or silently change architecture/contract.
 - Keep gateway and service authorization, per-service DB ownership, versioned API/event schemas, and Flyway migration boundaries. No secrets, production data, or live paid AI in deterministic tests.
@@ -11,3 +11,5 @@ Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engine
 - Update docs/engineering/STATUS.md and applicable spec. Stop for missing prerequisites. Human approval required before next milestone or risky PR merge/deploy.
 
 Resume authorization (30/11/2026): user requested pushing the project to GitHub and continuing implementation after the M0 stop. Resume the M1 foundation and verification on feature branches. Prior M0 stop notices are historical; security/env boundaries, no direct main pushes, and no merge/deployment without explicit instruction remain in force.
+
+Latest checkpoint rule (30/11/2026): finish M1 only, report results, then STOP until the user approves the next milestone. Do not treat earlier broad resume wording as automatic authorization for M2–M10.

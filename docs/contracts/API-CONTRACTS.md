@@ -85,3 +85,11 @@ The example is illustrative, not a real score; validate evidence indices against
 
 ## Versioning and authority
 Contracts are provisional until M0 validates actual frontend. Legacy payloads and 16-route mapping are in FRONTEND-INTEGRATION.md (same directory). Approved OpenAPI files under repo-root contracts/openapi/ are the executable authority; keep these examples and generated FE client in sync. Do not create duplicate APIs for the same resource.
+
+## M1 error extension — Business Rules v1.1
+
+The implemented Profile/BFF contract is version 1.1.0 in contracts/openapi/profile-v1.json. Malformed JSON returns 400 REQUEST_MALFORMED; valid JSON failing field/domain constraints returns 422 with fieldErrors, without rejected values. Existing authentication, authorization, ownership and env policies are unchanged. Error bodies add stable code, action, retryable and actual trace/request reference. Unknown failures describe the attempted operation and safe next step without inventing a cause. Mutation failure never grants blind retry; query current state first.
+
+Foundation codes: AUTH_REQUIRED (401), ACCESS_DENIED (403), RESOURCE_NOT_FOUND (404), REQUEST_MALFORMED (400), REQUEST_METHOD_NOT_ALLOWED (405), VALIDATION_FAILED / PROFILE_TARGET_BAND_INVALID / PROFILE_EXAM_DATE_INVALID (422), PROFILE_REVISION_CONFLICT (409), SERVICE_TEMPORARILY_UNAVAILABLE (503), SERVICE_TIMEOUT (504) and UNEXPECTED_OPERATION_FAILURE (500). Recovery intents: SIGN_IN, RETURN_TO_AUTHORIZED_PAGE, CHECK_REQUEST, EDIT_PROFILE, RELOAD_PROFILE, RETRY_REQUEST and CHECK_CURRENT_STATE. These are enum-like instructions, not backend-selected navigation URLs.
+
+The API helper retains these fields, keeps native network errors distinct from HTTP failures, and does not dump non-JSON upstream bodies or auto-retry mutations. Full field highlighting, localization and later feature-specific mappings remain their owning milestones.

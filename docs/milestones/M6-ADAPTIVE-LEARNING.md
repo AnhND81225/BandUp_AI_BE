@@ -4,6 +4,8 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 
 ## Required context (read before coding)
 
+- [Business Rules v1.1](../product/BUSINESS-RULES.md): apply only rules owned by this milestone; proposed parameters remain unapproved until explicitly reviewed.
+
 - [Master](../MASTER.md)
 - [STATUS.md](../engineering/STATUS.md)
 - [TESTING-QUALITY.md](../engineering/TESTING-QUALITY.md)

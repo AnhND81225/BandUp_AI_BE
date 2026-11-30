@@ -6,8 +6,6 @@ import java.util.Collection;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -36,7 +34,7 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ProblemHandler problems) throws Exception {
         var converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Map<String, Object> realm = jwt.getClaimAsMap("realm_access");
@@ -51,7 +49,7 @@ class SecurityConfig {
                 .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                 .requestMatchers("/api/v1/profile/**").hasRole("LEARNER").anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter))
-                .authenticationEntryPoint((req, res, ex) -> { res.setStatus(401); res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE); res.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Invalid access token\",\"status\":401}"); })
-                .accessDeniedHandler((req, res, ex) -> { res.setStatus(403); res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE); res.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Access denied\",\"status\":403}"); })).build();
+                .authenticationEntryPoint((req,res,ex) -> problems.security(req,res,401))
+                .accessDeniedHandler((req,res,ex) -> problems.security(req,res,403))).build();
     }
 }

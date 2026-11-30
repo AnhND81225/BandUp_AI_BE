@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Profile and BFF API",
-    "version": "1.0.0",
-    "description": "Implemented authenticated Profile/BFF contract. Proposed later workflows remain separately marked draft."
+    "version": "1.1.0",
+    "description": "Implemented authenticated Profile/BFF contract. Proposed later workflows remain separately marked draft. Business Rules v1.1 error extension: malformed JSON 400, valid JSON field validation 422, stable code/action/retryable/traceId and optional fieldErrors. No deployed v1 consumer exists on main; change is under review."
   },
   "servers": [
     {
@@ -436,39 +436,83 @@
             "format": "date-time"
           }
         }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "traceId",
+          "action",
+          "retryable"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Recovery eligibility only; never authorization for blind mutation retry."
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "responses": {
       "Problem": {
-        "description": "RFC 9457 problem response",
+        "description": "Safe RFC 9457 error with stable recovery semantics; no raw exception or rejected values.",
         "content": {
           "application/problem+json": {
             "schema": {
-              "type": "object",
-              "required": [
-                "status",
-                "title"
-              ],
-              "properties": {
-                "type": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "integer"
-                },
-                "detail": {
-                  "type": "string"
-                },
-                "traceId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              }
+              "$ref": "#/components/schemas/Problem"
             }
           }
         }

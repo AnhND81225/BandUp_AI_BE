@@ -30,6 +30,9 @@ management:
         include: health
   endpoint:
     health:
+      group:
+        readiness:
+          include: readinessState,db
       probes:
         enabled: true
       show-details: never

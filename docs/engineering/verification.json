@@ -1,7 +1,8 @@
 {
   "date": "2026-11-30",
-  "scope": "Resumed M1 verification with existing Auth/Profile preview",
-  "frontendBaseline": "494f16c3376daa949ee7f148e36067460782295a",
+  "milestone": "M1",
+  "gate": "Stop for explicit user review before M2",
+  "supplement": "Business Rules v1.1, source preserved verbatim",
   "backendSuites": [
     {
       "name": "com.bandup.gateway.GatewaySecurityTest",
@@ -9,15 +10,15 @@
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "2.053"
+      "time": "1.976"
     },
     {
       "name": "com.bandup.profile.ProfileIntegrationTest",
-      "tests": "4",
+      "tests": "6",
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "4.714"
+      "time": "6.613"
     },
     {
       "name": "com.bandup.profile.JwtValidationTest",
@@ -25,11 +26,11 @@
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "0.707"
+      "time": "1.093"
     }
   ],
-  "backendTests": 8,
-  "frontendTests": 11,
+  "backendTests": 10,
+  "frontendTests": 14,
   "contracts": {
     "validator": "Redocly 2.84.0",
     "files": 3,
@@ -69,6 +70,7 @@
     "PASS internal containers have no public ports",
     "PASS database role isolation",
     "PASS database outage returns explicit 503",
+    "PASS readiness reflects DB outage while process liveness stays healthy",
     "PASS database/service restart recovery",
     "PASS isolated foundation acceptance; no env files or paid providers used"
   ],
@@ -78,11 +80,10 @@
     "secretFindings": 0
   },
   "limitations": [
-    "Remote CI result attached to the PR",
-    "No merge or staging/production deployment",
-    "No paid provider calls or secret env-file access",
-    "SMTP delivery not exercised",
+    "Remote CI outcome is attached to replacement PR",
+    "No merge/deployment, paid provider call or secret env-file access",
+    "M2 preview not approved; SMTP delivery not exercised",
     "Private branch protection unavailable under current GitHub plan",
-    "M3\u2013M10 workflows unimplemented"
+    "No M3\u2013M10 implementation or policy activation"
   ]
 }

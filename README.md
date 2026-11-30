@@ -4,7 +4,7 @@ Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the 
 
 ## Current implementation
 
-Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives on the paired `codex/backend-integration` branch of AnhND81225/BandUp_AI_FE.
+Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives on the paired `backend-integration` branch of AnhND81225/BandUp_AI_FE.
 
 Content, Practice, Assessment, AI Tutor, adaptive learning, RAG and audio are later milestones and are not advertised as implemented. OpenAI text and Deepgram STT keys will be supplied by the owner at staging setup. No paid provider or secret env file is needed for local verification.
 

@@ -65,6 +65,9 @@ management:
         include: health
   endpoint:
     health:
+      group:
+        readiness:
+          include: readinessState,redis
       probes:
         enabled: true
       show-details: never

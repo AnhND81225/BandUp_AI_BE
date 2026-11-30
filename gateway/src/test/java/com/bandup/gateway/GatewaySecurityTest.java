@@ -12,7 +12,7 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
 @WebFluxTest(properties={"bandup.public-origin=http://localhost:3000","bandup.security.issuer=https://identity.example/realms/bandup",
     "bandup.security.jwk-set-uri=https://identity.example/certs","bandup.security.audience=bandup-api",
     "OIDC_INTERNAL_BASE=https://identity.example/realms/bandup","BFF_CLIENT_SECRET=test-only-not-a-real-secret"})
-@Import({SecurityConfig.class,OidcConfig.class,RequestFilter.class})
+@Import({SecurityConfig.class,OidcConfig.class,RequestFilter.class,ProblemHandler.class})
 class GatewaySecurityTest {
     @Autowired WebTestClient client;
     @Autowired org.springframework.context.ApplicationContext context;
@@ -22,7 +22,9 @@ class GatewaySecurityTest {
     }
     @Test void sessionIsPublicButDomainAndInternalPathsAreProtected() {
         client.get().uri("/api/v1/auth/session").exchange().expectStatus().isOk().expectBody().jsonPath("$.authenticated").isEqualTo(false);
-        client.get().uri("/api/v1/profile/me").exchange().expectStatus().isUnauthorized().expectHeader().exists("X-Request-Id");
+        client.get().uri("/api/v1/profile/me").exchange().expectStatus().isUnauthorized().expectHeader().exists("X-Request-Id")
+            .expectBody().jsonPath("$.code").isEqualTo("AUTH_REQUIRED").jsonPath("$.action").isEqualTo("SIGN_IN")
+            .jsonPath("$.traceId").isNotEmpty().jsonPath("$.retryable").isEqualTo(false);
         client.mutateWith(mockJwt()).get().uri("/internal/secrets").exchange().expectStatus().isForbidden();
         client.mutateWith(mockJwt()).get().uri("/actuator/env").exchange().expectStatus().isForbidden();
     }
