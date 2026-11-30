@@ -9,3 +9,5 @@ Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engine
 - Preserve existing design/screens. Do not replace failing data calls with fake success.
 - Verify actual code before claiming tests pass; report commands, evidence, blockers and changed files.
 - Update docs/engineering/STATUS.md and applicable spec. Stop for missing prerequisites. Human approval required before next milestone or risky PR merge/deploy.
+
+Resume authorization (30/11/2026): user requested pushing the project to GitHub and continuing implementation after the M0 stop. Resume the M1 foundation and verification on feature branches. Prior M0 stop notices are historical; security/env boundaries, no direct main pushes, and no merge/deployment without explicit instruction remain in force.

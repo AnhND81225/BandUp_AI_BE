@@ -3,9 +3,9 @@
   "info": {
     "title": "BandUp Writing journey \u2014 planned contract",
     "version": "1.0.0-draft",
-    "description": "Source-aligned M3\u2013M5 target. These routes are NOT implemented by the foundation release."
+    "description": "M0 source-aligned proposed contract. No backend implementation is included in this branch."
   },
-  "x-implementation-status": "PLANNED_M3_M5",
+  "x-implementation-status": "DRAFT_M0_NOT_IMPLEMENTED",
   "servers": [
     {
       "url": "/api/v1"
@@ -65,7 +65,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_practice_sessions"
       }
     },
     "/practice/attempts": {
@@ -116,7 +117,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_practice_attempts"
       }
     },
     "/practice/attempts/{id}": {
@@ -168,7 +170,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "operationId": "get_practice_attempts_id"
       }
     },
     "/practice/attempts/{id}/draft": {
@@ -230,7 +233,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "operationId": "patch_practice_attempts_id_draft"
       }
     },
     "/practice/attempts/{id}/submit": {
@@ -302,7 +306,8 @@
               "maxLength": 128
             }
           }
-        ]
+        ],
+        "operationId": "post_practice_attempts_id_submit"
       }
     },
     "/assessments/by-attempt/{id}": {
@@ -354,7 +359,146 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "operationId": "get_assessments_by-attempt_id"
+      }
+    },
+    "/content/items": {
+      "get": {
+        "summary": "List published permitted writing tasks",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WRITING_TASK_1",
+                "WRITING_TASK_2"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published catalog page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WritingTask"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "get_content_items"
+      }
+    },
+    "/content/items/{id}": {
+      "get": {
+        "summary": "Read exact published permitted content",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "get_content_items_id"
+      }
+    },
+    "/assessments/{id}": {
+      "get": {
+        "summary": "Read owned persisted feedback by assessment ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assessment status/feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "get_assessments_id"
       }
     }
   },
@@ -737,6 +881,54 @@
           "criteria",
           "findings"
         ]
+      },
+      "WritingTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "type",
+          "title",
+          "prompt",
+          "minWords"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "WRITING_TASK_1",
+              "WRITING_TASK_2"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "minWords": {
+            "type": "integer",
+            "enum": [
+              150,
+              250
+            ]
+          },
+          "stimulus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Task 1 table/chart source payload; exact representation freezes with content version. No solutions or answer keys in learner response."
+          }
+        }
       }
     },
     "responses": {

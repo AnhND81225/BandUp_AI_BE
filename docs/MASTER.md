@@ -62,3 +62,5 @@ Read only the selected milestone, required linked specs, and applicable reposito
 5. Resolve conflicts using approved ADR + executable contract + tests; don't silently choose a contradictory design. Update docs in same PR.
 
 M5 = first functional writing MVP. M6 = differentiated learning loop. M9 = writing-centered production pilot only. M10 + release gates = broader IELTS launch.
+
+Resume authorization (30/11/2026): user requested pushing the project to GitHub and continuing implementation after the M0 stop. Resume the M1 foundation and verification on feature branches. Prior M0 stop notices are historical; security/env boundaries, no direct main pushes, and no merge/deployment without explicit instruction remain in force.
