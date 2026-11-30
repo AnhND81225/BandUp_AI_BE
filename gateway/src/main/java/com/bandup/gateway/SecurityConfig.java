@@ -1,0 +1,68 @@
+package com.bandup.gateway;
+
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.oauth2.client.oidc.web.server.logout.OidcClientInitiatedServerLogoutSuccessHandler;
+import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.server.DefaultServerOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
+import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+
+@Configuration
+@org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
+class SecurityConfig {
+    @Bean
+    ReactiveJwtDecoder jwtDecoder(@Value("${bandup.security.jwk-set-uri}") String jwks,
+                                  @Value("${bandup.security.issuer}") String issuer,
+                                  @Value("${bandup.security.audience}") String audience) {
+        var decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwks).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), jwt ->
+            jwt.getSubject()!=null && !jwt.getSubject().isBlank() && jwt.getAudience().contains(audience) ? OAuth2TokenValidatorResult.success() :
+                OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
+        return decoder;
+    }
+
+    @Bean
+    SecurityWebFilterChain security(ServerHttpSecurity http, ReactiveClientRegistrationRepository registrations, ProblemHandler problems,
+                                   @Value("${bandup.public-origin}") String origin) {
+        var logout = new OidcClientInitiatedServerLogoutSuccessHandler(registrations);
+        logout.setPostLogoutRedirectUri(origin);
+        var cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(origin));
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-XSRF-TOKEN", "Idempotency-Key", "X-Request-Id"));
+        cors.setAllowCredentials(true);
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", cors);
+        var resolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
+        resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
+        return http.cors(c -> c.configurationSource(source))
+            .csrf(c -> c.csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
+            .authorizeExchange(a -> a
+                .pathMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/auth/session", "/api/v1/auth/csrf", "/oauth2/**", "/login/**").permitAll()
+                .pathMatchers("/internal/**", "/actuator/**").denyAll()
+                .pathMatchers("/api/v1/**").authenticated().anyExchange().denyAll())
+            .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401))
+                .accessDeniedHandler((exchange, error) -> problems.respond(exchange,403)))
+            .oauth2Login(o -> o.authorizationRequestResolver(resolver))
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
+                .authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401)))
+            .logout(l -> l.logoutUrl("/api/v1/auth/logout").logoutSuccessHandler(logout)).build();
+    }
+
+}

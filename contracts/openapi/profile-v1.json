@@ -1,0 +1,522 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BandUp Profile and BFF API",
+    "version": "1.1.0",
+    "description": "Implemented authenticated Profile/BFF contract. Proposed later workflows remain separately marked draft. Business Rules v1.1 error extension: malformed JSON 400, valid JSON field validation 422, stable code/action/retryable/traceId and optional fieldErrors. No deployed v1 consumer exists on main; change is under review."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/profile/me": {
+      "get": {
+        "summary": "Read or initialize owned profile",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current owned preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "get_profile_me"
+      }
+    },
+    "/profile/preferences": {
+      "get": {
+        "summary": "Read owned preferences",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current owned preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "get_profile_preferences"
+      },
+      "patch": {
+        "summary": "Replace editable preference fields using expectedRevision",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current owned preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "description": "PATCH carries the complete editable preference revision. Missing optional score/date clears it; missing currentLevel uses Not sure yet. Identity, roles and estimated scores are not writable. Obtain X-XSRF-TOKEN via /auth/csrf for unsafe browser requests.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceUpdate"
+              }
+            }
+          }
+        },
+        "operationId": "patch_profile_preferences"
+      }
+    },
+    "/profile/onboarding/complete": {
+      "post": {
+        "summary": "Complete onboarding idempotently after preferences are valid",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current owned preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "operationId": "post_profile_onboarding_complete"
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Session information; csrf response also sets cookie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authenticated": {
+                      "type": "boolean"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read browser session status",
+        "operationId": "get_auth_session"
+      }
+    },
+    "/auth/csrf": {
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Session information; csrf response also sets cookie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "headerName": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue a CSRF token for browser mutations",
+        "operationId": "get_auth_csrf"
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "CSRF-protected browser form POST; redirects through Keycloak end-session. Does not return JSON.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Identity provider logout redirect"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "End the browser session through identity logout",
+        "operationId": "post_auth_logout"
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "SESSION"
+      }
+    },
+    "schemas": {
+      "PreferenceUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "examTrack",
+          "targetBand",
+          "timezone",
+          "dailyMinutes",
+          "interests",
+          "expectedRevision"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "currentLevel": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "examTrack": {
+            "type": "string",
+            "enum": [
+              "Academic",
+              "General Training"
+            ]
+          },
+          "targetBand": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9,
+            "multipleOf": 0.5
+          },
+          "officialScore": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9,
+            "multipleOf": 0.5
+          },
+          "examDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone"
+          },
+          "dailyMinutes": {
+            "type": "integer",
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          },
+          "interests": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Preferences": {
+        "type": "object",
+        "required": [
+          "ownerId",
+          "name",
+          "examTrack",
+          "targetBand",
+          "timezone",
+          "dailyMinutes",
+          "interests",
+          "revision",
+          "onboardingCompletedAt"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "currentLevel": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "examTrack": {
+            "type": "string",
+            "enum": [
+              "Academic",
+              "General Training"
+            ]
+          },
+          "targetBand": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9,
+            "multipleOf": 0.5
+          },
+          "officialScore": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9,
+            "multipleOf": 0.5
+          },
+          "examDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone"
+          },
+          "dailyMinutes": {
+            "type": "integer",
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          },
+          "interests": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "onboardingCompletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "traceId",
+          "action",
+          "retryable"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Recovery eligibility only; never authorization for blind mutation retry."
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Safe RFC 9457 error with stable recovery semantics; no raw exception or rejected values.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}

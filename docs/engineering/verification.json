@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-30",
+  "milestone": "M1",
+  "gate": "Stop for explicit user review before M2",
+  "supplement": "Business Rules v1.1, source preserved verbatim",
+  "backendSuites": [
+    {
+      "name": "com.bandup.gateway.GatewaySecurityTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.976"
+    },
+    {
+      "name": "com.bandup.profile.ProfileIntegrationTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "6.613"
+    },
+    {
+      "name": "com.bandup.profile.JwtValidationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.093"
+    }
+  ],
+  "backendTests": 10,
+  "frontendTests": 14,
+  "contracts": {
+    "validator": "Redocly 2.84.0",
+    "files": 3,
+    "errors": 0,
+    "warnings": 9
+  },
+  "composeAcceptance": [
+    "PASS local identity admin",
+    "PASS create disposable browser account",
+    "PASS FE login \u2192 onboarding \u2192 Settings save \u2192 reload persistence",
+    "PASS browser OIDC login, PKCE, token relay, CSRF and IdP logout",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS service account",
+    "PASS lookup learner role",
+    "PASS assign scoped test role",
+    "PASS issue real signed access token",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS service account",
+    "PASS lookup learner role",
+    "PASS assign scoped test role",
+    "PASS issue real signed access token",
+    "PASS create isolated smoke client",
+    "PASS lookup smoke client",
+    "PASS issue real signed access token",
+    "PASS anonymous denied",
+    "PASS invalid token denied",
+    "PASS wrong role denied by service",
+    "PASS JWT route through gateway",
+    "PASS traced gateway/profile request",
+    "PASS W3C trace propagation and structured redacted service logging",
+    "PASS second learner isolation",
+    "PASS persist preferences with CSRF",
+    "PASS stale revision rejected",
+    "PASS internal route blocked",
+    "PASS internal containers have no public ports",
+    "PASS database role isolation",
+    "PASS database outage returns explicit 503",
+    "PASS readiness reflects DB outage while process liveness stays healthy",
+    "PASS database/service restart recovery",
+    "PASS isolated foundation acceptance; no env files or paid providers used"
+  ],
+  "sourceScan": {
+    "tool": "Trivy 0.76.2",
+    "criticalVulnerabilities": 0,
+    "secretFindings": 0
+  },
+  "limitations": [
+    "Remote CI outcome is attached to replacement PR",
+    "No merge/deployment, paid provider call or secret env-file access",
+    "M2 preview not approved; SMTP delivery not exercised",
+    "Private branch protection unavailable under current GitHub plan",
+    "No M3\u2013M10 implementation or policy activation"
+  ]
+}

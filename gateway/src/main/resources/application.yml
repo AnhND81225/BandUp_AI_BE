@@ -1,0 +1,77 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+  reactive:
+    session:
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: lax
+spring:
+  application:
+    name: gateway
+  session:
+    timeout: 30m
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      password: ${REDIS_PASSWORD}
+      connect-timeout: 2s
+      timeout: 2s
+  security:
+    oauth2:
+      client:
+        registration:
+          bandup:
+            provider: keycloak
+            client-id: bandup-bff
+            client-secret: ${BFF_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            redirect-uri: ${PUBLIC_ORIGIN}/login/oauth2/code/bandup
+            scope: openid,profile,email
+        provider:
+          keycloak:
+            authorization-uri: ${OIDC_ISSUER}/protocol/openid-connect/auth
+            token-uri: ${OIDC_INTERNAL_BASE}/protocol/openid-connect/token
+            jwk-set-uri: ${OIDC_INTERNAL_BASE}/protocol/openid-connect/certs
+            user-info-uri: ${OIDC_INTERNAL_BASE}/protocol/openid-connect/userinfo
+            user-name-attribute: sub
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 5s
+          default-filters:
+            - TokenRelay=
+            - RemoveRequestHeader=Cookie
+          routes:
+            - id: profile
+              uri: ${PROFILE_URL:http://learning-profile-service:8085}
+              predicates:
+                - Path=/api/v1/profile/**
+bandup:
+  public-origin: ${PUBLIC_ORIGIN}
+  security:
+    issuer: ${OIDC_ISSUER}
+    jwk-set-uri: ${OIDC_INTERNAL_BASE}/protocol/openid-connect/certs
+    audience: bandup-api
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,redis
+      probes:
+        enabled: true
+      show-details: never
+logging:
+  structured:
+    format:
+      console: ecs

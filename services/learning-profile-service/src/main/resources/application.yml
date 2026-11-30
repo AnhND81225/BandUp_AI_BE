@@ -1,0 +1,42 @@
+server:
+  port: 8085
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: learning-profile-service
+  datasource:
+    url: ${PROFILE_DB_URL}
+    username: ${PROFILE_DB_USER:profile_app}
+    password: ${PROFILE_DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      maximum-pool-size: 5
+  flyway:
+    enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+bandup:
+  security:
+    issuer: ${OIDC_ISSUER}
+    jwk-set-uri: ${OIDC_JWKS_URI}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
+      probes:
+        enabled: true
+      show-details: never
+logging:
+  structured:
+    format:
+      console: ecs

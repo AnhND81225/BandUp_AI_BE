@@ -1,0 +1,105 @@
+name: bandup
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Provide POSTGRES_ADMIN_PASSWORD}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Provide PROFILE_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4.12-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Provide REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no']
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: [start-dev, --import-realm]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      KC_DB_USERNAME: identity_app
+      KC_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Provide KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Provide KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: ${IDENTITY_ORIGIN:?Provide IDENTITY_ORIGIN}
+      KC_HEALTH_ENABLED: "true"
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?Provide BFF_CLIENT_SECRET}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: [./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro]
+    networks: [edge, data]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3' | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 30
+    restart: unless-stopped
+  learning-profile-service:
+    build:
+      context: ..
+      args: {MODULE: services/learning-profile-service}
+    image: ${REGISTRY_PREFIX:-bandup}/learning-profile-service:${IMAGE_TAG:-local}
+    environment:
+      PROFILE_DB_URL: jdbc:postgresql://postgres:5432/profile_db
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Provide PROFILE_DB_PASSWORD}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
+      OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8085/actuator/health/readiness]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  gateway:
+    build:
+      context: ..
+      args: {MODULE: gateway}
+    image: ${REGISTRY_PREFIX:-bandup}/gateway:${IMAGE_TAG:-local}
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Provide REDIS_PASSWORD}
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?Provide BFF_CLIENT_SECRET}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
+      OIDC_INTERNAL_BASE: http://keycloak:8080/realms/bandup
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [edge, data]
+    depends_on:
+      redis: {condition: service_healthy}
+      learning-profile-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+networks:
+  edge: {}
+  data: {internal: true}
+volumes:
+  postgres-data: {}

@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Isolated local acceptance stack. No env-file reads/writes, no paid providers."""
+import json
+import os
+import secrets
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import http.cookiejar
+import socket
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = 'bandup-check-' + secrets.token_hex(4)
+ENV = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'TMPDIR')}
+for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
+    ENV[key] = secrets.token_urlsafe(32)
+ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
+           IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
+COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '-f', str(ROOT/'infra/compose.yaml')]
+HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+FRONTEND = ROOT.parent/'BandUp_AI_FE'
+FRONTEND_PROCESS = None
+WITH_FRONTEND = '--frontend' in sys.argv
+if WITH_FRONTEND:
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1',0)); frontend_port = probe.getsockname()[1]
+    ENV['PUBLIC_ORIGIN'] = f'http://localhost:{frontend_port}'
+
+def compose(*args, check=True, capture=False):
+    return subprocess.run(COMPOSE + list(args), cwd=ROOT, env=ENV, check=check,
+                          stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE if capture else None)
+
+def request(method, url, data=None, token=None, form=False, extra_headers=None):
+    headers = {'Content-Type': 'application/x-www-form-urlencoded' if form else 'application/json'}
+    headers.update(extra_headers or {})
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    if url.startswith('http://localhost:8080/') and method not in ('GET','HEAD','OPTIONS'):
+        csrf = request('GET','http://localhost:8080/api/v1/auth/csrf')[1]
+        headers[csrf['headerName']] = csrf['token']
+    body = (urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()) if data is not None else None
+    try:
+        with HTTP.open(urllib.request.Request(url, data=body, headers=headers, method=method), timeout=15) as r:
+            raw = r.read()
+            return r.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        try:
+            body = json.loads(e.read())
+        except (ValueError, UnicodeError):
+            body = None
+        return e.code, body
+
+def expect(status, result, label):
+    if result[0] != status:
+        raise RuntimeError(f'{label}: expected HTTP {status}, got {result[0]}')
+    print('PASS ' + label, flush=True)
+    return result[1]
+
+def smoke():
+    gateway = 'http://localhost:8080'
+    identity = 'http://localhost:8081'
+    admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
+        {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'], 'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'local identity admin')
+    token = admin['access_token']
+    base = identity+'/admin/realms/bandup'
+    password = secrets.token_urlsafe(24)
+    expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',
+        'enabled':True,'emailVerified':True,'firstName':'Local','lastName':'Check',
+        'credentials':[{'type':'password','temporary':False,'value':password}]},token),'create disposable browser account')
+    browser_env = dict(ENV)
+    chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
+    browser = subprocess.run(['node',str(ROOT/'scripts/browser/login.mjs')],
+        input=json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,'ui':WITH_FRONTEND}).encode(),
+        env=browser_env,cwd=ROOT,check=False,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    if browser.returncode:
+        # Do not print Playwright call logs: a redirect URL may contain authorization codes.
+        raise RuntimeError('Real browser OIDC/CSRF acceptance failed; inspect with a disposable local account')
+    print(browser.stdout.decode(),end='',flush=True)
+    def client(name, role=None):
+        secret = secrets.token_urlsafe(24)
+        body = {'clientId':name, 'secret':secret, 'serviceAccountsEnabled':True, 'standardFlowEnabled':False,
+                'defaultClientScopes':['profile','roles','email'] if role else [],
+                'directAccessGrantsEnabled':False, 'protocolMappers':[{'name':'api-audience','protocol':'openid-connect',
+                'protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-api','access.token.claim':'true','id.token.claim':'false'}}]}
+        expect(201, request('POST',base+'/clients',body,token), 'create isolated smoke client')
+        clients = expect(200,request('GET',base+'/clients?clientId='+name,token=token),'lookup smoke client')
+        if role:
+            account = expect(200,request('GET',base+'/clients/'+clients[0]['id']+'/service-account-user',token=token),'service account')
+            assigned = expect(200,request('GET',base+'/roles/'+role,token=token),'lookup learner role')
+            expect(204,request('POST',base+'/users/'+account['id']+'/role-mappings/realm',[assigned],token),'assign scoped test role')
+        issued = expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',
+            {'grant_type':'client_credentials','client_id':name,'client_secret':secret},form=True),'issue real signed access token')
+        return issued['access_token']
+    learner = client('local-smoke-learner','LEARNER')
+    other = client('local-smoke-other','LEARNER')
+    denied = client('local-smoke-denied')
+    expect(401, request('GET',gateway+'/api/v1/profile/me'),'anonymous denied')
+    expect(401, request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
+    expect(403, request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
+    profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
+    trace = '0af7651916cd43dd8448eb211c80319c'
+    traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,
+        extra_headers={'traceparent':f'00-{trace}-b7ad6b7169203331-01','X-User-Id':'forged-owner'}),'traced gateway/profile request')
+    assert traced['ownerId'] == profile['ownerId'], 'Client-controlled identity affected ownership'
+    logs = compose('logs','--no-color','learning-profile-service',capture=True).stdout.decode()
+    records = [json.loads(line[line.index('{'):]) for line in logs.splitlines() if '{' in line and 'Profile preferences read' in line]
+    assert any(row.get('traceId') == trace for row in records), 'W3C trace did not reach the service log'
+    print('PASS W3C trace propagation and structured redacted service logging',flush=True)
+    expect(200,request('GET',gateway+'/api/v1/profile/me',token=other),'second learner isolation')
+    assert profile['ownerId'] != request('GET',gateway+'/api/v1/profile/me',token=other)[1]['ownerId']
+    preferences = {'name':'Local check learner','examTrack':'Academic','targetBand':7.5,'officialScore':None,
+        'examDate':None,'timezone':'Asia/Ho_Chi_Minh','dailyMinutes':15,'interests':[], 'expectedRevision':profile['revision']}
+    expect(200,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'persist preferences with CSRF')
+    expect(409,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'stale revision rejected')
+    assert request('GET',gateway+'/api/v1/profile/me',token=other)[1]['name'] == ''
+    expect(403,request('GET',gateway+'/internal/private',token=learner),'internal route blocked')
+    # Services have no published host ports.
+    result = compose('ps','--format','json',capture=True)
+    rows = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
+    for row in rows:
+        if row.get('Service') in ('postgres','redis','learning-profile-service'):
+            assert not any(port.get('PublishedPort',0) for port in row.get('Publishers') or []), 'Internal container published a host port'
+    print('PASS internal containers have no public ports',flush=True)
+    isolated = compose('exec','-T','postgres','sh','-c',
+        'PGPASSWORD="$PROFILE_DB_PASSWORD" psql -h 127.0.0.1 -U profile_app -d identity_db -c "SELECT 1"',check=False,capture=True)
+    assert isolated.returncode != 0 and b'permission denied' in isolated.stderr, 'Cross-database connection was not denied'
+    print('PASS database role isolation',flush=True)
+    compose('stop','postgres',capture=True)
+    started = time.monotonic()
+    failure = expect(503,request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
+    assert failure['code']=='SERVICE_TEMPORARILY_UNAVAILABLE' and failure['action']=='RETRY_REQUEST'
+    assert failure['traceId'] and failure['retryable'] is True, 'Outage recovery metadata is missing'
+    assert time.monotonic()-started < 8, 'Dependency failure was not bounded'
+    for probe, expected in [('readiness','503'),('liveness','200')]:
+        result = compose('exec','-T','learning-profile-service','curl','--silent','--max-time','8',
+            '--output','/dev/null','--write-out','%{http_code}',f'http://localhost:8085/actuator/health/{probe}',capture=True)
+        assert result.stdout.decode() == expected, f'Unexpected {probe} status during database outage'
+    print('PASS readiness reflects DB outage while process liveness stays healthy',flush=True)
+    compose('restart','learning-profile-service','postgres',capture=True)
+    for _ in range(60):
+        try:
+            result = request('GET',gateway+'/api/v1/profile/me',token=learner)
+            if result[0] == 200:
+                assert result[1]['ownerId'] == profile['ownerId']
+                assert result[1]['name'] == preferences['name']
+                print('PASS database/service restart recovery',flush=True)
+                return
+        except (OSError, RuntimeError):
+            pass
+        time.sleep(2)
+    raise RuntimeError('Restart recovery failed')
+
+if __name__ == '__main__':
+    try:
+        if WITH_FRONTEND:
+            frontend_env = dict(ENV, NODE_ENV='production', PORT=str(frontend_port), BANDUP_GATEWAY_URL='http://127.0.0.1:8080')
+            subprocess.run(['npm','run','build'],cwd=FRONTEND,env=frontend_env,check=True)
+            FRONTEND_PROCESS = subprocess.Popen(['node','--import','tsx','server.ts'],cwd=FRONTEND,env=frontend_env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        compose('config','--quiet')
+        compose('up','-d','--build','--wait','--wait-timeout','300')
+        smoke()
+        print('PASS isolated foundation acceptance; no env files or paid providers used',flush=True)
+    except Exception:
+        diagnostic = compose('logs','--tail','80',check=False,capture=True)
+        safe = diagnostic.stdout.decode(errors='replace') + diagnostic.stderr.decode(errors='replace')
+        for key, value in ENV.items():
+            if key.endswith('PASSWORD') or key.endswith('SECRET'): safe = safe.replace(value, '[redacted]')
+        print(safe,flush=True)
+        raise
+    finally:
+        if FRONTEND_PROCESS:
+            FRONTEND_PROCESS.terminate(); FRONTEND_PROCESS.wait(timeout=10)
+        # Only this randomly named disposable test project's volumes are deleted.
+        compose('down','--volumes','--remove-orphans',check=False,capture=True)

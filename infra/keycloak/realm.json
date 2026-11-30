@@ -1,0 +1,33 @@
+{
+  "realm": "bandup",
+  "enabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {"realm": [{"name":"LEARNER"},{"name":"CONTENT_AUTHOR"},{"name":"CONTENT_REVIEWER"},{"name":"ADMIN"}]},
+  "defaultRoles": ["LEARNER"],
+  "clients": [{
+    "clientId": "bandup-bff",
+    "name": "BandUp Backend for Frontend",
+    "enabled": true,
+    "publicClient": false,
+    "secret": "${BFF_CLIENT_SECRET}",
+    "standardFlowEnabled": true,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false,
+    "redirectUris": ["${PUBLIC_ORIGIN}/login/oauth2/code/bandup"],
+    "webOrigins": ["${PUBLIC_ORIGIN}"],
+    "attributes": {"pkce.code.challenge.method":"S256", "post.logout.redirect.uris":"${PUBLIC_ORIGIN}"},
+    "protocolMappers": [{
+      "name": "bandup-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+      "consentRequired": false,
+      "config": {"included.custom.audience":"bandup-api", "id.token.claim":"false", "access.token.claim":"true"}
+    }]
+  }]
+}
