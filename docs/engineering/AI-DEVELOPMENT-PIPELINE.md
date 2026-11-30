@@ -12,7 +12,7 @@ flowchart TD
     B --> C[Owner scope approval]
     C --> D[GitHub issues and dependencies]
     D --> E[Trusted dispatcher]
-    E --> F[Isolated Codex worker]
+    E --> F[Isolated implementation worker]
     F --> G[Patch and test evidence]
     G --> H[Independent validation]
     H -->|Fail, bounded retry| F

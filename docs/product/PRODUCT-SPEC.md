@@ -118,7 +118,6 @@ Product: attempted vs completed sessions, time-to-first-useful-feedback, correct
 - Tatoeba license: https://en.wiki.tatoeba.org/articles/show/using-the-tatoeba-corpus
 - VOA usage: https://learningenglish.voanews.com/p/6861.html
 - OpenStax Writing Guide: https://openstax.org/books/writing-guide/pages/preface
-- Codex CI autofix: https://developers.openai.com/cookbook/examples/codex/autofix-github-actions
 - GitHub rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 
 This is a consolidated project blueprint. Source code, prototype, licensed corpus, primary user research, expert grading calibration and running pipeline have not yet been delivered. Decisions may be revised as those are validated.
