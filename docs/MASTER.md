@@ -6,7 +6,7 @@ Implementation addendum: see [ADL and ponytail workflow](engineering/AGENT-WORKF
 ## Goal and current baseline
 BandUp AI: adaptive IELTS Academic learning workspace. Diagnose → Practice → Correct → Reassess; differentiated value: evidence-based feedback, Mistake DNA and targeted learning plan. Preserve existing 16 FE screens and Stitch design. AI band estimates are not official grades.
 
-Frontend audit received (2026-11-27), all 16 product routes mapped; React/TypeScript + Express prototype with four Gemini endpoints and mocks/localStorage. Actual repository and runtime not independently verified. No backend code or milestone completed. M0 is next; restrict anonymous paid AI calls immediately if publicly accessible.
+Source baseline independently verified: FE commit 494f16c, 18 routes including Task 1 and Admin. M0 handoff is available and the user resumed implementation on 30/11/2026. The current branch implements the foundation plus an existing Auth/Profile preview; current evidence and remaining gates are in STATUS.md. M0-only stop notes in archived handoff documents describe the earlier checkpoint.
 
 ## Non-negotiable decisions
 - Java 21, Spring Boot, Spring Cloud Gateway, Maven multi-module; independent FE/BE repos.
@@ -42,8 +42,8 @@ Read only the selected milestone, required linked specs, and applicable reposito
 
 | Next | Milestone | Exit demo |
 |---|---|---|
-| → | [M0 — Audit Contracts](milestones/M0-AUDIT-CONTRACTS.md) | Verified FE baseline and agreed API contracts |
-|  | [M1 — Engineering Foundation](milestones/M1-ENGINEERING-FOUNDATION.md) | One-command local stack + authenticated smoke + CI |
+|  | [M0 — Audit Contracts](milestones/M0-AUDIT-CONTRACTS.md) | Verified FE baseline and agreed API contracts |
+| → | [M1 — Engineering Foundation](milestones/M1-ENGINEERING-FOUNDATION.md) | One-command local stack + authenticated smoke + CI |
 |  | [M2 — Auth Profile](milestones/M2-AUTH-PROFILE.md) | Login, roles, ownership, persisted onboarding |
 |  | [M3 — Content](milestones/M3-CONTENT.md) | Published real writing task |
 |  | [M4 — Practice](milestones/M4-PRACTICE.md) | Persisted immutable submission and outbox |
@@ -52,7 +52,7 @@ Read only the selected milestone, required linked specs, and applicable reposito
 |  | [M7 — Knowledge Rag](milestones/M7-KNOWLEDGE-RAG.md) | Approved source retrieval/grounded tutor |
 |  | [M8 — Fe Integration](milestones/M8-FE-INTEGRATION.md) | Complete real-data FE writing loop |
 |  | [M9 — Production](milestones/M9-PRODUCTION.md) | Secure observable writing pilot with restore |
-|  | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Real speaking, reading, listening, exam and SRS |
+| → | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Real speaking, reading, listening, exam and SRS |
 
 ## Working rules
 1. Read root AGENTS.md (merge with repository-specific instructions if already present), this index, selected milestone and linked specs.

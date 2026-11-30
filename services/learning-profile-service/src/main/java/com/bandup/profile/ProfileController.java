@@ -25,6 +25,7 @@ class ProfileController {
     @Transactional
     Map<String, Object> get(@AuthenticationPrincipal Jwt jwt) {
         ensure(jwt.getSubject());
+        org.slf4j.LoggerFactory.getLogger(ProfileController.class).info("Profile preferences read");
         return read(jwt.getSubject());
     }
 
@@ -34,7 +35,7 @@ class ProfileController {
         @DecimalMin("0") @DecimalMax("9") Double officialScore,
         LocalDate examDate, @NotBlank String timezone, @Min(5) @Max(60) int dailyMinutes,
         @NotNull @Size(max=20) List<@NotBlank @Size(max=80) String> interests,
-        @Size(max=80) String currentLevel, @PositiveOrZero long expectedRevision) {}
+        @Size(max=80) String currentLevel, @NotNull @PositiveOrZero Long expectedRevision) {}
 
     @PatchMapping("/preferences")
     @Transactional

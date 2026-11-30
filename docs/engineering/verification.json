@@ -1,5 +1,6 @@
 {
-  "date": "2026-11-28",
+  "date": "2026-11-30",
+  "scope": "Resumed M1 verification with existing Auth/Profile preview",
   "frontendBaseline": "494f16c3376daa949ee7f148e36067460782295a",
   "backendSuites": [
     {
@@ -8,7 +9,7 @@
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "1.775"
+      "time": "2.053"
     },
     {
       "name": "com.bandup.profile.ProfileIntegrationTest",
@@ -16,7 +17,7 @@
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "5.082"
+      "time": "4.714"
     },
     {
       "name": "com.bandup.profile.JwtValidationTest",
@@ -24,10 +25,17 @@
       "failures": "0",
       "errors": "0",
       "skipped": "0",
-      "time": "1.023"
+      "time": "0.707"
     }
   ],
   "backendTests": 8,
+  "frontendTests": 11,
+  "contracts": {
+    "validator": "Redocly 2.84.0",
+    "files": 3,
+    "errors": 0,
+    "warnings": 9
+  },
   "composeAcceptance": [
     "PASS local identity admin",
     "PASS create disposable browser account",
@@ -52,12 +60,15 @@
     "PASS invalid token denied",
     "PASS wrong role denied by service",
     "PASS JWT route through gateway",
+    "PASS traced gateway/profile request",
+    "PASS W3C trace propagation and structured redacted service logging",
     "PASS second learner isolation",
     "PASS persist preferences with CSRF",
     "PASS stale revision rejected",
     "PASS internal route blocked",
     "PASS internal containers have no public ports",
     "PASS database role isolation",
+    "PASS database outage returns explicit 503",
     "PASS database/service restart recovery",
     "PASS isolated foundation acceptance; no env files or paid providers used"
   ],
@@ -67,10 +78,11 @@
     "secretFindings": 0
   },
   "limitations": [
-    "No staging/production deployment",
-    "No paid provider calls",
-    "SMTP delivery/registration verification/reset email not exercised",
-    "Container release scan is a release gate, not claimed complete by source scan",
-    "M3\u2013M10 domain workflows are not implemented in this release"
+    "Remote CI result attached to the PR",
+    "No merge or staging/production deployment",
+    "No paid provider calls or secret env-file access",
+    "SMTP delivery not exercised",
+    "Private branch protection unavailable under current GitHub plan",
+    "M3\u2013M10 workflows unimplemented"
   ]
 }

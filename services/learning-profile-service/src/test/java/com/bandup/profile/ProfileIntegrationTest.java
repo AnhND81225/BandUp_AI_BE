@@ -55,9 +55,17 @@ class ProfileIntegrationTest {
             .andExpect(status().isBadRequest());
     }
     @Test void malformedAndInvalidValuesAreRejected() throws Exception {
+        mvc.perform(get("/api/v1/profile/does-not-exist").with(learner("unknown-route")))
+            .andExpect(status().isNotFound()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(post("/api/v1/profile/me").with(learner("wrong-method")))
+            .andExpect(status().isMethodNotAllowed());
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("mallory")).contentType(MediaType.APPLICATION_JSON).content("{"))
             .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/profile/onboarding/complete").with(learner("new"))).andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch("/api/v1/profile/preferences").with(learner("missing-revision"))
+            .contentType(MediaType.APPLICATION_JSON).content("""
+            {"name":"Learner","examTrack":"Academic","targetBand":7.5,"timezone":"UTC","dailyMinutes":15,"interests":[]}
+            """)).andExpect(status().isBadRequest());
     }
     @Test void migrationUpgradePreservesExistingPreferences() throws Exception {
         var configuration = org.flywaydb.core.Flyway.configure().dataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword())

@@ -1,11 +1,11 @@
 # BandUp implementation status
 
-Updated 28/11/2026. This file supersedes the initial ZIP tracker; document snapshots are not execution evidence.
+Updated 30/11/2026. User resumed work after the M0 stop; see M1-HANDOFF.md. This file supersedes the initial ZIP tracker; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
-| M0 | IN_REVIEW | Actual FE commit inspected; 18-route differences recorded; baseline build/tests, legacy shapes, implemented Profile contract and planned Writing contract. Contracts/code await review. |
-| M1 | IN_REVIEW | Java 21, Boot 4.1.3/Cloud 2025.1.5, Maven wrapper, two runnable deployables, Compose, isolated DB roles, Keycloak/BFF/Redis, JWT/CSRF, restart smoke, CI and source scan. Remote CI/branch-protection outcome is recorded in handoff. |
+| M0 | IN_REVIEW | Actual FE commit inspected; 18-route differences recorded; baseline build/tests, legacy shapes, implemented Profile contract and planned Writing contract. M0 handoff integrated into the continuation branch; original PR remains open. |
+| M1 | IN_REVIEW | Java 21, Boot 4.1.3/Cloud 2025.1.5, Maven wrapper, two runnable deployables, Compose, isolated DB roles, Keycloak/BFF/Redis, JWT/CSRF, restart smoke, CI and source scan. W3C trace and bounded outage/recovery now verified; OpenAPI lint added to CI. Remote outcome is recorded in the PR. |
 | M2 | IN_REVIEW — core implemented | Browser login/PKCE/token relay/logout; persisted onboarding/preferences, optimistic locking and owner isolation; FE save/reload verified. SMTP email delivery and staging security sign-off remain. |
 | M3 | TODO | Content service, source rights/review/publish, Writing Task 1/2 catalog. |
 | M4 | TODO | Practice, draft revisions, immutable submit, Kafka/outbox/idempotency. |
@@ -19,8 +19,8 @@ Updated 28/11/2026. This file supersedes the initial ZIP tracker; document snaps
 ## Executed verification
 
 - `JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home ./mvnw -B verify`: PASS, 8 tests, no skipped tests. Includes PostgreSQL 17.12/Testcontainers, fresh migration and V1→V2 upgrade preserving data, JWT signature/issuer/audience/expiry, role/ownership and revision/validation checks.
-- `python3 scripts/local-check.py --frontend`: PASS. Docker built/started the core stack and Chrome exercised FE login → onboarding → Settings save → reload persistence, BFF CSRF and IdP logout. Real signed tokens tested role denial and two learners; DB role isolation, private host ports and database/service restart recovery passed. Script cleaned only its own disposable stack.
-- FE `npm run lint`, `npm run build`, `npm run test:admin` (7 tests), `npm run test:api` (3 tests), `npm audit --audit-level=critical`: PASS (audit found 0 vulnerabilities). Existing Vite native-config warning about __dirname remains non-blocking.
+- `python3 scripts/local-check.py --frontend`: PASS. Docker built/started the core stack and Chrome exercised FE login → onboarding → Settings save → reload persistence, BFF CSRF and IdP logout. Real signed tokens tested role denial and two learners; DB role isolation, private host ports, W3C trace logging, bounded outage 503 and database/service restart recovery passed. Script cleaned only its own disposable stack.
+- FE `npm run lint`, `npm run build`, `npm run test:admin` (7 tests), `npm run test:api` (3 tests), `npm run test:legacy` (1 test), `npm audit --audit-level=critical`: PASS (audit found 0 vulnerabilities). Existing Vite native-config warning about __dirname remains non-blocking.
 - `python3 scripts/check-secret-boundaries.py`: PASS, secret-bearing env filenames ignored/untracked; no secret env file opened.
 - Trivy 0.76.2 source/dependency scan at Critical severity: 0 vulnerabilities, 0 secret findings after replacing the initial vulnerable Boot 3 baseline. This is not a claim that container images or the entire system have no vulnerabilities.
 - Detailed machine-readable evidence: [verification.json](verification.json). No OpenAI/Deepgram/Gemini request was made; no real provider key was read or written.

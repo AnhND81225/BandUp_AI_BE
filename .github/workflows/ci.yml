@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,7 +35,7 @@ jobs:
         working-directory: scripts/browser
       - run: python3 scripts/local-check.py
   security:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: aquasecurity/trivy-action@0.35.0
@@ -45,3 +45,14 @@ jobs:
           severity: CRITICAL
           exit-code: '1'
           trivyignores: ''
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+        working-directory: scripts/browser
+      - run: npm run contracts
+        working-directory: scripts/browser

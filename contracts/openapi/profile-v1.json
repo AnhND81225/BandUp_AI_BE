@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Profile and BFF API",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "Implemented authenticated Profile/BFF contract. Proposed later workflows remain separately marked draft."
   },
   "servers": [
     {
@@ -47,7 +48,8 @@
           "503": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "operationId": "get_profile_me"
       }
     },
     "/profile/preferences": {
@@ -87,7 +89,8 @@
           "503": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "operationId": "get_profile_preferences"
       },
       "patch": {
         "summary": "Replace editable preference fields using expectedRevision",
@@ -136,7 +139,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "patch_profile_preferences"
       }
     },
     "/profile/onboarding/complete": {
@@ -176,7 +180,8 @@
           "503": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "operationId": "post_profile_onboarding_complete"
       }
     },
     "/auth/session": {
@@ -201,7 +206,9 @@
               }
             }
           }
-        }
+        },
+        "summary": "Read browser session status",
+        "operationId": "get_auth_session"
       }
     },
     "/auth/csrf": {
@@ -226,7 +233,9 @@
               }
             }
           }
-        }
+        },
+        "summary": "Issue a CSRF token for browser mutations",
+        "operationId": "get_auth_csrf"
       }
     },
     "/auth/logout": {
@@ -244,7 +253,9 @@
           "403": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "summary": "End the browser session through identity logout",
+        "operationId": "post_auth_logout"
       }
     }
   },

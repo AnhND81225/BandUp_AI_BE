@@ -16,6 +16,7 @@ Requires JDK 21, Docker Engine/Compose, Node 24+ and Python 3. Run from reposito
 ./mvnw -B verify
 python3 scripts/check-secret-boundaries.py
 npm ci --ignore-scripts --prefix scripts/browser
+npm run contracts --prefix scripts/browser
 npx --prefix scripts/browser playwright install chromium
 python3 scripts/local-check.py
 ```
@@ -51,3 +52,7 @@ Staging inputs: VPS/SSH access, app/identity DNS names, TLS, SMTP, private regis
 - Development/security boundaries: [AGENTS.md](AGENTS.md) and [ADL + ponytail](docs/engineering/AGENT-WORKFLOW.md).
 
 Existing databases: PostgreSQL init SQL only provisions new empty volumes. V1/V2 are additive service-owned migrations. Do not edit applied migrations or run deployment `down --volumes`. Back out app images only when the previous version remains compatible; test backup/restore before any real pilot.
+
+## Resumed M1 verification — 30/11/2026
+
+The user resumed work after M0. M0 handoff is integrated without merging either PR into main. See [M1 handoff](docs/engineering/M1-HANDOFF.md) for current evidence. Required draft revision validation, framework 404/405 errors, bounded database-outage 503/recovery, W3C trace propagation, and automated OpenAPI lint are covered. Existing security/env rules are unchanged.

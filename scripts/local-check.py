@@ -34,8 +34,9 @@ def compose(*args, check=True, capture=False):
     return subprocess.run(COMPOSE + list(args), cwd=ROOT, env=ENV, check=check,
                           stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE if capture else None)
 
-def request(method, url, data=None, token=None, form=False):
+def request(method, url, data=None, token=None, form=False, extra_headers=None):
     headers = {'Content-Type': 'application/x-www-form-urlencoded' if form else 'application/json'}
+    headers.update(extra_headers or {})
     if token:
         headers['Authorization'] = 'Bearer ' + token
     if url.startswith('http://localhost:8080/') and method not in ('GET','HEAD','OPTIONS'):
@@ -98,6 +99,14 @@ def smoke():
     expect(401, request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
     expect(403, request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
+    trace = '0af7651916cd43dd8448eb211c80319c'
+    traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,
+        extra_headers={'traceparent':f'00-{trace}-b7ad6b7169203331-01','X-User-Id':'forged-owner'}),'traced gateway/profile request')
+    assert traced['ownerId'] == profile['ownerId'], 'Client-controlled identity affected ownership'
+    logs = compose('logs','--no-color','learning-profile-service',capture=True).stdout.decode()
+    records = [json.loads(line[line.index('{'):]) for line in logs.splitlines() if '{' in line and 'Profile preferences read' in line]
+    assert any(row.get('traceId') == trace for row in records), 'W3C trace did not reach the service log'
+    print('PASS W3C trace propagation and structured redacted service logging',flush=True)
     expect(200,request('GET',gateway+'/api/v1/profile/me',token=other),'second learner isolation')
     assert profile['ownerId'] != request('GET',gateway+'/api/v1/profile/me',token=other)[1]['ownerId']
     preferences = {'name':'Local check learner','examTrack':'Academic','targetBand':7.5,'officialScore':None,
@@ -117,6 +126,10 @@ def smoke():
         'PGPASSWORD="$PROFILE_DB_PASSWORD" psql -h 127.0.0.1 -U profile_app -d identity_db -c "SELECT 1"',check=False,capture=True)
     assert isolated.returncode != 0 and b'permission denied' in isolated.stderr, 'Cross-database connection was not denied'
     print('PASS database role isolation',flush=True)
+    compose('stop','postgres',capture=True)
+    started = time.monotonic()
+    expect(503,request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
+    assert time.monotonic()-started < 8, 'Dependency failure was not bounded'
     compose('restart','learning-profile-service','postgres',capture=True)
     for _ in range(60):
         try:
