@@ -58,9 +58,9 @@ class ProfileIntegrationTest {
         mvc.perform(post("/api/v1/profile/onboarding/complete").with(learner("alice"))).andExpect(status().isOk()).andExpect(jsonPath("$.onboardingCompletedAt").isNotEmpty());
         mvc.perform(post("/api/v1/profile/onboarding/complete").with(learner("alice"))).andExpect(status().isOk());
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(body.replace("7.5", "7.3")))
-            .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PROFILE_TARGET_BAND_INVALID"));
+            .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("PROFILE_TARGET_BAND_INVALID"));
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(body.replace("\"name\":", "\"ownerId\":\"bob\",\"name\":")))
-            .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+            .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
     @Test void malformedAndInvalidValuesAreRejected() throws Exception {
         mvc.perform(get("/api/v1/profile/does-not-exist").with(learner("unknown-route")))
@@ -69,11 +69,11 @@ class ProfileIntegrationTest {
             .andExpect(status().isMethodNotAllowed());
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("mallory")).contentType(MediaType.APPLICATION_JSON).content("{"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REQUEST_MALFORMED"));
-        mvc.perform(post("/api/v1/profile/onboarding/complete").with(learner("new"))).andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/v1/profile/onboarding/complete").with(learner("new"))).andExpect(status().is(422));
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("missing-revision"))
             .contentType(MediaType.APPLICATION_JSON).content("""
             {"name":"Learner","examTrack":"Academic","targetBand":7.5,"timezone":"UTC","dailyMinutes":15,"interests":[]}
-            """)).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            """)).andExpect(status().is(422)).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.fieldErrors[0].field").value("expectedRevision"))
             .andExpect(jsonPath("$.fieldErrors[0].code").value("REQUIRED"));
     }
@@ -116,7 +116,7 @@ class ProfileIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.examDate").value("2020-01-01")).andExpect(jsonPath("$.examDateStatus").value("EXPIRED")).andExpect(jsonPath("$.daysUntilExam").value(0));
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("date")).contentType(MediaType.APPLICATION_JSON)
             .content(body.replace("2020-01-01", "2020-01-02").replace("\"expectedRevision\":0", "\"expectedRevision\":1")))
-            .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PROFILE_EXAM_DATE_INVALID"));
+            .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("PROFILE_EXAM_DATE_INVALID"));
         mvc.perform(patch("/api/v1/profile/preferences").with(learner("date")).contentType(MediaType.APPLICATION_JSON)
             .content(body.replace("\"2020-01-01\"", "null").replace("\"expectedRevision\":0", "\"expectedRevision\":1")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.examDateStatus").value("NOT_BOOKED"));
@@ -128,13 +128,13 @@ class ProfileIntegrationTest {
           "examDate":null,"timezone":"UTC","dailyMinutes":15,"interests":[],"expectedRevision":0}}
           """;
         mvc.perform(post("/api/v1/profile/imports").with(learner("fractional-schema")).contentType(MediaType.APPLICATION_JSON).content(body.replace("\"schemaVersion\":1", "\"schemaVersion\":1.5")))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().is(422));
         mvc.perform(post("/api/v1/profile/imports").with(learner("fractional-revision")).contentType(MediaType.APPLICATION_JSON).content(body.replace("\"expectedRevision\":0", "\"expectedRevision\":0.5")))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().is(422));
         mvc.perform(post("/api/v1/profile/imports").with(learner("import")).contentType(MediaType.APPLICATION_JSON).content(body.replace("true", "false")))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().is(422));
         mvc.perform(post("/api/v1/profile/imports").with(learner("import")).contentType(MediaType.APPLICATION_JSON).content(body.replace("7.5", "7.3")))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().is(422));
         org.junit.jupiter.api.Assertions.assertEquals(0L, db.sql("SELECT count(*) FROM profile_import WHERE owner_id='import'").query(Long.class).single());
         mvc.perform(post("/api/v1/profile/imports").with(learner("import")).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Imported learner")).andExpect(jsonPath("$.revision").value(1))
@@ -143,7 +143,7 @@ class ProfileIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Imported learner")).andExpect(jsonPath("$.revision").value(1));
         mvc.perform(get("/api/v1/profile/me").with(learner("not-imported"))).andExpect(jsonPath("$.name").value(""));
         mvc.perform(post("/api/v1/profile/imports").with(learner("import-sensitive")).contentType(MediaType.APPLICATION_JSON)
-            .content(body.replace("\"name\":", "\"estimatedBand\":9,\"name\":"))).andExpect(status().isUnprocessableEntity());
+            .content(body.replace("\"name\":", "\"estimatedBand\":9,\"name\":"))).andExpect(status().is(422));
     }
     @Test void unexpectedFailureProvidesRecoveryAndTraceWithoutEchoingTheException() {
         var request = new org.springframework.mock.web.MockHttpServletRequest("PATCH","/api/v1/profile/preferences");

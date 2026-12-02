@@ -13,3 +13,5 @@ Session-approved workflow: read [docs/engineering/AGENT-WORKFLOW.md](docs/engine
 Resume authorization (30/11/2026): user requested pushing the project to GitHub and continuing implementation after the M0 stop. Resume the M1 foundation and verification on feature branches. Prior M0 stop notices are historical; security/env boundaries, no direct main pushes, and no merge/deployment without explicit instruction remain in force.
 
 Latest checkpoint rule (01/12/2026): M1 merge approved; implement M2 only on feature branches. Stop after M2 verification/report. M2 merge, staging deployment and M3 require separate owner approval.
+
+Latest scope (02/12/2026): owner approved completing M2 v4 after the compatibility report. Reuse paired M2 PR5, add explicit Admin grants, RAG authorization preparation, bounded app abuse protection and verification. No M1 rebuild, migration rewrite, secret env access, M2 merge/deploy or M3 implementation. See docs/engineering/M2-V4-TASK.md and canonical v4 RAG spec.

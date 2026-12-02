@@ -13,3 +13,5 @@ User requires one milestone at a time: the current target is M2 (M1 merge approv
 Resume authorization (30/11/2026): user requested pushing the project to GitHub and continuing implementation after the M0 stop. Resume the M1 foundation and verification on feature branches. Prior M0 stop notices are historical; security/env boundaries, no direct main pushes, and no merge/deployment without explicit instruction remain in force.
 
 The one-milestone checkpoint rule above supersedes earlier broad resume notes. Security/env boundaries remain unchanged.
+
+M2 v4 completion authorized 02/12/2026. Follow M2-V4-TASK.md for scope, BR mapping, gate and tests. RAG docs describe future endpoint/data work; M2 only declares grants and verifies default-deny. Compiler unchecked/deprecation warnings fail the Java build (native static gate); do not suppress tests/checks to pass.

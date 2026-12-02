@@ -1,8 +1,6 @@
 # REST API contracts and DTO examples
 
-Foundation implementation: contracts/openapi/profile-v1.json covers the implemented profile/BFF routes. Browser clients use same-origin BFF session plus CSRF; Gateway relays bearer access tokens internally. PATCH /profile/preferences sends the complete editable preference revision with expectedRevision; omitted optional score/date clear them and missing currentLevel defaults to Not sure yet. Unknown fields are rejected. The planned Writing Task 1/2 journey is contracts/openapi/writing-v1.draft.json and is explicitly not yet implemented.
-
-Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
+Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 
 ## API contracts draft
 
@@ -86,6 +84,16 @@ The example is illustrative, not a real score; validate evidence indices against
 ## Versioning and authority
 Contracts are provisional until M0 validates actual frontend. Legacy payloads and 16-route mapping are in FRONTEND-INTEGRATION.md (same directory). Approved OpenAPI files under repo-root contracts/openapi/ are the executable authority; keep these examples and generated FE client in sync. Do not create duplicate APIs for the same resource.
 
+## Admin Console extension (v3.1)
+Canonical proposed admin endpoints and DTOs are specified in [ADMIN-CONSOLE](../product/ADMIN-CONSOLE.md).
+
+## Canonical error extension
+Use the [Business Rules](../product/BUSINESS-RULES.md) §16–17 stable codes, Problem Details, trace ID, action, retryability and field errors. M0 reconciles actual client DTOs. Pending/failed job is resource state, not fake scoring success. Unowned private resource and absent resource share 404. No duplicate codes with conflicting semantics. Validate status and code, safe detail, recovery action, no leakage and idempotency.
+
+## RAG contract extension (v4.0)
+Canonical internal retrieval and knowledge management endpoints, DTOs, publication states and source references are in [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md). Add OpenAPI contracts by milestone with no redundant APIs. Ensure coach/feedback DTOs append groundingStatus and sources (optional for backward compatibility until cutover); no raw retrieved text or hidden answer keys. Existing BFF default remains as in AUTH-SECURITY; bearer applies to service calls/dev flow.
+
+
 ## M1 error extension — Business Rules v1.1
 
 The implemented Profile/BFF contract is version 1.1.0 in contracts/openapi/profile-v1.json. Malformed JSON returns 400 REQUEST_MALFORMED; valid JSON failing field/domain constraints returns 422 with fieldErrors, without rejected values. Existing authentication, authorization, ownership and env policies are unchanged. Error bodies add stable code, action, retryable and actual trace/request reference. Unknown failures describe the attempted operation and safe next step without inventing a cause. Mutation failure never grants blind retry; query current state first.
@@ -100,3 +108,6 @@ The API helper retains these fields, keeps native network errors distinct from H
 - Responses expose `onboardingStatus`, `onboardingSkippedAt`, and `examDateStatus` (`NOT_BOOKED`, `SCHEDULED`, `EXPIRED`) plus server-computed `daysUntilExam` in the saved timezone. Exam dates serialize as ISO local dates, never timestamps. An unchanged expired date remains valid when editing other preferences; a replacement date must be today/future in the submitted valid timezone. Null clears the booking.
 - `POST /profile/imports`: `{source:"bandup_profile",schemaVersion:1,consent:true,preferences:<complete editable revision>}`. Unknown fields, missing consent/version and invalid preferences are rejected. Import updates preferences and records an owner/source/schema ledger atomically. Once recorded, repeat requests return current owned preferences without overwriting later changes, even with a stale imported revision. Original browser data is retained. Never import roles, progress, estimated scores, ownership or completion state. Sensitive/unrecognized fields are excluded by the FE allowlist and rejected by the server DTO boundary.
 - Profile mutations use only verified subject; method security and route security both require LEARNER. Completion/skip/import share the row lock with preference updates, and the first two remain distinct from diagnosed baseline or planner state.
+
+## M2 v4 extension (OpenAPI 1.3.0)
+GET /admin/me/permissions is a Gateway-owned authenticated endpoint. Returns explicit bandup-admin client roles plus effective permissions only (no user ID/private payload); no-store. Missing/inactive identity401, absent explicit grants403, identity/limiter failure503. Profile and Admin requests may return429 REQUEST_RATE_LIMITED with positive Retry-After seconds; no domain write is forwarded. Existing profile DTO/error meanings and CSRF remain unchanged. See AUTH-SECURITY and M2-V4-TASK for role matrix and separate technical cap policy.

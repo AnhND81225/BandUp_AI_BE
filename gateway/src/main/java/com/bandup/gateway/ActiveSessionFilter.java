@@ -37,6 +37,11 @@ class ActiveSessionFilter implements GlobalFilter, Ordered {
     @Override public int getOrder() { return -100; }
     @Override public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         if (!exchange.getRequest().getPath().value().startsWith("/api/v1/profile/")) return chain.filter(exchange);
+        return claims(exchange).flatMap(ignored -> chain.filter(exchange))
+            .onErrorResume(org.springframework.web.server.ResponseStatusException.class,
+                error -> problems.respond(exchange, error.getStatusCode().value()));
+    }
+    Mono<Map<String, Object>> claims(ServerWebExchange exchange) {
         return exchange.getPrincipal().cast(Authentication.class).flatMap(auth -> {
             Mono<String> token;
             if (auth instanceof JwtAuthenticationToken jwt) token = Mono.just(jwt.getToken().getTokenValue());
@@ -48,20 +53,21 @@ class ActiveSessionFilter implements GlobalFilter, Ordered {
             else token = Mono.empty();
             return token.flatMap(value -> identity.post().uri("/protocol/openid-connect/token/introspect")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(BodyInserters.fromFormData("token", value)).retrieve().bodyToMono(Map.class).timeout(Duration.ofSeconds(3))
-                .onErrorMap(error -> new IdentityUnavailable(error))
-                .map(body -> {
+                .body(BodyInserters.fromFormData("token", value))
+                .retrieve().bodyToMono(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() {})
+                .timeout(Duration.ofSeconds(3)).onErrorMap(IdentityUnavailable::new))
+                .filter(body -> {
                     boolean active = Boolean.TRUE.equals(body.get("active"));
                     if (!active) org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class).warn("BFF identity session is inactive");
                     return active;
-                }))
-                .defaultIfEmpty(false)
-                .onErrorResume(org.springframework.security.oauth2.core.OAuth2AuthorizationException.class, error -> {
-                    org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class).warn("BFF renewal rejected: code={}", error.getError().getErrorCode());
-                    return Mono.just(false);
-                })
-                .flatMap(active -> active ? chain.filter(exchange) : exchange.getSession().flatMap(session -> session.invalidate())
-                    .then(problems.respond(exchange, 401)));
-        }).onErrorResume(IdentityUnavailable.class, error -> problems.respond(exchange, 503));
+                });
+        }).onErrorResume(org.springframework.security.oauth2.core.OAuth2AuthorizationException.class, error -> {
+                org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class).warn("BFF renewal rejected: code={}", error.getError().getErrorCode());
+                return Mono.empty();
+            })
+            .switchIfEmpty(exchange.getSession().flatMap(session -> session.invalidate()).then(Mono.error(
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED))))
+            .onErrorMap(IdentityUnavailable.class, error -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
     }
 }

@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import http.cookiejar
 import socket
+from concurrent.futures import ThreadPoolExecutor
 import sys
 from pathlib import Path
 
@@ -130,6 +131,17 @@ def smoke():
     expect(401, request('GET',gateway+'/api/v1/profile/me'),'anonymous denied')
     expect(401, request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
     expect(403, request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
+    rate_token = client('local-smoke-rate','LEARNER')
+    def capped_read(_):
+        req = urllib.request.Request(gateway+'/api/v1/profile/me', headers={'Authorization':'Bearer '+rate_token})
+        try:
+            with urllib.request.urlopen(req,timeout=15) as response: return response.status, None
+        except urllib.error.HTTPError as error: return error.code, error.headers.get('Retry-After')
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        caps = list(executor.map(capped_read, range(125)))
+    assert sum(status==200 for status,_ in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
+    assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait in caps)
+    print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
     traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,

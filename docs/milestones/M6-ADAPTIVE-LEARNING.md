@@ -4,16 +4,20 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 
 ## Required context (read before coding)
 
-- [Business Rules v1.1](../product/BUSINESS-RULES.md): apply only rules owned by this milestone; proposed parameters remain unapproved until explicitly reviewed.
-
 - [Master](../MASTER.md)
 - [STATUS.md](../engineering/STATUS.md)
 - [TESTING-QUALITY.md](../engineering/TESTING-QUALITY.md)
 - [API-CONTRACTS.md](../contracts/API-CONTRACTS.md)
 - [EVENT-CONTRACTS.md](../contracts/EVENT-CONTRACTS.md)
 - [DATA-ARCHITECTURE.md](../architecture/DATA-ARCHITECTURE.md)
+- [KNOWLEDGE-RAG.md](../ai/KNOWLEDGE-RAG.md)
+
+- [BUSINESS-RULES.md](../product/BUSINESS-RULES.md)
+- [AGENT-WORKFLOW.md](../engineering/AGENT-WORKFLOW.md)
 
 ## Scope and implementation checklist
+
+- [ ] Core differentiation: implement BR-DIA, BR-PLN, BR-MIS, BR-SKL, TCH progression. Distinct independent transfer, reason codes, assisted vs independent evidence and future-only plan/difficulty adjustment.
 
 **Scope:** learning-profile-service, event consumer and planner.
 
@@ -27,6 +31,12 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 - [ ] Connect Today, Mistake DNA, Skill Tree, Diagnostic and Learning Session; display last-updated/pending states, actual evidence.
 
 **Tests:** out-of-order/duplicate events, superseding evaluation, missing profile, plan regeneration, timezone boundaries, zero-data dashboard, learner ownership. **Exit:** writing feedback produces mistake and targeted practice; repeated correction advances state without inflated scores.
+
+## Adaptive RAG gate
+- [ ] BR-RAG-11: derive retrieval query from selected skill, mistake category and current task; retrieve allowed shared knowledge and owner-only structured learner context separately.
+- [ ] Use review-bank transfer exercises until M7 personal drill policy is approved. Model recommends; Profile controls mastery state using verified independent evidence.
+- [ ] Test no cross-learner leakage, repeat/replay, stale profile (degrade with notice), and no false mastery from assisted correction.
+- [ ] Demo recurring grammar error → grounded explanation → independent reviewed task → assessment event → mastery and next plan.
 
 ## Handoff
 

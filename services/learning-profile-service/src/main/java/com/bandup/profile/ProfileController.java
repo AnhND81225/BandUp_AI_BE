@@ -65,7 +65,7 @@ class ProfileController {
     Map<String, Object> complete(@AuthenticationPrincipal Jwt jwt) {
         ensure(jwt.getSubject());
         var p = read(jwt.getSubject());
-        if (((String)p.get("name")).isBlank()) throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED",
+        if (((String)p.get("name")).isBlank()) throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED",
             "Enter your name and save preferences before completing onboarding.", "name");
         db.sql("UPDATE learner_preference SET onboarding_completed_at=now(), revision=revision+1, updated_at=now() WHERE owner_id=:owner AND onboarding_completed_at IS NULL")
             .param("owner", jwt.getSubject()).update();
@@ -122,18 +122,18 @@ class ProfileController {
     }
     static void validate(Preferences p, LocalDate previousDate) {
         try { ZoneId.of(p.timezone()); } catch (java.time.DateTimeException ex) {
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose a valid timezone before saving.", "timezone");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED", "Choose a valid timezone before saving.", "timezone");
         }
         if (!List.of("Academic", "General Training").contains(p.examTrack()))
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose Academic or General Training.", "examTrack");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED", "Choose Academic or General Training.", "examTrack");
         if (!List.of(5,15,30,60).contains(p.dailyMinutes()))
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Choose 5, 15, 30 or 60 study minutes.", "dailyMinutes");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED", "Choose 5, 15, 30 or 60 study minutes.", "dailyMinutes");
         if (p.targetBand()*2 != Math.rint(p.targetBand()*2))
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_TARGET_BAND_INVALID", "Enter a target band from 0 to 9 in half-band steps.", "targetBand");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "PROFILE_TARGET_BAND_INVALID", "Enter a target band from 0 to 9 in half-band steps.", "targetBand");
         if (p.officialScore()!=null && p.officialScore()*2 != Math.rint(p.officialScore()*2))
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Enter a self-reported score in half-band steps, or leave it empty.", "officialScore");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED", "Enter a self-reported score in half-band steps, or leave it empty.", "officialScore");
         if (p.examDate()!=null && !p.examDate().equals(previousDate) && p.examDate().isBefore(LocalDate.now(ZoneId.of(p.timezone()))))
-            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_ENTITY, "PROFILE_EXAM_DATE_INVALID", "Choose today or a future date, or select Not booked.", "examDate");
+            throw new ProfileProblem(HttpStatus.UNPROCESSABLE_CONTENT, "PROFILE_EXAM_DATE_INVALID", "Choose today or a future date, or select Not booked.", "examDate");
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); }

@@ -10,28 +10,150 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
-  "roles": {"realm": [{"name":"LEARNER"},{"name":"CONTENT_AUTHOR"},{"name":"CONTENT_REVIEWER"},{"name":"ADMIN"}]},
-  "defaultRoles": ["LEARNER"],
-  "clients": [{
-    "clientId": "bandup-bff",
-    "name": "BandUp Backend for Frontend",
-    "enabled": true,
-    "publicClient": false,
-    "secret": "${BFF_CLIENT_SECRET}",
-    "standardFlowEnabled": true,
-    "directAccessGrantsEnabled": false,
-    "serviceAccountsEnabled": false,
-    "redirectUris": ["${PUBLIC_ORIGIN}/login/oauth2/code/bandup"],
-    "webOrigins": ["${PUBLIC_ORIGIN}"],
-    "attributes": {"pkce.code.challenge.method":"S256", "post.logout.redirect.uris":"${PUBLIC_ORIGIN}"},
-    "protocolMappers": [{
-      "name": "bandup-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
-      "consentRequired": false,
-      "config": {"included.custom.audience":"bandup-api", "id.token.claim":"false", "access.token.claim":"true"}
-    }, {
-      "name": "bandup-bff-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
-      "consentRequired": false,
-      "config": {"included.client.audience":"bandup-bff", "id.token.claim":"false", "access.token.claim":"true"}
-    }]
-  }]
+  "roles": {
+    "realm": [
+      {
+        "name": "LEARNER"
+      },
+      {
+        "name": "CONTENT_AUTHOR"
+      },
+      {
+        "name": "CONTENT_REVIEWER"
+      },
+      {
+        "name": "ADMIN"
+      }
+    ],
+    "client": {
+      "bandup-admin": [
+        {
+          "name": "AI_VIEWER"
+        },
+        {
+          "name": "AI_OPERATOR"
+        },
+        {
+          "name": "AI_BUDGET_MANAGER"
+        },
+        {
+          "name": "SECURITY_ADMIN"
+        }
+      ],
+      "bandup-content": [
+        {
+          "name": "KNOWLEDGE_AUTHOR"
+        },
+        {
+          "name": "KNOWLEDGE_REVIEWER"
+        },
+        {
+          "name": "KNOWLEDGE_PUBLISHER"
+        },
+        {
+          "name": "RETRIEVE"
+        },
+        {
+          "name": "RETRIEVAL_VERIFY"
+        }
+      ],
+      "bandup-ai-tutor": [
+        {
+          "name": "EMBED_INGEST"
+        }
+      ]
+    }
+  },
+  "defaultRoles": [
+    "LEARNER"
+  ],
+  "clients": [
+    {
+      "clientId": "bandup-bff",
+      "name": "BandUp Backend for Frontend",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${BFF_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${PUBLIC_ORIGIN}/login/oauth2/code/bandup"
+      ],
+      "webOrigins": [
+        "${PUBLIC_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${PUBLIC_ORIGIN}"
+      },
+      "protocolMappers": [
+        {
+          "name": "bandup-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "bandup-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-bff-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "bandup-bff",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-admin-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-admin",
+            "claim.name": "resource_access.bandup-admin.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "bandup-admin",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "bandup-content",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "bandup-ai-tutor",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    }
+  ]
 }

@@ -31,3 +31,6 @@ Before a later approved rollout to an existing realm, apply the BFF audience map
 The mail sink is test-only, accepts only `@example.invalid` and has no relay. It is excluded from normal/staging Compose. Real SMTP/TLS, VPS/DNS/SSH, image scans, operational protections and backup/restore remain release gates. No paid provider call, real-user email, provider key access or secret-env edit occurred. Existing provider keys remain for owner-supplied staging configuration.
 
 M3–M10 remain unimplemented. Learning/Admin demo screens remain explicit previews. Private branch protection is unavailable on the current GitHub plan; preserve repo privacy and the owner review gate.
+
+## v4 follow-up
+The 02/12/2026 delta supersedes the earlier Admin/operational-rate deferrals within M2. See [M2-V4-HANDOFF.md](M2-V4-HANDOFF.md) and verification-m2-v4.json. Historical results above remain unchanged.

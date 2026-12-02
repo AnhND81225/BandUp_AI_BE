@@ -1,6 +1,6 @@
 # Authentication, authorization and privacy
 
-Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
+Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 
 ## Authentication and Authorization implementation specification (M1–M2)
 
@@ -8,7 +8,7 @@ Architecture decision: keep **Keycloak as Identity Provider** rather than buildi
 
 ### 34.1 Authentication (who is the caller?)
 
-- Keycloak realm bandup; confidential gateway/BFF OIDC client with Authorization Code + PKCE S256 (secret held only server-side), exact redirect URI and origin allowlists; disable implicit/password grants. Separate realm/client secrets and issuer configuration per environment.
+- Keycloak realm bandup; frontend public OIDC client with Authorization Code + PKCE S256, exact redirect URI and origin allowlists; disable implicit/password grants. Separate realm/client secrets and issuer configuration per environment.
 - Register, verify email, sign in, sign out, reset forgotten password and change password using Keycloak-hosted flows. Google login is optional later. New accounts receive LEARNER only. Never accept role from registration payload.
 - Choose same-origin gateway/BFF with server-side session as production default (HttpOnly, Secure, SameSite=Lax cookie; CSRF token for unsafe requests, validate Origin, session rotation, token relay). Configure frontend proxy to preserve same origin. For multiple gateway replicas use a protected shared session store (e.g. Redis); never depend on per-replica login state in production. If using SPA bearer directly during development, keep short-lived access tokens in memory, use PKCE, handle session renewal and never persist tokens in localStorage.
 - JWT access token signature, issuer, audience, exp/nbf and allowed algorithm validated by each resource server; separate ID token from access token. Keycloak signing keys/JWKS rotation supported; reject forged, expired or wrong-audience access tokens. Resolve principal from immutable OIDC issuer + subject; with one trusted realm, subject is the canonical learner ID. Do not use email as identity key.
@@ -64,6 +64,13 @@ Keycloak Authorization Code + PKCE; gateway and resources validate token issuer,
 
 Audio, transcripts and essays are personal data. Explicit consent, retention and deletion, export, private object storage and short-lived signed URLs. Delete embeddings and derived records for user data. Provider settings and transfer/retention rules reviewed before real users. No private data in shared RAG or training by default. Redact logs and traces. Prompt injection defenses, allowlisted tool parameters, output validation and no unrestricted SQL or HTTP tools. Rate limits and token budget per learner; fallback useful feedback, retry safely; no unbounded agent loops.
 
+## Admin Console extension (v3.1)
+Admin Console fine-grained AI_VIEWER, AI_OPERATOR, AI_BUDGET_MANAGER and SECURITY_ADMIN grants extend the role policy in [ADMIN-CONSOLE](../product/ADMIN-CONSOLE.md).
+
+## RAG authorization
+M2 define narrow retrieval, embedding, knowledge author/reviewer/publisher and operator grants; implement endpoint checks as each milestone activates. Internal retrieval accepts verified service identity/purpose, not browser bearer alone; filters publication and rights at SQL boundary. Profile API returns only owner-authorized bounded fields. No private learner content in shared index or shared cache. Authorized ingestion validates file size/type and rejects unsafe active content, SSRF/link fetching and archive bombs; treat retrieved text as untrusted. Revocation must invalidate active retrieval and citations before response release.
+
+
 ## M2 implementation under review — 01/12/2026
 
 The activated resource remains Learning Profile only; no future domain service/client is scaffolded. Keycloak owns registration, email verification, password reset/change and logout. Its 26.8 default registration flow verifies email before collecting the password; that security default is retained. The fixed `action=password` login variant adds only `kc_action=UPDATE_PASSWORD`, preserving normal state/nonce/PKCE/callback checks. No arbitrary action or redirect is forwarded from the browser.
@@ -75,3 +82,12 @@ Access tokens routed through this BFF include both `bandup-api` (resource audien
 Browser JavaScript receives subject/session metadata and CSRF only, never access/refresh tokens. Logout/401 abort protected requests and unmount account data; local practice-preview drafts are keyed by verified subject, remain durable on this device and are not silently migrated from old unscoped keys. Production durable practice drafts belong to M4. Admin role preview remains explicitly a demo and cannot change tokens or resource authorization.
 
 Keycloak's existing brute-force protection and session/token lifetimes remain in force; no proposed business quota was activated. All legacy paid AI routes remain disabled (410). Registration/verification/reset/change, refresh, independent device sessions, BFF restart, disabled-account rejection and CSRF are exercised using disposable users and an isolated SMTP sink. The sink has no relay and accepts only `@example.invalid`; it is absent from normal/staging Compose. Real SMTP delivery/TLS, operational rate policies, MFA/step-up where configured and staging review remain release gates, not claims from local tests.
+
+## M2 v4 implementation contract — 02/12/2026
+Gateway owns GET /api/v1/admin/me/permissions (OpenAPI 1.3.0), no new domain service. Every call refreshes the BFF access token if needed and introspects at Keycloak. Only resource_access.bandup-admin.roles grants are accepted: AI_VIEWER, AI_OPERATOR, AI_BUDGET_MANAGER, SECURITY_ADMIN. Realm ADMIN alone does not grant operations. Response has sorted roles/permissions, Cache-Control no-store, no learner payload. Unknown/absent grants produce 403, inactive identity 401 with session invalidation, IdP failure 503. The access token's grant snapshot lasts at most the configured 300-second TTL; grant removal is effective on renewal (tested with 15-second disposable TTL). Account disable/revoke is checked live. High-risk mutation APIs and step-up remain inactive until their milestones.
+
+FE denies direct admin navigation without a fresh server snapshot; admin-only accounts do not call the Profile API to open Admin. Production displays verified access and unavailable operation states, not sample usage or role simulator. Original sample console source and fixture tests are retained as design references, but the simulator is not mounted in the application.
+
+App abuse protection: per authenticated subject, atomic Redis counter with 60-second TTL from first request; shared 120 reads/minute and 30 mutations/minute across Profile and the Admin permission endpoint. Separate buckets, SHA-256 subject keys, no raw subject in Redis rate keys. Configurable positive JVM properties bandup.abuse.reads-per-minute / writes-per-minute; no env-file changes. This fixed window can permit adjacent-window bursts, not a sliding-window or paid AI quota. Redis failure/timeout fails closed503; cap rejection429/Retry-After before IdP/domain dispatch. Login remains covered by Keycloak brute-force policy; ingress anonymous flood protection belongs to deployment hardening.
+
+Existing realm rollout: add the three bearer-only resource client definitions and their client roles; add the bandup-admin client-role mapper on bandup-bff with access-token and introspection claims. Assign Admin roles explicitly through controlled Keycloak workflow; never default grants. Do not replace the realm, reset users or rerun fresh-volume init. Renew existing sessions/tokens to adopt mapper changes. Remove grants/revert application delta for backout, preserve users and volumes.

@@ -38,7 +38,7 @@ class SecurityConfig {
 
     @Bean
     SecurityWebFilterChain security(ServerHttpSecurity http, ReactiveClientRegistrationRepository registrations, ProblemHandler problems,
-                                   @Value("${bandup.public-origin}") String origin) {
+                                   @Value("${bandup.public-origin}") String origin, AbuseGuard abuse) {
         var logout = new OidcClientInitiatedServerLogoutSuccessHandler(registrations);
         logout.setPostLogoutRedirectUri(origin);
         var cors = new CorsConfiguration();
@@ -66,13 +66,15 @@ class SecurityConfig {
                 return (password(exchange) ? passwordResolver : resolver).resolve(exchange, registration);
             }
         };
-        return http.cors(c -> c.configurationSource(source))
+        return http.addFilterAfter(abuse::filter, org.springframework.security.config.web.server.SecurityWebFiltersOrder.AUTHORIZATION)
+            .cors(c -> c.configurationSource(source))
             .csrf(c -> c.csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
             .authorizeExchange(a -> a
                 .pathMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/auth/session", "/api/v1/auth/csrf", "/oauth2/**", "/login/**").permitAll()
                 .pathMatchers("/internal/**", "/actuator/**").denyAll()
-                .pathMatchers("/api/v1/**").authenticated().anyExchange().denyAll())
+                .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin/me/permissions").authenticated()
+                .pathMatchers("/api/v1/profile/**").authenticated().anyExchange().denyAll())
             .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401))
                 .accessDeniedHandler((exchange, error) -> problems.respond(exchange,403)))
             .oauth2Login(o -> o.authorizationRequestResolver(actions))

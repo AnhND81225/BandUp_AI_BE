@@ -9,7 +9,7 @@ const admin = async (path, method = "GET", data) => {
   const response = await fetch(`${identity}/admin/realms/bandup${path}`, { method,
     headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
   assert.ok(response.ok, `Test admin operation failed: HTTP ${response.status}`);
-  return response.status === 204 ? undefined : response.json();
+  return [201,204].includes(response.status) ? undefined : response.json();
 };
 const profile = async context => {
   const response = await context.request.get(`${origin}/api/v1/profile/me`);
@@ -185,11 +185,68 @@ try {
     console.log("PASS same-browser account switch retains owner draft without cross-account display");
   }
   console.log("PASS hosted registration → email verification → LEARNER-only provisioning → password reset");
+  phase = "M2 Admin grants";
+  assert.equal((await context.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 403);
+  if (ui) {
+    await page.goto(`${origin}/#admin`);
+    await page.getByText("Admin access is not permitted for this account.", {exact:true}).waitFor();
+    assert.equal(await page.locator("#simulate-role").count(), 0);
+    await page.goto(`${origin}/#today`);
+    assert.equal(await page.getByRole("button", {name:"Admin Console",exact:true}).count(), 0);
+  }
+  const operatorEmail = `operator-${Date.now()}@example.invalid`;
+  await admin("/users", "POST", {username:operatorEmail,email:operatorEmail,enabled:true,emailVerified:true,
+    firstName:"Test",lastName:"Operator",credentials:[{type:"password",temporary:false,value:password}]});
+  const operatorUser = (await admin(`/users?username=${encodeURIComponent(operatorEmail)}`))[0];
+  const defaults = await admin(`/users/${operatorUser.id}/role-mappings/realm`);
+  if (defaults.length) await admin(`/users/${operatorUser.id}/role-mappings/realm`, "DELETE", defaults);
+  const adminClient = (await admin("/clients?clientId=bandup-admin"))[0];
+  const viewer = await admin(`/clients/${adminClient.id}/roles/AI_VIEWER`);
+  await admin(`/users/${operatorUser.id}/role-mappings/clients/${adminClient.id}`, "POST", [viewer]);
+  const operator = await browser.newContext();
+  let operatorPage;
+  if (ui) {
+    operatorPage = await operator.newPage();
+    await operatorPage.goto(`${origin}/#admin`);
+    await operatorPage.getByRole("button", {name:"Sign in / Create account",exact:true}).click();
+    await operatorPage.locator("#username").fill(operatorEmail);
+    await operatorPage.locator("#password").fill(password);
+    await operatorPage.locator("#kc-login").click();
+    await operatorPage.waitForURL(`${origin}/#admin`);
+  } else operatorPage = await login(operator, operatorEmail, password);
+  let permissionResponse = await operator.request.get(`${origin}/api/v1/admin/me/permissions`);
+  assert.equal(permissionResponse.status(), 200);
+  const grants = await permissionResponse.json();
+  assert.deepEqual(grants.roles, ["AI_VIEWER"]);
+  assert.ok(grants.permissions.includes("admin:access"));
+  assert.ok(!grants.permissions.includes("ai:jobs:operate"));
+  assert.equal((await operator.request.get(`${origin}/api/v1/profile/me`)).status(), 403);
+  if (ui) {
+    await operatorPage.goto(`${origin}/#admin`);
+    await operatorPage.getByRole("heading", {name:"Verified access",exact:true}).waitFor();
+    assert.equal(await operatorPage.locator("#simulate-role").count(), 0);
+    assert.equal(await operatorPage.getByText("Demo workspace.", {exact:true}).count(), 0);
+    await operatorPage.setViewportSize({width:390,height:844});
+    assert.equal(await operatorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  }
+  await admin(`/users/${operatorUser.id}/role-mappings/clients/${adminClient.id}`, "DELETE", [viewer]);
+  // Role changes propagate on token renewal; IdP activity is checked on every request.
+  await new Promise(resolve => setTimeout(resolve, 17000));
+  permissionResponse = await operator.request.get(`${origin}/api/v1/admin/me/permissions`);
+  assert.equal(permissionResponse.status(), 403);
+  if (ui) {
+    await operatorPage.getByRole("button", {name:"Refresh access",exact:true}).click();
+    await operatorPage.getByText("Admin access is not permitted for this account.", {exact:true}).waitFor();
+    assert.equal(await operatorPage.getByRole("list", {name:"Verified server permissions"}).count(), 0);
+  }
+  await admin(`/users/${operatorUser.id}`, "PUT", {enabled:false});
+  assert.equal((await operator.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 401);
+  console.log("PASS Admin client grant, no implicit learner access, role revocation, denied navigation and production preview isolation");
   phase = "disabled account";
+  if (ui) { await resetPage.goto(`${origin}/#settings`); await resetPage.locator("#set-name").waitFor(); }
   await admin(`/users/${users[0].id}`, "PUT", { enabled: false });
   assert.equal((await resetDevice.request.get(`${origin}/api/v1/profile/me`)).status(), 401);
   if (ui) {
-    await resetPage.goto(`${origin}/#settings`);
     await resetPage.getByRole("button", { name: "Save Changes", exact: true }).click();
     await resetPage.getByRole("button", { name: "Sign in / Create account", exact: true }).waitFor();
     assert.equal(await resetPage.locator("#set-name").count(), 0);
