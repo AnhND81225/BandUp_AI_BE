@@ -186,7 +186,7 @@ try {
   }
   console.log("PASS hosted registration → email verification → LEARNER-only provisioning → password reset");
   phase = "M2 Admin grants";
-  assert.equal((await context.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 403);
+  assert.equal((await resetDevice.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 403, "Authenticated learner must not receive Admin grants");
   if (ui) {
     await page.goto(`${origin}/#admin`);
     await page.getByText("Admin access is not permitted for this account.", {exact:true}).waitFor();
