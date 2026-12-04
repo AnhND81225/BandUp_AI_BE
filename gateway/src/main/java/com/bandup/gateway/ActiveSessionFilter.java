@@ -37,7 +37,7 @@ class ActiveSessionFilter implements GlobalFilter, Ordered {
     @Override public int getOrder() { return -100; }
     @Override public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
-        if (!path.startsWith("/api/v1/profile/") && !path.startsWith("/api/v1/content/") && !path.startsWith("/api/v1/admin/content/")) return chain.filter(exchange);
+        if (!path.startsWith("/api/v1/profile/") && !path.startsWith("/api/v1/practice/") && !path.startsWith("/api/v1/content/") && !path.startsWith("/api/v1/admin/content/")) return chain.filter(exchange);
         return claims(exchange).flatMap(ignored -> chain.filter(exchange))
             .onErrorResume(org.springframework.web.server.ResponseStatusException.class,
                 error -> problems.respond(exchange, error.getStatusCode().value()));

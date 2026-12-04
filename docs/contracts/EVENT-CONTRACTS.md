@@ -28,3 +28,6 @@ Topic names proposed: bandup.practice.events.v1, bandup.assessment.events.v1, ba
 - Assessment.completed references evaluation ID and revision, not raw essays or feedback. Consumer fetches necessary findings via authenticated internal API with timeout/retry.
 - Retry transient errors with capped exponential backoff; permanent bad payload to DLQ; operator replay preserves original event ID and does not reapply already committed effect.
 - Scheduled reconciliation finds stuck assessment/outbox/projection items. Monitor lag, oldest job age and DLQ size. Never claim exactly-once end-to-end.
+
+## M4 actual attempt.submitted.v1
+Schema: contracts/events/attempt-submitted-v1.json. Topic bandup.practice.events.v1, key opaque ownerId. Payload: attemptId/contentId/contentVersionId/numeric contentVersion/skillId/track/contentType/mode/policyVersion; never essay/audio/prompt. Atomic DB outbox, lease + SKIP LOCKED, broker ACK before DELIVERED; stable event ID on retries, duplicate-after-ACK crash possible. Transient errors retain PENDING with bounded delay, permanent rejection retained FAILED quarantine. M5 consumer must dedup event ID and business write in one transaction and verify authoritative job/owner relations; no fake consumer is scaffolded in M4.

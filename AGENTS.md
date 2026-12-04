@@ -17,3 +17,5 @@ Latest checkpoint rule (01/12/2026): M1 merge approved; implement M2 only on fea
 Latest scope (02/12/2026): owner approved completing M2 v4 after the compatibility report. Reuse paired M2 PR5, add explicit Admin grants, RAG authorization preparation, bounded app abuse protection and verification. No M1 rebuild, migration rewrite, secret env access, M2 merge/deploy or M3 implementation. See docs/engineering/M2-V4-TASK.md and canonical v4 RAG spec.
 
 Latest owner approval (04/12/2026): M2 merge accepted, implement M3 only on NEW m3-content branches based on main. Stop with PR/test evidence before M3 merge or M4. M2 PR5 is merged in BE/FE. All env/security and migration preservation rules remain. M3 seed review cannot be self-attested by AI; keep seeds pending human review until actual reviewer evidence exists.
+
+Latest owner approval04/12/2026: M3 PR6 is merged in BE/FE. Implement M4 only on new m4-practice branches, including FE route lazy loading. Stop after evidence/PR handoff before M4 merge/deploy/M5. Preserve corpus human-review and env/security gates. See M4-TASK.
