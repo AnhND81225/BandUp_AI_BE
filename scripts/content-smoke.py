@@ -38,6 +38,9 @@ def prepare(request, expect, identity, gateway, admin_token):
     command(path+'/submit',{'expectedVersion':0,'reason':'Synthetic submit'},author)
     command(path+'/review',{'expectedVersion':1,'approved':True,'evidence':'Synthetic independent review only'},reviewer)
     command(path+'/publish',{'expectedVersion':2,'reason':'Publish in disposable acceptance database only'},publisher)
+    listed=expect(200,request('GET',gateway+'/api/v1/admin/content/items',token=publisher),'publisher can list published revisions for retirement')
+    assert any(row['id']==item['versionId'] and row['state']=='PUBLISHED' for row in listed)
+    expect(200,request('GET',gateway+'/api/v1'+path,token=publisher),'publisher can inspect published revision')
     permissions=expect(200,request('GET',gateway+'/api/v1/admin/me/permissions',token=author),'Content author effective permissions')
     assert 'content:author' in permissions['permissions']
     # Native service token is accepted internally by Content but cannot bypass its method checks.

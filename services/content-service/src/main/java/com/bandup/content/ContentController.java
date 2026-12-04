@@ -142,7 +142,7 @@ class ContentController {
     }
     @GetMapping("/api/v1/admin/content/items") @PreAuthorize(EDITORS)
     List<Map<String,Object>> drafts(@AuthenticationPrincipal Jwt jwt){
-        return rows("SELECT (to_jsonb(v)-'body')::text FROM content_version v WHERE author_id=:actor OR reviewer_id=:actor OR (state='APPROVED' AND :publisher) ORDER BY created_at,id LIMIT 200",Map.of("actor",jwt.getSubject(),"publisher",publisher(jwt)));
+        return rows("SELECT (to_jsonb(v)-'body')::text FROM content_version v WHERE author_id=:actor OR reviewer_id=:actor OR (state IN ('APPROVED','PUBLISHED','RETIRED') AND :publisher) ORDER BY created_at,id LIMIT 200",Map.of("actor",jwt.getSubject(),"publisher",publisher(jwt)));
     }
     @GetMapping("/api/v1/admin/content/items/{id}/versions/{versionId}") @PreAuthorize(EDITORS)
     Map<String,Object> draftDetail(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@PathVariable UUID versionId){
@@ -273,7 +273,7 @@ class ContentController {
     private void independent(Jwt jwt,String reviewer){if(jwt.getSubject().equals(reviewer))throw problem(403,"ACCESS_DENIED","Choose an independent reviewer; authors cannot approve their own revision.");}
     private void assignedReviewer(Jwt jwt,Map<String,Object> row){if(!jwt.getSubject().equals(row.get("reviewer_id"))||jwt.getSubject().equals(row.get("author_id")))throw problem(403,"ACCESS_DENIED","Only the assigned independent reviewer can decide.");}
     private boolean publisher(Jwt jwt){return jwt.getClaim("resource_access") instanceof Map<?,?> resources && resources.get("bandup-content") instanceof Map<?,?> c && c.get("roles") instanceof Collection<?> roles && roles.contains("KNOWLEDGE_PUBLISHER");}
-    private void access(Jwt jwt,Map<String,Object> row){if(!jwt.getSubject().equals(row.get("author_id"))&&!jwt.getSubject().equals(row.get("reviewer_id"))&&!(publisher(jwt)&&"APPROVED".equals(row.get("state"))))throw problem(404,"RESOURCE_NOT_FOUND","Revision unavailable.");}
+    private void access(Jwt jwt,Map<String,Object> row){if(!jwt.getSubject().equals(row.get("author_id"))&&!jwt.getSubject().equals(row.get("reviewer_id"))&&!(publisher(jwt)&&Set.of("APPROVED","PUBLISHED","RETIRED").contains(row.get("state"))))throw problem(404,"RESOURCE_NOT_FOUND","Revision unavailable.");}
     private void version(Map<String,Object> row,String field,long expected){if(((Number)row.get(field)).longValue()!=expected)throw problem(409,"CONTENT_REVISION_CONFLICT","Content changed; reload its current version before retrying.");}
     private void state(Map<String,Object> row,String expected){if(!expected.equals(row.get("state")))throw problem(409,"CONTENT_STATE_CONFLICT","This transition is not available from the current state.");}
     private void recordReview(Jwt jwt,UUID id,String kind,Decision input,String hash){db.sql("INSERT INTO review(id,target_id,kind,reviewer_id,decision,evidence,content_hash) VALUES(:id,:target,:kind,:actor,:decision,:evidence,:hash)").param("id",UUID.randomUUID()).param("target",id).param("kind",kind).param("actor",jwt.getSubject()).param("decision",input.approved()?"APPROVED":"REJECTED").param("evidence",input.evidence()).param("hash",hash).update();}

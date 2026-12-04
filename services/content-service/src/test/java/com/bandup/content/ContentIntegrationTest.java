@@ -24,7 +24,7 @@ class ContentIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired tools.jackson.databind.ObjectMapper mapper;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
-    private RequestPostProcessor identity(String subject,String...grants){return jwt().jwt(j->j.subject(subject)).authorities(Arrays.stream(grants).map(SimpleGrantedAuthority::new).toArray(SimpleGrantedAuthority[]::new));}
+    private RequestPostProcessor identity(String subject,String...grants){return jwt().jwt(j->j.subject(subject).claim("resource_access",Map.of("bandup-content",Map.of("roles",Arrays.stream(grants).filter(g->g.startsWith("PERM_")).map(g->g.substring(5)).toList())))).authorities(Arrays.stream(grants).map(SimpleGrantedAuthority::new).toArray(SimpleGrantedAuthority[]::new));}
     private RequestPostProcessor author(){return identity("author","ROLE_CONTENT_AUTHOR","PERM_KNOWLEDGE_AUTHOR");}
     private RequestPostProcessor reviewer(){return identity("reviewer","ROLE_CONTENT_REVIEWER","PERM_KNOWLEDGE_REVIEWER");}
     private RequestPostProcessor publisher(){return identity("publisher","PERM_KNOWLEDGE_PUBLISHER");}
@@ -80,6 +80,11 @@ class ContentIntegrationTest {
         mvc.perform(get("/api/v1/content/items/"+row.get("id")).with(learner())).andExpect(jsonPath("$.revision").value(2));
         mvc.perform(get("/api/v1/content/items/"+row.get("id")).param("versionId",id.toString()).with(learner())).andExpect(status().isNotFound());
         assertEquals(1L,db.sql("SELECT count(*) FROM content_version WHERE id=:id AND state='PUBLISHED'").param("id",id).query(Long.class).single());
+        String operatorList=mvc.perform(get("/api/v1/admin/content/items").with(publisher())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(operatorList.contains(next.get("versionId").toString()));
+        mvc.perform(get(versionPath(next)).with(publisher())).andExpect(status().isOk());
+        postJson(versionPath(next)+"/retire",Map.of("expectedVersion",3,"reason","Retire the active test revision"),publisher(),200);
+        mvc.perform(get("/api/v1/content/items/"+row.get("id")).with(learner())).andExpect(status().isNotFound());
     }
     @Test void expiredRightsBlockNewDeliveryAndFuturePublish() throws Exception {
         var src=source(true);var row=publish(src);
