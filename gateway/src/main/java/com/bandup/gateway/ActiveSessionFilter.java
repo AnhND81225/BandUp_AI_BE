@@ -36,7 +36,8 @@ class ActiveSessionFilter implements GlobalFilter, Ordered {
     static class IdentityUnavailable extends RuntimeException { IdentityUnavailable(Throwable cause) { super(cause); } }
     @Override public int getOrder() { return -100; }
     @Override public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        if (!exchange.getRequest().getPath().value().startsWith("/api/v1/profile/")) return chain.filter(exchange);
+        String path = exchange.getRequest().getPath().value();
+        if (!path.startsWith("/api/v1/profile/") && !path.startsWith("/api/v1/content/") && !path.startsWith("/api/v1/admin/content/")) return chain.filter(exchange);
         return claims(exchange).flatMap(ignored -> chain.filter(exchange))
             .onErrorResume(org.springframework.web.server.ResponseStatusException.class,
                 error -> problems.respond(exchange, error.getStatusCode().value()));

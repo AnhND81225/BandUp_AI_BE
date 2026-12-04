@@ -4,10 +4,10 @@ Updated 04/12/2026. Current scope: M2 only. This tracker supersedes historical Z
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
-| M0 | BASELINE INTEGRATED | Source audit, 18-route baseline and contracts included through M1. Historical BE PR #3 remains open; FE PR #3 was merged through M1. |
+| M0 | BASELINE INTEGRATED | Source audit, 18-route baseline and contracts included through M1. Historical BE PR #3 closed as superseded; FE PR #3 was merged through M1. |
 | M1 | DONE — approved and merged | Owner explicitly approved merge on 01/12/2026. BE [PR #4](https://github.com/AnhND81225/BandUp_AI_BE/pull/4), merge `e7ab6a9`; FE [PR #4](https://github.com/AnhND81225/BandUp_AI_FE/pull/4), merge `26c0b5f`. Exact approved heads had green CI before merge. |
-| M2 | IN_REVIEW — v4 implementation complete | Existing identity/profile lifecycle plus explicit Admin client grants, effective permission API, protected FE entry, RAG grant preparation and Redis app abuse caps. 18 BE + 19 FE tests, full browser/Compose acceptance PASS. See M2-V4-HANDOFF.md; paired PR5 exact-head CI and owner acceptance are separate gates. Not merged/deployed. |
-| M3 | TODO | Content service, source rights/review/publish, Writing Task 1/2 catalog. |
+| M2 | DONE — approved and merged | BE PR5 merge634ff41 and FE PR5 merge9c668f6 verified on main, accepted by owner04/12. Correct-head CI PASS before merge. |
+| M3 | IN_REVIEW — implementation verified, corpus gate pending | New m3-content BE/FE branches;29 BE +21 FE tests, real-browser Content workflow PASS.20 candidate seeds remain unreviewed drafts until independent human rights/content review. See M3-TASK/M3-HANDOFF/verification-m3.json and paired PR checks. Not merged/deployed. |
 | M4 | TODO | Practice, durable draft revisions, immutable submit, Kafka/outbox/idempotency. |
 | M5 | TODO | Assessment and AI Tutor, metered embeddings/basic pgvector RAG, citation/rights checks, calibration, Admin operations. |
 | M6 | TODO | Diagnostic, skill/mistake projection and planner. |
@@ -34,3 +34,6 @@ User authorized merging M1 and implementing M2. Finish M2, report the concrete P
 M1 remains accepted/merged. v4 package REPORTED_DONE and M10 reported-complete labels were reference errors, not implementation state. Actual baseline is 18 routes. M2 v4 implementation verified locally 02/12/2026; paired PR5 remains unmerged. See M2-V4-TASK.md for acceptance and exact verification. M3 rights registry, M5 basic RAG, M6 owner context, M7 hybrid; no future domain code is activated by this documentation update.
 
 CI continuation 04/12: repaired expired test-control identity in browser smoke (run46929548948 HTTP401). Final PR checks must refer to the repaired head; no stale CI result substitutes for it. See M2-V4-HANDOFF.
+
+## Latest owner checkpoint — 04/12/2026
+Owner accepted M2 merge and authorized M3 on new branches, then STOP/report for review. Prior M2-only stop entries are historical. M3 merge/deploy and M4 require separate approval. M0–M2 PR reconciliation: PR-HISTORY-CHECK.md.

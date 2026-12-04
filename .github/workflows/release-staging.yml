@@ -13,6 +13,7 @@ jobs:
         include:
           - {module: gateway, image: gateway}
           - {module: services/learning-profile-service, image: learning-profile-service}
+          - {module: services/content-service, image: content-service}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

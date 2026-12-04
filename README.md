@@ -56,3 +56,6 @@ Existing databases: PostgreSQL init SQL only provisions new empty volumes. V1/V2
 ## Resumed M1 verification — 30/11/2026
 
 The user resumed work after M0. M0 handoff is integrated without merging either PR into main. See [M1 handoff](docs/engineering/M1-HANDOFF.md) for current evidence. Required draft revision validation, framework 404/405 errors, bounded database-outage 503/recovery, W3C trace propagation, and automated OpenAPI lint are covered. Existing security/env rules are unchanged.
+
+## M3 Content service
+Current review branch adds internal content-service8082/content_db. For existing volumes, follow docs/engineering/M3-HANDOFF.md additive provisioning and realm update; do not reset volumes. Supply CONTENT_DB_PASSWORD through runtime configuration. scripts/import-content-seeds.py accepts config via stdin and imports20 pending-review draft fixtures; it does not publish. Learning Hub and Writing Studio now use the published catalog, with an honest empty state until an independent reviewer and publisher complete the workflow. See M3-TASK.md for BR/tests and the remaining human corpus gate.

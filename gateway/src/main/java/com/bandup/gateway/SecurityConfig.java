@@ -74,7 +74,7 @@ class SecurityConfig {
                 .pathMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/api/v1/auth/session", "/api/v1/auth/csrf", "/oauth2/**", "/login/**").permitAll()
                 .pathMatchers("/internal/**", "/actuator/**").denyAll()
                 .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin/me/permissions").authenticated()
-                .pathMatchers("/api/v1/profile/**").authenticated().anyExchange().denyAll())
+                .pathMatchers("/api/v1/profile/**", "/api/v1/content/**", "/api/v1/admin/content/**").authenticated().anyExchange().denyAll())
             .exceptionHandling(e -> e.authenticationEntryPoint((exchange, error) -> problems.respond(exchange,401))
                 .accessDeniedHandler((exchange, error) -> problems.respond(exchange,403)))
             .oauth2Login(o -> o.authorizationRequestResolver(actions))

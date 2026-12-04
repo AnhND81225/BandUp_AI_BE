@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink } = JSON.parse((await lines.next()).value);
+const { origin, username, password, ui, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink } = JSON.parse((await lines.next()).value);
 const browser = await chromium.launch({ headless: true, ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
 let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
   // Refresh before fixture operations; never replay an Admin mutation after a 401.
   const renewal = await fetch(`${identity}/realms/master/protocol/openid-connect/token`, {
-    method: "POST", body: new URLSearchParams({grant_type:"refresh_token",client_id:"admin-cli",refresh_token:refreshToken})
+    method: "POST", signal: AbortSignal.timeout(10000), body: new URLSearchParams({grant_type:"refresh_token",client_id:"admin-cli",refresh_token:refreshToken})
   });
   assert.ok(renewal.ok, `Test admin renewal failed: HTTP ${renewal.status}`);
   const renewed = await renewal.json();
   refreshToken = renewed.refresh_token;
 
-  const response = await fetch(`${identity}/admin/realms/bandup${path}`, { method,
+  const response = await fetch(`${identity}/admin/realms/bandup${path}`, { method, signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${renewed.access_token}`, "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
   assert.ok(response.ok, `Test admin operation failed: HTTP ${response.status}`);
   return [201,204].includes(response.status) ? undefined : response.json();
@@ -101,11 +101,20 @@ try {
     await page.reload();
     await page.locator("#set-name").waitFor();
     assert.equal(await page.locator("#set-name").inputValue(), "Browser verified learner");
-    await page.goto(`${origin}/#writing-studio`);
+    await page.goto(`${origin}/#learning-hub`);
+    await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
     await page.locator("#essay-editor").fill("private first-account draft");
     await page.waitForFunction(() => Object.values(localStorage).includes("private first-account draft"));
     console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
+  phase = "published Content catalog";
+  const catalogResponse=await context.request.get(`${origin}/api/v1/content/items`);
+  assert.equal(catalogResponse.status(),200);
+  const catalogBody=await catalogResponse.json();
+  assert.ok(catalogBody.items.some(item=>item.versionId===content.versionId));
+  assert.ok(!JSON.stringify(catalogBody).includes("answer_key"));
+  assert.equal((await context.request.post(`${origin}/api/v1/admin/content/items`,{data:{}})).status(),403);
+  console.log("PASS published Content catalog through BFF, exact version and learner write denial");
   phase = "second device login";
   const device = await browser.newContext();
   const devicePage = await login(device, username, password);
@@ -187,7 +196,8 @@ try {
     await page.reload();
     await page.getByRole("button", {name:"Skip setup",exact:true}).click();
     await page.waitForURL("**/#today");
-    await page.goto(`${origin}/#writing-studio`);
+    await page.goto(`${origin}/#learning-hub`);
+    await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
     await page.locator("#essay-editor").waitFor();
     assert.notEqual(await page.locator("#essay-editor").inputValue(), "private first-account draft");
     assert.equal(await page.evaluate(() => Object.values(localStorage).includes("private first-account draft")), true);
@@ -249,6 +259,35 @@ try {
     await operatorPage.getByRole("button", {name:"Refresh access",exact:true}).click();
     await operatorPage.getByText("Admin access is not permitted for this account.", {exact:true}).waitFor();
     assert.equal(await operatorPage.getByRole("list", {name:"Verified server permissions"}).count(), 0);
+  }
+  if (ui) {
+    phase = "Content Admin author workflow";
+    const contentClient=(await admin("/clients?clientId=bandup-content"))[0];
+    const contentAuthor=await admin(`/roles/CONTENT_AUTHOR`);
+    await admin(`/users/${operatorUser.id}/role-mappings/realm`, "POST", [contentAuthor]);
+    const contentGrant=await admin(`/clients/${contentClient.id}/roles/KNOWLEDGE_AUTHOR`);
+    await admin(`/users/${operatorUser.id}/role-mappings/clients/${contentClient.id}`, "POST", [contentGrant]);
+    await new Promise(resolve=>setTimeout(resolve,17000));
+    await operatorPage.getByRole("button", {name:"Refresh access",exact:true}).click();
+    await operatorPage.getByRole("heading", {name:"Verified access",exact:true}).waitFor();
+    await operatorPage.getByRole("button", {name:"Content",exact:true}).click();
+    await operatorPage.getByRole("heading", {name:"Content governance",exact:true}).waitFor();
+    const sourceResponse=await operator.request.get(`${origin}/api/v1/admin/content/knowledge/sources`);
+    assert.equal(sourceResponse.status(),200,"Content source list must be authorized");
+    assert.ok((await sourceResponse.json()).some(source=>source.id===content.sourceId),"Published fixture source must be listed");
+    await operatorPage.getByLabel("Source",{exact:true}).selectOption(content.sourceId);
+    await operatorPage.getByLabel("Title",{exact:true}).fill("UI-authored synthetic draft");
+    await operatorPage.getByLabel("Prompt",{exact:true}).fill("A town can open a park or extend a library. Discuss the options and explain your view.");
+    await operatorPage.getByLabel("Assigned reviewer identity",{exact:true}).last().fill(content.reviewerId);
+    await operatorPage.getByRole("button", {name:"Create draft revision",exact:true}).click();
+    const card=operatorPage.getByRole("article").filter({hasText:"UI-authored synthetic draft"});
+    await card.getByRole("heading").waitFor();
+    assert.equal(await card.getByRole("button",{name:"Submit for review",exact:true}).isDisabled(),true);
+    await operatorPage.getByLabel("Decision evidence or operation reason",{exact:true}).fill("Synthetic UI test submission; requires independent review.");
+    await card.getByRole("button",{name:"Submit for review",exact:true}).click();
+    await card.getByText(/IN_REVIEW/).waitFor();
+    assert.equal(await operatorPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    console.log("PASS Content Admin native grants, source selection, draft creation, required reason and review submission on mobile");
   }
   await admin(`/users/${operatorUser.id}`, "PUT", {enabled:false});
   assert.equal((await operator.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 401);

@@ -6,8 +6,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Provide POSTGRES_ADMIN_PASSWORD}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
       PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Provide PROFILE_DB_PASSWORD}
+      CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?Provide CONTENT_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./postgres/content.sql:/docker-entrypoint-initdb.d/20-content.sql:ro
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
     networks: [data]
     healthcheck:
@@ -74,6 +76,26 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+  content-service:
+    build:
+      context: ..
+      args: {MODULE: services/content-service}
+    image: ${REGISTRY_PREFIX:-bandup}/content-service:${IMAGE_TAG:-local}
+    environment:
+      CONTENT_DB_URL: jdbc:postgresql://postgres:5432/content_db
+      CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?Provide CONTENT_DB_PASSWORD}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
+      OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8082/actuator/health/readiness]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
   gateway:
     build:
       context: ..
@@ -92,6 +114,7 @@ services:
     depends_on:
       redis: {condition: service_healthy}
       learning-profile-service: {condition: service_healthy}
+      content-service: {condition: service_healthy}
     healthcheck:
       test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]
       interval: 10s
