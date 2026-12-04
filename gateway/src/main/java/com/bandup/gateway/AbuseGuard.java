@@ -35,7 +35,7 @@ class AbuseGuard {
     }
     Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
-        if (!path.startsWith("/api/v1/profile/") && !path.startsWith("/api/v1/practice/") && !path.startsWith("/api/v1/content/") && !path.startsWith("/api/v1/admin/content/") && !path.equals("/api/v1/admin/me/permissions")) return chain.filter(exchange);
+        if (!path.startsWith("/api/v1/ai/") && !path.startsWith("/api/v1/assessments") && !path.startsWith("/api/v1/admin/ai/") && !path.startsWith("/api/v1/admin/assessment/") && !path.equals("/api/v1/admin/audit-events") && !path.startsWith("/api/v1/profile/") && !path.startsWith("/api/v1/practice/") && !path.startsWith("/api/v1/content/") && !path.startsWith("/api/v1/admin/content/") && !path.equals("/api/v1/admin/me/permissions")) return chain.filter(exchange);
         boolean read = Set.of("GET", "HEAD", "OPTIONS").contains(exchange.getRequest().getMethod().name());
         return exchange.getPrincipal().flatMap(principal -> redis.execute(SCRIPT,
                 List.of(key(principal.getName(), read)), List.of(Integer.toString(read ? reads : writes))).single()

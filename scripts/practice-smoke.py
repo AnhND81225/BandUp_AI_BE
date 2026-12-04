@@ -39,3 +39,5 @@ def run(request,expect,compose,gateway,learner,other,content):
     denied=compose('exec','-T','postgres','sh','-c','PGPASSWORD="$PRACTICE_DB_PASSWORD" psql -h 127.0.0.1 -U practice_app -d profile_db -c "SELECT 1"',check=False,capture=True)
     assert denied.returncode!=0
     print('PASS Practice immutable idempotent submit, Kafka outage/recovery, minimal event and additive DB provisioning',flush=True)
+
+    return attempt['id']

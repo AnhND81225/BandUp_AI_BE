@@ -1,0 +1,13 @@
+# M5 human and paid-provider release gates
+
+Engineering fixtures are deterministic and synthetic. A passing JUnit, browser or fake-vector test is never expert review, semantic grounding evaluation, numeric grading calibration or evidence of production model quality.
+
+The corpus candidates imported at M3 remain UNKNOWN/DRAFT until their assigned independent reviewer records actual content/rights evidence. M5 only embeds approved versions whose current rights permit EMBED, TEACH and DISPLAY; explicit index publication is separate. No automated rights/reviewer identity is created for normal runtime. Synthetic service actors exist in disposable tests only.
+
+`M5-RETRIEVAL-CANDIDATES.csv` contains 30 candidate questions, **not a reviewed golden set**. A qualified reviewer must supply expected eligible chunk/version IDs (or reviewed NO_CONTEXT), corpus/index/model revisions, reviewer identity and evidence. Do not fill expected answers with an LLM and claim gold. Record actual retrieval results/latency and separate semantic citation review before paid release. Exact cosine ranking deliberately has no guessed universal similarity threshold; no-context currently means the filtered corpus has no eligible hits. Small-corpus relevance/abstention needs the reviewed set before release.
+
+Numeric band estimates remain null with CALIBRATION_REQUIRED. This release delivers criterion-level feedback; there is no approved aggregation formula or accepted independent grading benchmark. Separate owned held-out Task1/Task2 essays and expert ratings are required to propose a scorer/rubric/model version and enabling migration. No UI flag or provider-generated number can turn scoring on. Do not enable M6 mastery/projection from these assisted corrections.
+
+OpenAI wire compatibility is tested against a local HTTP server using the official SDK, with no real key. Live Responses/Embedding model entitlement, latency, actual token/cost and output quality require a separately configured runtime key, explicit model/release review reference, approved quota policies and optional reviewed rate cards. Provider defaults disabled; fake provider only works in test/local-check, and rejects staging/prod. No Gemini fallback. Provider endpoint is fixed in the production adapter; no client-provided URL/tool/SQL.
+
+Operator prerequisites: inject provider key only into AI Tutor and distinct service-account secrets into their owning services; add Keycloak grants/audiences without resetting realms; install pgvector as DB administrator after backup/upgrade rehearsal; authenticate Kafka with reviewed producer/consumer ACLs. M5 merge/deploy and M6 remain owner checkpoints. Never send a real API key into chat/Git/logs or ask the agent to inspect a secret env file.

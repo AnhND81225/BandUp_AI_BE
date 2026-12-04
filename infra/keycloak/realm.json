@@ -60,6 +60,19 @@
       "bandup-ai-tutor": [
         {
           "name": "EMBED_INGEST"
+        },
+        {
+          "name": "EVALUATE"
+        }
+      ],
+      "bandup-practice": [
+        {
+          "name": "READ_SUBMISSION"
+        }
+      ],
+      "bandup-assessment": [
+        {
+          "name": "READ_FINDING"
         }
       ]
     }
@@ -159,6 +172,26 @@
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
+        },
+        {
+          "name": "bandup-assessment-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-assessment",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-ai-tutor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
         }
       ]
     },
@@ -188,6 +221,302 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": false
+    },
+    {
+      "clientId": "bandup-practice",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "bandup-assessment",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "assessment-worker",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${ASSESSMENT_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "bandup-practice-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-practice",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-practice-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-practice",
+            "claim.name": "resource_access.bandup-practice.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-ai-tutor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-ai-tutor",
+            "claim.name": "resource_access.bandup-ai-tutor.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ai-tutor-worker",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${AI_TUTOR_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "bandup-practice-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-practice",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-practice-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-practice",
+            "claim.name": "resource_access.bandup-practice.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-content-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-content",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-content-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-content",
+            "claim.name": "resource_access.bandup-content.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-assessment-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-assessment",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-assessment-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-assessment",
+            "claim.name": "resource_access.bandup-assessment.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "content-indexer",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${CONTENT_INDEXER_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "bandup-ai-tutor-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-ai-tutor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-ai-tutor",
+            "claim.name": "resource_access.bandup-ai-tutor.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "bandup-practice": [
+      {
+        "client": "assessment-worker",
+        "roles": [
+          "READ_SUBMISSION"
+        ]
+      },
+      {
+        "client": "ai-tutor-worker",
+        "roles": [
+          "READ_SUBMISSION"
+        ]
+      }
+    ],
+    "bandup-ai-tutor": [
+      {
+        "client": "assessment-worker",
+        "roles": [
+          "EVALUATE"
+        ]
+      },
+      {
+        "client": "content-indexer",
+        "roles": [
+          "EMBED_INGEST"
+        ]
+      }
+    ],
+    "bandup-content": [
+      {
+        "client": "ai-tutor-worker",
+        "roles": [
+          "RETRIEVE",
+          "RETRIEVAL_VERIFY"
+        ]
+      }
+    ],
+    "bandup-assessment": [
+      {
+        "client": "ai-tutor-worker",
+        "roles": [
+          "READ_FINDING"
+        ]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-assessment-worker",
+      "enabled": true,
+      "serviceAccountClientId": "assessment-worker",
+      "realmRoles": [],
+      "clientRoles": {
+        "bandup-practice": [
+          "READ_SUBMISSION"
+        ],
+        "bandup-ai-tutor": [
+          "EVALUATE"
+        ]
+      }
+    },
+    {
+      "username": "service-account-ai-tutor-worker",
+      "enabled": true,
+      "serviceAccountClientId": "ai-tutor-worker",
+      "realmRoles": [],
+      "clientRoles": {
+        "bandup-practice": [
+          "READ_SUBMISSION"
+        ],
+        "bandup-content": [
+          "RETRIEVE",
+          "RETRIEVAL_VERIFY"
+        ],
+        "bandup-assessment": [
+          "READ_FINDING"
+        ]
+      }
+    },
+    {
+      "username": "service-account-content-indexer",
+      "enabled": true,
+      "serviceAccountClientId": "content-indexer",
+      "realmRoles": [],
+      "clientRoles": {
+        "bandup-ai-tutor": [
+          "EMBED_INGEST"
+        ]
+      }
     }
   ]
 }

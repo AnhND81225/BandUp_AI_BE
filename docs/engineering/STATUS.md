@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 04/12/2026. Current scope: M4 only. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 04/12/2026. Current scope: M5 only; stop before merge/deploy/M6. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -8,8 +8,8 @@ Updated 04/12/2026. Current scope: M4 only. This tracker supersedes historical Z
 | M1 | DONE — approved and merged | Owner explicitly approved merge on 01/12/2026. BE [PR #4](https://github.com/AnhND81225/BandUp_AI_BE/pull/4), merge `e7ab6a9`; FE [PR #4](https://github.com/AnhND81225/BandUp_AI_FE/pull/4), merge `26c0b5f`. Exact approved heads had green CI before merge. |
 | M2 | DONE — approved and merged | BE PR5 merge634ff41 and FE PR5 merge9c668f6 verified on main, accepted by owner04/12. Correct-head CI PASS before merge. |
 | M3 | Engineering accepted and merged; corpus review pending | BE PR6 merge878b2aa and FE PR6 merge d91d772 verified on main. Correct-head CI PASS.20 seed candidates still need real independent rights/content review; no auto-publication. |
-| M4 | IN_REVIEW — implementation/local acceptance complete | New m4-practice branches.39 BE +24 FE tests, real Kafka/PostgreSQL and full browser acceptance PASS; route chunks/lazy recovery verified. Correct-head paired PR CI/owner review required. No M4 merge/deploy/M5. See M4-HANDOFF/verification-m4.json. |
-| M5 | TODO | Assessment and AI Tutor, metered embeddings/basic pgvector RAG, citation/rights checks, calibration, Admin operations. |
+| M4 | Engineering accepted and merged | Paired PR7 merged BE f083a64 / FE9854675, correct-head CI green.39 BE +24 FE and full local browser acceptance. |
+| M5 | IN_REVIEW — engineering verification; paid/quality gates pending | New m5-assessment branches.66 BE +28 FE tests, real PG/pgvector/Kafka + Chrome acceptance, SDK local wire and upgrade/restore PASS. Source Critical/secrets0. Paid local check selected by owner; actual receipt pending. Numeric scores disabled;30 retrieval candidates and grading benchmark require independent review. Paired PR/exact-head CI in handoff. |
 | M6 | TODO | Diagnostic, skill/mistake projection and planner. |
 | M7 | TODO | Advanced ingestion, hybrid retrieval, reindex/evaluation and controlled generation. |
 | M8 | TODO | Complete learning-screen integration and cutover. |
@@ -40,3 +40,6 @@ Owner accepted M2 merge and authorized M3 on new branches, then STOP/report for 
 
 ## Latest owner checkpoint — M4 (04/12/2026)
 Owner explicitly requested M4 plus FE lazy loading. M3 is already merged on both mains; engineering scope may proceed while unreviewed corpus stays gated. Work only on new m4-practice branches, stop/report for review before M4 merge/deploy or M5. Prior milestone-only stop entries are historical.
+
+## Latest owner checkpoint — M5 (04/12/2026)
+M4 PR7 is merged in both repos. Owner authorized M5 and selected local real-provider verification with safe hidden key entry. M5-HANDOFF.md and verification-m5.json distinguish engineering, paid test and human quality gates. No agent secret-env/key access or paid calls. Stop before M5 merge/deploy/M6.

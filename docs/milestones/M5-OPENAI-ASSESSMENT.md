@@ -1,6 +1,6 @@
 # M5 — Assessment & AI Tutor: first end-to-end writing slice
 
-Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
+Status: IN_REVIEW engineering; actual paid smoke and independent corpus/retrieval/grading review remain gates. See [M5 handoff](../engineering/M5-HANDOFF.md) and [tracker](../engineering/STATUS.md).
 
 ## Required context (read before coding)
 
@@ -50,3 +50,6 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 ## Handoff
 
 Update tracker with PR, commit, actual test output, migration/rollback, remaining risks. Do not start next milestone without owner approval.
+
+## Implemented evidence04/12/2026
+Engineering scope is implemented on m5-assessment: durable jobs/dedup/service snapshots, strict SDK output and evidence, Content exact pgvector index/revocation, metered admission/admin operations, owned FE feedback/history/coach/text-speaking/corrections.66 BE and28 FE tests; full synthetic browser acceptance and PG17.12 Alpine vector upgrade/restore passed. The combined original checkboxes that include expert calibration/real provider quality are intentionally not marked complete. Numeric band release is withheld,30 candidate retrieval cases remain unreviewed, actual OpenAI receipt is pending owner-run local test. No M6 authorization.

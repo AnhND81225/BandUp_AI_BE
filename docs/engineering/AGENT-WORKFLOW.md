@@ -19,3 +19,5 @@ M2 v4 completion authorized 02/12/2026. Follow M2-V4-TASK.md for scope, BR mappi
 Latest owner instruction04/12/2026: M2 merge approved (already merged); execute M3 only on new branches, stop and report before owner review/merge or M4. Earlier M2-only notices are historical; env/security policy unchanged.
 
 Latest owner scope04/12/2026: execute M4 plus FE lazy routes on new branches after verified M3 merge; stop for owner review before M4 merge/deploy/M5. Env/security, corpus review and one-milestone gates remain unchanged.
+
+Latest owner authorization04/12/2026: implement M5 on new m5-assessment branches from merged M4 main; notify owner when a provider key is needed. Stop before M5 merge/deploy/M6. Prior milestone-only scope notices are historical; security/env, corpus review and human calibration gates remain. See M5-TASK.md.

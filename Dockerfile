@@ -5,6 +5,8 @@ COPY gateway/pom.xml gateway/pom.xml
 COPY services/learning-profile-service/pom.xml services/learning-profile-service/pom.xml
 COPY services/content-service/pom.xml services/content-service/pom.xml
 COPY services/practice-service/pom.xml services/practice-service/pom.xml
+COPY services/assessment-service/pom.xml services/assessment-service/pom.xml
+COPY services/ai-tutor-service/pom.xml services/ai-tutor-service/pom.xml
 COPY gateway gateway
 COPY services services
 ARG MODULE

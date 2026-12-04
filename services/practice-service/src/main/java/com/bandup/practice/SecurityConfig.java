@@ -19,9 +19,9 @@ class SecurityConfig {
     }
     @Bean SecurityFilterChain security(HttpSecurity http,ProblemHandler problems) throws Exception {
         var converter=new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(jwt->jwt.getClaim("realm_access") instanceof Map<?,?> realm&&realm.get("roles") instanceof Collection<?> roles&&roles.contains("LEARNER")?List.of(new SimpleGrantedAuthority("ROLE_LEARNER")):List.of());
+        converter.setJwtGrantedAuthoritiesConverter(jwt->{var grants=new ArrayList<org.springframework.security.core.GrantedAuthority>();if(jwt.getClaim("realm_access") instanceof Map<?,?> realm&&realm.get("roles") instanceof Collection<?> roles&&roles.contains("LEARNER"))grants.add(new SimpleGrantedAuthority("ROLE_LEARNER"));if(jwt.getClaim("resource_access") instanceof Map<?,?> resources&&resources.get("bandup-practice") instanceof Map<?,?> resource&&resource.get("roles") instanceof Collection<?> roles&&roles.contains("READ_SUBMISSION")&&Set.of("assessment-worker","ai-tutor-worker").contains(jwt.getClaimAsString("azp")))grants.add(new SimpleGrantedAuthority("PERM_READ_SUBMISSION"));return grants;});
         return http.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a->a.requestMatchers("/actuator/health/liveness","/actuator/health/readiness").permitAll().requestMatchers("/api/v1/practice/**").hasRole("LEARNER").anyRequest().denyAll())
+            .authorizeHttpRequests(a->a.requestMatchers("/actuator/health/liveness","/actuator/health/readiness").permitAll().requestMatchers("/internal/practice/attempts/*").hasAuthority("PERM_READ_SUBMISSION").requestMatchers("/api/v1/practice/**").hasRole("LEARNER").anyRequest().denyAll())
             .oauth2ResourceServer(o->o.jwt(j->j.jwtAuthenticationConverter(converter)).authenticationEntryPoint((req,res,e)->problems.security(req,res,401)).accessDeniedHandler((req,res,e)->problems.security(req,res,403))).build();
     }
 }

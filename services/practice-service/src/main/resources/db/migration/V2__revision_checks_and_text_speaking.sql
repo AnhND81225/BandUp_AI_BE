@@ -1,0 +1,4 @@
+CREATE TABLE session_step_attempt(id uuid PRIMARY KEY,session_id uuid NOT NULL REFERENCES practice_session(id),owner_id varchar(255) NOT NULL,attempt_id uuid NOT NULL REFERENCES attempt(id),assessment_id uuid NOT NULL,finding_id uuid NOT NULL,step varchar(80) NOT NULL,revision_text text NOT NULL,ai_job_id uuid,state varchar(30) NOT NULL DEFAULT 'QUEUED',result jsonb,version bigint NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(session_id,id));
+CREATE INDEX owned_step_checks ON session_step_attempt(owner_id,session_id,created_at DESC);
+CREATE TABLE speaking_text_session(id uuid PRIMARY KEY,owner_id varchar(255) NOT NULL,context_attempt_id uuid NOT NULL REFERENCES attempt(id),ai_thread_id uuid NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE practice_ai_command(owner_id varchar(255) NOT NULL,key uuid NOT NULL,fingerprint varchar(64) NOT NULL,result jsonb NOT NULL,PRIMARY KEY(owner_id,key));

@@ -224,7 +224,7 @@ class ContentController {
     }
     @GetMapping("/api/v1/admin/content/knowledge/documents") @PreAuthorize(EDITORS)
     List<Map<String,Object>> knowledgeList(@AuthenticationPrincipal Jwt jwt){
-        return rows("SELECT (to_jsonb(v)-'markdown')::text FROM knowledge_document_version v WHERE author_id=:actor OR reviewer_id=:actor OR (state='APPROVED' AND :publisher) ORDER BY created_at,id LIMIT 200",Map.of("actor",jwt.getSubject(),"publisher",publisher(jwt)));
+        return rows("SELECT (to_jsonb(v)-'markdown')::text FROM knowledge_document_version v WHERE author_id=:actor OR reviewer_id=:actor OR (state IN ('APPROVED','INDEXING','PUBLISHED') AND :publisher) ORDER BY created_at,id LIMIT 200",Map.of("actor",jwt.getSubject(),"publisher",publisher(jwt)));
     }
     @GetMapping(value="/api/v1/admin/content/knowledge/documents/{id}/versions/{versionId}/markdown",produces="text/markdown") @PreAuthorize(EDITORS)
     String markdown(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@PathVariable UUID versionId){
@@ -235,8 +235,8 @@ class ContentController {
     Map<String,Object> knowledgeDetail(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
         var versions=rows("SELECT to_jsonb(v)::text FROM knowledge_document_version v WHERE document_id=:id ORDER BY revision DESC",Map.of("id",id));
         if(versions.isEmpty())throw problem(404,"RESOURCE_NOT_FOUND","Document unavailable.");
-        var visible=versions.stream().filter(v->jwt.getSubject().equals(v.get("author_id"))||jwt.getSubject().equals(v.get("reviewer_id"))||publisher(jwt)&&"APPROVED".equals(v.get("state"))).toList();
-        if(visible.isEmpty())throw problem(404,"RESOURCE_NOT_FOUND","Document unavailable.");return Map.of("id",id,"versions",visible,"retrievable",false);
+        var visible=versions.stream().filter(v->jwt.getSubject().equals(v.get("author_id"))||jwt.getSubject().equals(v.get("reviewer_id"))||publisher(jwt)&&Set.of("APPROVED","INDEXING","PUBLISHED").contains(v.get("state"))).toList();
+        if(visible.isEmpty())throw problem(404,"RESOURCE_NOT_FOUND","Document unavailable.");long active=db.sql("SELECT count(*) FROM knowledge_document d JOIN index_revision r ON r.id=d.active_index_id JOIN knowledge_document_version v ON v.id=r.version_id JOIN source s ON s.id=d.source_id WHERE d.id=:id AND "+RagController.ELIGIBLE).param("id",id).query(Long.class).single();return Map.of("id",id,"versions",visible,"retrievable",active>0);
     }
     @PostMapping("/api/v1/admin/content/knowledge/documents/{id}/versions/{versionId}/submit") @PreAuthorize(AUTHOR)
     Map<String,Object> knowledgeSubmit(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@PathVariable UUID versionId,@RequestHeader("Idempotency-Key") UUID key,@Valid @RequestBody Command input){
@@ -261,8 +261,8 @@ class ContentController {
     List<Map<String,Object>> audit(){return rows("SELECT to_jsonb(a)::text FROM content_audit a ORDER BY created_at DESC,id LIMIT 200",Map.of());}
 
     private Map<String,Object> lockedContent(UUID item,UUID id){return one("SELECT to_jsonb(v)::text FROM content_version v WHERE id=:id AND item_id=:item FOR UPDATE",Map.of("id",id,"item",item));}
-    private Map<String,Object> lockedKnowledge(UUID doc,UUID id){return one("SELECT (to_jsonb(v)||jsonb_build_object('source_id',d.source_id))::text FROM knowledge_document_version v JOIN knowledge_document d ON d.id=v.document_id WHERE v.id=:id AND d.id=:doc FOR UPDATE OF v",Map.of("id",id,"doc",doc));}
-    private void rights(UUID id,String use){
+    Map<String,Object> lockedKnowledge(UUID doc,UUID id){return one("SELECT (to_jsonb(v)||jsonb_build_object('source_id',d.source_id))::text FROM knowledge_document_version v JOIN knowledge_document d ON d.id=v.document_id WHERE v.id=:id AND d.id=:doc FOR UPDATE OF v",Map.of("id",id,"doc",doc));}
+    void rights(UUID id,String use){
         var source=one("SELECT to_jsonb(s)::text FROM source s WHERE id=:id FOR UPDATE",Map.of("id",id));
         if(!"VERIFIED".equals(source.get("rights_status"))||source.get("checked_at")==null
             ||source.get("expires_at")!=null&&!Instant.parse(source.get("expires_at").toString()).isAfter(Instant.now())
@@ -272,13 +272,13 @@ class ContentController {
     private void checkSkill(String id){if(db.sql("SELECT count(*) FROM skill WHERE id=:id").param("id",id).query(Long.class).single()!=1)throw problem(422,"VALIDATION_FAILED","Choose a registered skill ID.");}
     private void independent(Jwt jwt,String reviewer){if(jwt.getSubject().equals(reviewer))throw problem(403,"ACCESS_DENIED","Choose an independent reviewer; authors cannot approve their own revision.");}
     private void assignedReviewer(Jwt jwt,Map<String,Object> row){if(!jwt.getSubject().equals(row.get("reviewer_id"))||jwt.getSubject().equals(row.get("author_id")))throw problem(403,"ACCESS_DENIED","Only the assigned independent reviewer can decide.");}
-    private boolean publisher(Jwt jwt){return jwt.getClaim("resource_access") instanceof Map<?,?> resources && resources.get("bandup-content") instanceof Map<?,?> c && c.get("roles") instanceof Collection<?> roles && roles.contains("KNOWLEDGE_PUBLISHER");}
+    boolean publisher(Jwt jwt){return jwt.getClaim("resource_access") instanceof Map<?,?> resources && resources.get("bandup-content") instanceof Map<?,?> c && c.get("roles") instanceof Collection<?> roles && roles.contains("KNOWLEDGE_PUBLISHER");}
     private void access(Jwt jwt,Map<String,Object> row){if(!jwt.getSubject().equals(row.get("author_id"))&&!jwt.getSubject().equals(row.get("reviewer_id"))&&!(publisher(jwt)&&Set.of("APPROVED","PUBLISHED","RETIRED").contains(row.get("state"))))throw problem(404,"RESOURCE_NOT_FOUND","Revision unavailable.");}
-    private void version(Map<String,Object> row,String field,long expected){if(((Number)row.get(field)).longValue()!=expected)throw problem(409,"CONTENT_REVISION_CONFLICT","Content changed; reload its current version before retrying.");}
-    private void state(Map<String,Object> row,String expected){if(!expected.equals(row.get("state")))throw problem(409,"CONTENT_STATE_CONFLICT","This transition is not available from the current state.");}
+    void version(Map<String,Object> row,String field,long expected){if(((Number)row.get(field)).longValue()!=expected)throw problem(409,"CONTENT_REVISION_CONFLICT","Content changed; reload its current version before retrying.");}
+    void state(Map<String,Object> row,String expected){if(!expected.equals(row.get("state")))throw problem(409,"CONTENT_STATE_CONFLICT","This transition is not available from the current state.");}
     private void recordReview(Jwt jwt,UUID id,String kind,Decision input,String hash){db.sql("INSERT INTO review(id,target_id,kind,reviewer_id,decision,evidence,content_hash) VALUES(:id,:target,:kind,:actor,:decision,:evidence,:hash)").param("id",UUID.randomUUID()).param("target",id).param("kind",kind).param("actor",jwt.getSubject()).param("decision",input.approved()?"APPROVED":"REJECTED").param("evidence",input.evidence()).param("hash",hash).update();}
-    private void audit(Jwt jwt,String operation,UUID id,String reason){db.sql("INSERT INTO content_audit(id,actor_id,operation,target_id,reason) VALUES(:id,:actor,:operation,:target,:reason)").param("id",UUID.randomUUID()).param("actor",jwt.getSubject()).param("operation",operation).param("target",id).param("reason",reason).update();}
-    private Map<String,Object> command(Jwt jwt,UUID key,String operation,Object body,Supplier<Map<String,Object>> work){
+    void audit(Jwt jwt,String operation,UUID id,String reason){db.sql("INSERT INTO content_audit(id,actor_id,operation,target_id,reason) VALUES(:id,:actor,:operation,:target,:reason)").param("id",UUID.randomUUID()).param("actor",jwt.getSubject()).param("operation",operation).param("target",id).param("reason",reason).update();}
+    Map<String,Object> command(Jwt jwt,UUID key,String operation,Object body,Supplier<Map<String,Object>> work){
         String fingerprint=hash(operation+":"+json(body));
         db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))").param("key",jwt.getSubject()+":"+key).query(Object.class).single();
         var old=rows("SELECT to_jsonb(c)::text FROM content_command c WHERE actor_id=:actor AND command_key=:key",Map.of("actor",jwt.getSubject(),"key",key));
@@ -288,10 +288,10 @@ class ContentController {
         }
         var result=work.get();db.sql("INSERT INTO content_command(actor_id,command_key,fingerprint,result) VALUES(:actor,:key,:hash,CAST(:result AS jsonb))").param("actor",jwt.getSubject()).param("key",key).param("hash",fingerprint).param("result",json(result)).update();return result;
     }
-    private List<Map<String,Object>> rows(String sql,Map<String,?> params){return db.sql(sql).params(params).query(String.class).list().stream().map(this::parse).toList();}
-    private Map<String,Object> one(String sql,Map<String,?> params){var found=rows(sql,params);if(found.isEmpty())throw problem(404,"RESOURCE_NOT_FOUND","Content unavailable.");return found.getFirst();}
+    List<Map<String,Object>> rows(String sql,Map<String,?> params){return db.sql(sql).params(params).query(String.class).list().stream().map(this::parse).toList();}
+    Map<String,Object> one(String sql,Map<String,?> params){var found=rows(sql,params);if(found.isEmpty())throw problem(404,"RESOURCE_NOT_FOUND","Content unavailable.");return found.getFirst();}
     private Map<String,Object> parse(String value){return mapper.readValue(value,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});}
-    private String json(Object value){return mapper.writeValueAsString(value);}
+    String json(Object value){return mapper.writeValueAsString(value);}
     static String hash(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}}
     private static ContentProblem problem(int status,String code,String detail){return new ContentProblem(HttpStatus.valueOf(status),code,detail,null);}
 }

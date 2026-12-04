@@ -1,7 +1,7 @@
 """Synthetic Content service acceptance using native Keycloak grants; no real corpus approval."""
 import secrets, uuid
 
-def prepare(request, expect, identity, gateway, admin_token):
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None):
     base=identity+'/admin/realms/bandup'
     resources=expect(200,request('GET',base+'/clients?clientId=bandup-content',token=admin_token),'lookup Content resource client')
     resource=resources[0]['id']
@@ -55,5 +55,8 @@ def prepare(request, expect, identity, gateway, admin_token):
     assert len(seeds['drafts'])==20 and seeds['reviewRequired']
     assert all(draft['state']=='DRAFT' for draft in seeds['drafts'])
     print('PASS candidate corpus imports 20 unreviewed drafts without publication',flush=True)
+    spec=importlib.util.spec_from_file_location('m5_prepare',__file__.replace('content-smoke.py','m5-smoke.py'))
+    m5=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5)
+    m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota)
     item.update(sourceId=src['id'],reviewerId=reviewer_id)
     return item
