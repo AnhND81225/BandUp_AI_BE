@@ -37,6 +37,7 @@ class JwtValidationTest {
         var future = Instant.now().plusSeconds(300);
         assertEquals("learner",decoder.decode(token("https://issuer.example","bandup-api",future,key)).getSubject());
         for (String bad : new String[]{token("https://evil.example","bandup-api",future,key),token("https://issuer.example","other",future,key),
+            token("https://issuer.example","bandup-content",future,key), token("https://issuer.example","bandup-ai-tutor",future,key),
             token("https://issuer.example","bandup-api",Instant.now().minusSeconds(120),key),
             token("https://issuer.example","bandup-api",future,new RSAKeyGenerator(2048).generate())})
             assertThrows(JwtException.class,()->decoder.decode(bad));

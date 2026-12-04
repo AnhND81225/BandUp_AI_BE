@@ -1,10 +1,8 @@
 # M2 — Authentication, Authorization & learner profile
 
-Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
+Status: IN_REVIEW — v4 implementation and local acceptance complete; see [tracker](../engineering/STATUS.md) and [handoff](../engineering/M2-V4-HANDOFF.md). Owner merge/acceptance pending.
 
 ## Required context (read before coding)
-
-- [Business Rules v1.1](../product/BUSINESS-RULES.md): apply only rules owned by this milestone; proposed parameters remain unapproved until explicitly reviewed.
 
 - [Master](../MASTER.md)
 - [STATUS.md](../engineering/STATUS.md)
@@ -13,7 +11,16 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 - [DATA-ARCHITECTURE.md](../architecture/DATA-ARCHITECTURE.md)
 - [API-CONTRACTS.md](../contracts/API-CONTRACTS.md)
 
+- [ADMIN-CONSOLE.md](../product/ADMIN-CONSOLE.md)
+
+- [BUSINESS-RULES.md](../product/BUSINESS-RULES.md)
+- [AGENT-WORKFLOW.md](../engineering/AGENT-WORKFLOW.md)
+
 ## Scope and implementation checklist
+
+- [ ] Implement BR-AUTH and BR-PRO; ownership and role-switch isolation, exact 401/403/404 and field errors.
+
+- [ ] Add admin role grants and /admin/me/permissions; enforce server-side access, keep role-preview switch test-only.
 
 **Scope:** Keycloak, gateway and learning-profile-service. Mandatory security gate before M3–M5. Execute M2-01 through M2-06 in AUTH-SECURITY.md.
 
@@ -28,3 +35,8 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 ## Handoff
 
 Update tracker with PR, commit, actual test output, migration/rollback, remaining risks. Do not start next milestone without owner approval.
+
+## RAG preparation (no embeddings yet)
+- [ ] Define narrow internal retrieval/embedding and knowledge author/reviewer/publish grants; test default-deny and service audience. Implement endpoint enforcement with M3/M5.
+
+The broad BR-AUTH export/delete and BR-PRO planner/assessment rules retain their owning M6/M9 milestones. RAG endpoint enforcement ships with M3/M5; M2 declares resource roles and tests the inactive/default-deny boundary. Existing sample Admin source is retained but no simulator is mounted.

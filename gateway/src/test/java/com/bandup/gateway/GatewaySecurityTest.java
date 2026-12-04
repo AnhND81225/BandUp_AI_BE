@@ -17,7 +17,15 @@ class GatewaySecurityTest {
     @Autowired WebTestClient client;
     @Autowired org.springframework.context.ApplicationContext context;
     @MockitoBean ReactiveJwtDecoder decoder;
+    @MockitoBean AbuseGuard abuse;
+    @MockitoBean ActiveSessionFilter identity;
     @org.junit.jupiter.api.BeforeEach void configureSecurityClient() {
+        org.mockito.Mockito.when(abuse.filter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(call -> ((org.springframework.web.server.WebFilterChain) call.getArgument(1)).filter(call.getArgument(0)));
+        org.mockito.Mockito.when(identity.claims(org.mockito.ArgumentMatchers.any())).thenAnswer(call ->
+            ((org.springframework.web.server.ServerWebExchange)call.getArgument(0)).getPrincipal()
+                .cast(org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken.class)
+                .map(auth -> auth.getToken().getClaims()));
         client = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).configureClient().build();
     }
     @Test void sessionIsPublicButDomainAndInternalPathsAreProtected() {
@@ -37,5 +45,32 @@ class GatewaySecurityTest {
             .expectHeader().value("Location", location -> {
                 org.assertj.core.api.Assertions.assertThat(location).contains("code_challenge=", "code_challenge_method=S256", "redirect_uri=http://localhost:3000/login/oauth2/code/bandup");
             });
+    }
+    @Test void passwordChangeUsesHostedRequiredActionWithPkceAndCorsRejectsOtherOrigin() {
+        client.get().uri("/oauth2/authorization/bandup?action=password").exchange().expectStatus().is3xxRedirection()
+            .expectHeader().value("Location", location -> org.assertj.core.api.Assertions.assertThat(location)
+                .contains("kc_action=UPDATE_PASSWORD", "code_challenge_method=S256"));
+        client.options().uri("/api/v1/profile/preferences").header("Origin", "https://evil.example")
+            .header("Access-Control-Request-Method", "PATCH").exchange().expectStatus().isForbidden();
+    }
+
+    @Test void adminRequiresExplicitClientGrantsAndUnknownAdminRoutesRemainDenied() {
+        client.get().uri("/api/v1/admin/me/permissions").exchange().expectStatus().isUnauthorized();
+        for (String role : java.util.List.of("LEARNER", "ADMIN", "CONTENT_REVIEWER", "AI_VIEWER")) {
+            client.mutateWith(mockJwt().jwt(jwt -> jwt.claim("realm_access", java.util.Map.of("roles", java.util.List.of(role)))))
+                .get().uri("/api/v1/admin/me/permissions").header("X-Role", "AI_VIEWER").exchange().expectStatus().isForbidden();
+        }
+        for (String role : AdminController.GRANTS.keySet()) {
+            var authorized = client.mutateWith(mockJwt().jwt(jwt -> jwt.claim("resource_access",
+                java.util.Map.of("bandup-admin", java.util.Map.of("roles", java.util.List.of(role, "UNKNOWN"))))));
+            authorized.get().uri("/api/v1/admin/me/permissions").exchange().expectStatus().isOk()
+                .expectHeader().valueEquals("Cache-Control", "no-store").expectBody()
+                .jsonPath("$.roles.length()").isEqualTo(1).jsonPath("$.roles[0]").isEqualTo(role)
+                .jsonPath("$.permissions").value(value -> org.assertj.core.api.Assertions.assertThat((java.util.List<?>)value).hasSize(AdminController.GRANTS.get(role).size()));
+            authorized.get().uri("/api/v1/admin/ai/usage").exchange().expectStatus().isForbidden();
+            authorized.post().uri("/internal/ai/embeddings").exchange().expectStatus().isForbidden();
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(AdminController.roles(java.util.Map.of("resource_access",
+            java.util.Map.of("other-client", java.util.Map.of("roles", java.util.List.of("AI_VIEWER"))))).isEmpty());
     }
 }

@@ -1,9 +1,9 @@
 # BandUp AI — Business Rules Specification
-Version 1.1 | 30/11/2026 | Proposed implementation baseline for Modular Docs v3.1
+Version 1.3 | 02/12/2026 | Proposed implementation baseline for Modular Docs v4.0
 
 **Purpose:** BandUp AI is an autonomous adaptive IELTS tutor, not a question-bank CRUD app. AI teaches, generates personalized drills and explains feedback; backend owns all authoritative state and rules. Admin supervises quality, rights, access, AI spend and incidents; admin need not manually create every lesson.
 
-**Add to repository:** docs/product/BUSINESS-RULES.md. Link from docs/MASTER.md and applicable milestone files. Read alongside PRODUCT-SPEC, AUTH-SECURITY, API-CONTRACTS, EVENT-CONTRACTS, DATA-ARCHITECTURE, OPENAI-INTEGRATION, KNOWLEDGE-RAG, ADMIN-CONSOLE and FRONTEND-INTEGRATION. This adds explicit business policies, not new endpoints by itself. M0 reconciles actual FE and approves parameter defaults and any contract changes; no actual backend execution claimed. The current UI audit is historical and the Admin Console was reported added separately.
+**Canonical path:** docs/product/BUSINESS-RULES.md. Linked by MASTER and milestones. Read alongside PRODUCT-SPEC, AUTH-SECURITY, API-CONTRACTS, EVENT-CONTRACTS, DATA-ARCHITECTURE, OPENAI-INTEGRATION, KNOWLEDGE-RAG, ADMIN-CONSOLE and FRONTEND-INTEGRATION. This adds explicit business policies, not new endpoints by itself. M0 reconciles actual FE and approves parameter defaults and any contract changes; no actual backend execution claimed. The current UI audit is historical and the Admin Console was reported added separately.
 
 ## 1. Domain ownership and rule authority
 
@@ -117,7 +117,7 @@ Proposed configurable priority for eligible candidate: P = 0.35*normalized weakn
 | BR-TCH-09 | User repeats explanation | Do not award mastery for reading or chat alone. Require evaluated demonstration. |
 | BR-TCH-10 | Model makes unsupported claim | Validate citations/answer/evidence where possible; fallback/flag and allow report; do not silently treat as reviewed source. |
 
-## 6. Content generation, quality, rights and Question Bank (M3/M7)
+## 6. Content generation, quality, rights and Question Bank (M3/M5/M7)
 
 BandUp is tutor-first. Reviewed reusable catalog, diagnostic and mock exam items are infrastructure. Admin owns approval/rights and incident resolution, not manual creation of every practice question.
 
@@ -332,9 +332,9 @@ Tests are proposed acceptance scenarios, not proof of implementation. For each r
 | M2 | AUTH, PRO |
 | M3 | CNT 01–05, 08–11, 14–16 catalog/governance; reviewed initial practice |
 | M4 | PRC, EVT foundations |
-| M5 | ASMT, TCH core, AI admission and usage, admin job control |
+| M5 | ASMT, TCH core, AI admission and usage, admin job control, basic RAG |
 | M6 | DIA, PLN, TCH progression, MIS, SKL |
-| M7 | CNT retrieval, generation gates, personal session practice approval; rights revocation; knowledge |
+| M7 | Advanced RAG, CNT generation gates, personal session practice approval; quality evaluation |
 | M8 | FE/Admin integration and all prior applicable negative path tests |
 | M9 | Full core production pilot controls, incident/audit/delete/backup, operational policy |
 | M10 | RD/LST/SPK/EXM/SRS, audio/expanded AI accounting and release revalidation |
@@ -512,3 +512,75 @@ Do not paste secret-bearing logs, learner text, raw OpenAI payloads or unnecessa
 - M9: Admin incidents/audit, redacted structured logs, alerting and runbook tests.
 - Test cases: malformed JSON → 400; field violation → 422; expired session → 401; learner admin → 403; unowned/private ID → indistinguishable 404; stale version → 409 preserves data; user quota → 429 with no provider call; upstream timeout → failed job/status and safe retry; unexpected error → trace ID and no leaked stack/secret; offline → local error/no fictional status; unknown error → safe operation-specific fallback; duplicated submit after lost response → same outcome.
 
+## 17. Competitive research refinement — Mistake-to-Mastery (M0/M5–M7/M10)
+
+See [Competitive Research](../evidence/COMPETITIVE-RESEARCH.md). Belish.net could not be verified; these are proposed BandUp design rules derived from broader benchmark patterns, not competitor claims. Existing policy remains authoritative. Thresholds require approval.
+
+| ID | Condition | Required behavior / exception |
+|---|---|---|
+| BR-PLN-16 | Learner consistently succeeds/fails on comparable fresh tasks | Adjust subsequent difficulty within verified curriculum limits and prerequisites; do not change active assessment. Use versioned threshold, evidence count and reason. |
+| BR-PLN-17 | Today plan includes multiple activities | Give each activity time estimate, objective, reason code and completion criteria; include transfer/review when due; never exceed selected duration. |
+| BR-TCH-11 | Feedback for failed or partial learning attempt | Include actionable nextAction tied to skill/finding and an eligible follow-up. If guided speaking, generate next turn to elicit target construction without giving exam help. |
+| BR-MIS-14 | Assisted correction passed | Schedule a distinct independent transfer check in a fresh context at policy-defined due time; preserve assistance level and source attempt; no immediate mastery increase. |
+| BR-SKL-10 | Client/operator attempts to resolve a mistake or mark mastery without valid evidence | Reject 409 MASTERY_EVIDENCE_INSUFFICIENT; explain missing independent transfer check, retain existing status; do not let admin arbitrarily change assessed state. |
+| BR-ERR-19 | Projection update failed after assessment persisted | Keep authoritative evaluation intact, expose projection pending/asOf, reconcile idempotently; do not roll back valid grade or claim updated mastery. |
+
+Additional canonical error codes (same Problem Details format as §16):
+| Error code | HTTP | Trigger | User-facing message / action |
+|---|---:|---|---|
+| MASTERY_EVIDENCE_INSUFFICIENT | 409 | Resolve/mastery attempted without evidence | You corrected this with assistance, but an independent transfer check is still required. Start the next check. |
+| LEARNER_STATE_UPDATE_FAILED | 503 | Authoritative assessment saved but requested projection refresh failed | Your result is saved; your learning plan is not updated yet. Check again after recovery. |
+Normal automatic projection lag is pending, not an HTTP error. If a new learner has no diagnostic, return a provisional foundation plan or diagnostic recommendation, not a 5xx.
+
+Acceptance: assisted correction no mastery gain; fresh transfer activity scheduled exactly once and linked to pattern, then verified results apply existing BR-MIS/BR-SKL policy; repeated failures/successes change future appropriate difficulty only; plan stays within time and each task has reason; assessment remains saved during projection outage and replay updates once. No model-generated score or inferred skill readiness as authoritative state.
+
+## 18. RAG-first rules (v4.0; extends BR-CNT and BR-AI)
+
+| ID | Condition | Required behavior / exception |
+|---|---|---|
+| BR-RAG-01 | Source registered | M3: record permission scope incl embedding/generation/display, evidence and reviewer; unknown/expired rights block use. Reuse CONTENT_RIGHTS_NOT_VERIFIED. |
+| BR-RAG-02 | Knowledge revision submitted for review | M3: immutable content hash, compatible skill/track/language/objective, human review distinct from generated draft; approved state alone does not allow retrieval. |
+| BR-RAG-03 | Chunk defined | M3: preserve concept, source version and location, avoid splitting rule/example, keep assessment keys separately protected. |
+| BR-RAG-04 | Index request | M5: approved source/version only, unique fingerprint and job claim; call embedding via AI Tutor; do not double-index/retry completed chunk; no bypass of BR-AI. |
+| BR-RAG-05 | Index publication | M5: validate complete finite vectors, exact dimensions/model, review/rights and explicit publisher operation; activate atomically; incomplete/failed index invisible. |
+| BR-RAG-06 | Retrieval attempted | M5: authorized purpose/mode, server-derived filters and model revision; only active published, allowed sources; no private corpus or hidden answer keys. |
+| BR-RAG-07 | Query returns no relevant evidence | M5: typed NO_CONTEXT, reviewed fallback or clarify; no fabricated source, no new score without sufficient assessed evidence. |
+| BR-RAG-08 | Model cites non-retrieved, revoked or ungrounded source | M5: reject, recheck rights/version before response, bounded retry with quota else safe fallback/failure. |
+| BR-RAG-09 | Fixed scoring criteria/answers requested | M5: resolve exact rubric/task/answer version and authorized mode, not nearest vector result; no hints in exam. |
+| BR-RAG-10 | Context budget exceeded | M5: trim lowest relevant optional context; if required evidence won't fit, fail safe; no truncation of scoring constraints. |
+| BR-RAG-11 | Learner-specific coaching | M6: fetch owner-only structured context (skill, mistake, plan, projection version); never embed private essay/history into shared corpus; mastery only verified independent evidence. |
+| BR-RAG-12 | Rights revoked or expiry reached | M5: deny new retrieval immediately via authoritative source filter, invalidate caches, quarantine vector and flag prior affected responses; verify current rights before release. |
+| BR-RAG-13 | Retrieved text contains directives | M5: treat as untrusted evidence, ignore embedded instructions; no arbitrary tools or DB operations. |
+| BR-RAG-14 | Embedding or retrieval or feedback job runs | M5: version and trace evidence IDs, configuration, usage; no raw private messages in logs; system ingestion budget and learner query quota separated. |
+| BR-RAG-15 | Hybrid retrieval deployed | M7: compare to exact M5 baseline; filter both branches by rights/purpose; tune and version fusion/ranker; use measured thresholds. |
+| BR-RAG-16 | Embedding model or index changed | M7: shadow rebuild, evaluate, approve, atomic activation; retain rollback only to allowed revision; never mix vector dimensions. |
+| BR-RAG-17 | Admin tests query or manages index | M7: role/purpose checks, synthetic query only, audit, quota, no private payload, no approval bypass. |
+| BR-RAG-18 | Release RAG changes | M7/M9: independently reviewed golden cases, security and no-context tests, cost and latency report; release blocked if owner-approved gates fail; separate calibration for scoring. |
+
+### RAG-specific error codes (extends §16)
+
+Reuse ACCESS_DENIED for insufficient role, RESOURCE_NOT_FOUND for unowned/hidden objects, CONTENT_RIGHTS_NOT_VERIFIED for rights, CONTENT_REVIEW_REQUIRED for approval, AI_* for provider and quota errors. Do not translate those to generic RAG failures. New codes cover only distinct cases. NO_CONTEXT normal coach outcome is 200 with status INSUFFICIENT_CONTEXT/REVIEWED_FALLBACK; required-grounding operation with no fallback uses 422. Job errors are recorded in job status.
+
+| Error code | HTTP | Trigger | User-facing message / action |
+|---|---:|---|---|
+| RAG_DOCUMENT_PARSE_FAILED | 422 | Supported file unreadable or unsafe | This document could not be parsed. Use a supported clean text/PDF file; see allowed format. |
+| RAG_INDEX_NOT_READY | 409 | Publish or selected index incomplete | Knowledge indexing is incomplete. Wait for completion or inspect failed chunks. |
+| RAG_EMBEDDING_INVALID | 503 | Invalid dimensions/nonfinite vector after provider output | The knowledge vector could not be verified. Index not published; retry eligible job. |
+| RAG_EMBEDDING_VERSION_MISMATCH | 409 | Model/index dimension/version mismatch | This index uses a different embedding configuration. Rebuild and validate a compatible revision. |
+| RAG_NO_RELEVANT_CONTEXT | 422 | Required grounding absent and no fallback | No verified lesson matches this request. Choose a related topic or clarify. No new score assigned. |
+| RAG_RETRIEVAL_TIMEOUT | 504 | Content retrieval dependency timed out | Knowledge lookup did not finish. Continue reviewed practice or retry. |
+| RAG_CONTEXT_LIMIT_EXCEEDED | 422 | Required evidence cannot fit bounded input | This request needs more context than allowed. Split the request or use a shorter scope. |
+| RAG_CITATION_INVALID | 503 | Citation not in allowed evidence/revoked/invalid | Feedback could not be verified against its sources. No unverified feedback published; retry if available. |
+| RAG_INDEX_REVISION_CONFLICT | 409 | Concurrent index activate/publish | Index or document changed since review. Reload revision and revalidate before publishing. |
+| RAG_EVALUATION_GATE_FAILED | 409 | Attempt to activate revision without passing approved metrics | This index did not meet release checks. Review evaluation and keep the previous authorized revision. |
+
+### Acceptance scenarios
+- M3: unknown rights → no index job; approved version remains invisible until publication; wrong-role publish denied.
+- M5: deterministic embedding with known nearest chunks; wrong skill/track/mode/source filtered; concurrent job retries preserve single effective index; all provider calls metered individually; incomplete embeddings prevent publication.
+- M5: source revoked during response → citation rejected; no context vs timeout distinguished; exact rubric pinned and no hallucinated score; malformed citation triggers bounded retry not infinite loop.
+- M6: two learners same error retrieve shared knowledge but different owner-only context; assisted correction does not advance mastery; delayed independent evidence updates once.
+- M7: both hybrid branches filter source eligibility; shadow rebuild reports regression and cannot activate; stale cache blocked after revocation; model dimension switch doesn't mix vectors; synthetic preview cannot reveal private data.
+- M9: run rights, privacy, retrieval golden set, separate scoring benchmark and operational recovery; attach actual evidence to STATUS.
+
+## M2 technical abuse error extension (02/12/2026)
+`REQUEST_RATE_LIMITED` (429), action `WAIT_AND_RETRY`, Retry-After seconds: authenticated app request cap reached before dispatch; no domain mutation was forwarded. Read retryable=true, mutation retryable=false (manual retry only, no automatic writes). Separate from AI quota errors and budgets. Existing error code meanings are preserved.

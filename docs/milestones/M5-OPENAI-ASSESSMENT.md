@@ -4,16 +4,25 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 
 ## Required context (read before coding)
 
-- [Business Rules v1.1](../product/BUSINESS-RULES.md): apply only rules owned by this milestone; proposed parameters remain unapproved until explicitly reviewed.
-
 - [Master](../MASTER.md)
 - [STATUS.md](../engineering/STATUS.md)
 - [TESTING-QUALITY.md](../engineering/TESTING-QUALITY.md)
 - [OPENAI-INTEGRATION.md](../ai/OPENAI-INTEGRATION.md)
+- [KNOWLEDGE-RAG.md](../ai/KNOWLEDGE-RAG.md)
+- [DATA-ARCHITECTURE.md](../architecture/DATA-ARCHITECTURE.md)
 - [API-CONTRACTS.md](../contracts/API-CONTRACTS.md)
 - [EVENT-CONTRACTS.md](../contracts/EVENT-CONTRACTS.md)
 
+- [ADMIN-CONSOLE.md](../product/ADMIN-CONSOLE.md)
+
+- [BUSINESS-RULES.md](../product/BUSINESS-RULES.md)
+- [AGENT-WORKFLOW.md](../engineering/AGENT-WORKFLOW.md)
+
 ## Scope and implementation checklist
+
+- [ ] Implement BR-ASMT, BR-TCH, BR-AI, applicable BR-ERR; actionable next feedback, validate evidence, admission/metering, admin jobs and state-specific failures.
+
+- [ ] Implement Admin Console usage ledger/reservation/quota restrictions, redacted usage/job APIs, audit, retry/cancel; admission control required before real paid calls.
 
 **Scope:** assessment-service + ai-tutor-service, replace prototype Express Gemini calls with OpenAI API. Follow OPENAI-INTEGRATION.md.
 
@@ -29,6 +38,14 @@ Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
 - [ ] Persist revision check step attempts and verify correction against specific finding/revision; expose actual assessment history, not fake mocks.
 
 **Tests:** deterministic fake AI, invalid JSON/evidence, rate limits, timeout, duplicate event, job lease recovery, rubric calibration, prompt injection, ownership. **Exit:** original writing prompt → persisted essay → useful structured feedback → retry-safe assessment, with evidence and measured latency/cost. Human review required for grading changes.
+
+## M5 RAG-first implementation order (blocking paid release)
+- [ ] M5-R1: additive pgvector migration/image upgrade, backup/restore rehearsal; index reviewed M3 Markdown chunks. Use exact vector search first, metadata filter and pinned embedding model/dimension.
+- [ ] M5-R2: AI Tutor EmbeddingPort, quota and system ingestion budget; no direct OpenAI call in Content. Store embedding job claim/lease and unique fingerprint; idempotent retry and meter every call.
+- [ ] M5-R3: internal retrieval contract + citation validation; resolve published rubric/task by exact ID, not similarity; return explicit NO_CONTEXT or timeout. Test fake vectors, revoked content, wrong model, injection and exam access.
+- [ ] M5-R4: compose grounded feedback/coach; at least 30 reviewed retrieval cases (target) plus separate human-rated grading benchmark before real score estimates. M5 gates BR-RAG-04–10, BR-RAG-12–14.
+- [ ] M5-R5: minimal admin source/index/ingestion job read + safe retry/revoke; record actual retrieval traces and usage. Never silently expose prompt-only coaching as grounded.
+**Exit addendum:** published knowledge → retrieval → valid citations → persisted feedback, or explicit reviewed fallback/no context. M6 cannot start until Basic RAG passes.
 
 ## Handoff
 

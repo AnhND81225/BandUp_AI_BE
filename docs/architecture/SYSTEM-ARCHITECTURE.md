@@ -1,6 +1,6 @@
 # System architecture, service ownership and repository conventions
 
-Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
+Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 
 ## Architecture decisions for implementation
 
@@ -182,3 +182,6 @@ bandup-ai-frontend/
 ```
 
 Canonical document in backend; frontend README links to it. GitHub Projects shared backlog. Backend owns canonical versioned API. Module boundaries api/application/domain/infrastructure/config; DTOs distinct from persistence. Separate migrations/build/test/container per service. Contract-first workflow, FE consumes compatible API snapshot. Start on Docker Compose; separate frontend hosting and container backend staging. Kubernetes only if justified later.
+
+## RAG-first ownership and request path
+AI Tutor authorizes current purpose → fetches exact task/rubric and permitted profile summary → calls metered EmbeddingPort → calls Content internal retrieval with query vector and filters → assembles evidence budget → invokes model → validates citation IDs and rechecks current rights → persists output metadata. Content owns corpus/index and ingestion orchestration, calls AI Tutor internal embedding API for approved chunks. No circular synchronous call chain (embedding endpoint never calls Content), no direct DB access, no additional service. See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md).

@@ -1,5 +1,5 @@
 # Engineering Foundation — Core system and Docker
-Version 3.0 | M1 implementation specification. Proposed, not yet executed.
+Version 3.2 | M1 implementation specification. Proposed, not yet executed.
 
 Read [System Architecture](../architecture/SYSTEM-ARCHITECTURE.md), [Data Architecture](../architecture/DATA-ARCHITECTURE.md), [Authentication & Authorization](../security/AUTH-SECURITY.md), [Testing](TESTING-QUALITY.md). M1 implements a working thin foundation, not business logic. M2 completes identity policies. Later milestones activate Kafka, vector retrieval and media.
 
@@ -96,3 +96,6 @@ Do not copy actual tokens to reports. CI verifies clean start and migration; sec
 - [ ] Approved handoff to M2; documented limitations, rollback and next tasks.
 
 Production hardening remains M9; Kubernetes/service mesh/central config server deferred until justified. Do not represent this proposed foundation as deployed.
+
+## M5 pgvector infrastructure delta
+Upgrade PostgreSQL image to compatible pinned pgvector-enabled build (same major where possible); verify extension availability, provision only content_db extension with migration/provisioning role, preserve existing volume and logical databases. Backup and test restore first; never down -v or edit applied migration. Testcontainers uses matching extension image for RAG tests; document dimension/model config, health/readiness and rollback. M1 remains intact; no provider key in Content.

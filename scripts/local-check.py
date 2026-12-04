@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import http.cookiejar
 import socket
+from concurrent.futures import ThreadPoolExecutor
 import sys
 from pathlib import Path
 
@@ -20,11 +21,13 @@ for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSW
     ENV[key] = secrets.token_urlsafe(32)
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
-COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '-f', str(ROOT/'infra/compose.yaml')]
+COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
 WITH_FRONTEND = '--frontend' in sys.argv
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1',0)); ENV['MAIL_SINK_PORT'] = str(probe.getsockname()[1])
 if WITH_FRONTEND:
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0)); frontend_port = probe.getsockname()[1]
@@ -65,8 +68,12 @@ def smoke():
     identity = 'http://localhost:8081'
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
         {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'], 'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'local identity admin')
+    admin_expires_at = (time.time() + admin['expires_in']) * 1000
     token = admin['access_token']
     base = identity+'/admin/realms/bandup'
+    # SMTP/action links are generated and consumed solely inside this disposable stack.
+    expect(204, request('PUT', base, {'smtpServer':{'host':'mail-sink','port':'1025','from':'noreply@example.invalid','auth':'false','ssl':'false','starttls':'false'},
+        'accessTokenLifespan':15}, token), 'configure test-only email sink and short token TTL')
     password = secrets.token_urlsafe(24)
     expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',
         'enabled':True,'emailVerified':True,'firstName':'Local','lastName':'Check',
@@ -74,24 +81,50 @@ def smoke():
     browser_env = dict(ENV)
     chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
     if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
-    browser = subprocess.run(['node',str(ROOT/'scripts/browser/login.mjs')],
-        input=json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,'ui':WITH_FRONTEND}).encode(),
-        env=browser_env,cwd=ROOT,check=False,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-    if browser.returncode:
-        # Do not print Playwright call logs: a redirect URL may contain authorization codes.
-        raise RuntimeError('Real browser OIDC/CSRF acceptance failed; inspect with a disposable local account')
-    print(browser.stdout.decode(),end='',flush=True)
+    browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+        'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+    browser.stdin.flush()
+    try:
+        for line in browser.stdout:
+            if line.strip() == 'READY gateway restart':
+                compose('restart','gateway',capture=True)
+                for _ in range(60):
+                    try:
+                        if request('GET',gateway+'/actuator/health/readiness')[0] == 200: break
+                    except OSError: pass
+                    time.sleep(1)
+                browser.stdin.write('continue\n'); browser.stdin.flush()
+            elif line.startswith(('PASS ', 'FAIL ')): print(line,end='',flush=True)
+        browser.wait(timeout=30)
+        if browser.returncode:
+            # Never print browser call logs, action links, authorization codes or form values.
+            raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
+    finally:
+        if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
+    # The browser lifecycle can exceed the master's short access-token TTL.
+    # Acquire a fresh fixture-control token; do not lengthen identity security settings.
+    admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
+        {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'],
+         'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'renew test fixture control identity')
+    token = admin['access_token']
+    expect(204, request('PUT', base, {'accessTokenLifespan':300}, token), 'restore normal test token TTL')
     def client(name, role=None):
         secret = secrets.token_urlsafe(24)
         body = {'clientId':name, 'secret':secret, 'serviceAccountsEnabled':True, 'standardFlowEnabled':False,
                 'defaultClientScopes':['profile','roles','email'] if role else [],
                 'directAccessGrantsEnabled':False, 'protocolMappers':[{'name':'api-audience','protocol':'openid-connect',
-                'protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-api','access.token.claim':'true','id.token.claim':'false'}}]}
+                'protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-api','access.token.claim':'true','id.token.claim':'false'}}, {'name':'bff-audience','protocol':'openid-connect',
+                'protocolMapper':'oidc-audience-mapper','config':{'included.client.audience':'bandup-bff','access.token.claim':'true','id.token.claim':'false'}}]}
         expect(201, request('POST',base+'/clients',body,token), 'create isolated smoke client')
         clients = expect(200,request('GET',base+'/clients?clientId='+name,token=token),'lookup smoke client')
         if role:
             account = expect(200,request('GET',base+'/clients/'+clients[0]['id']+'/service-account-user',token=token),'service account')
-            assigned = expect(200,request('GET',base+'/roles/'+role,token=token),'lookup learner role')
+            defaults = expect(200,request('GET',base+'/users/'+account['id']+'/role-mappings/realm',token=token),'lookup default service account roles')
+            if defaults:
+                expect(204,request('DELETE',base+'/users/'+account['id']+'/role-mappings/realm',defaults,token),'remove implicit roles from test identity')
+            assigned = expect(200,request('GET',base+'/roles/'+role,token=token),'lookup explicit test role')
             expect(204,request('POST',base+'/users/'+account['id']+'/role-mappings/realm',[assigned],token),'assign scoped test role')
         issued = expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',
             {'grant_type':'client_credentials','client_id':name,'client_secret':secret},form=True),'issue real signed access token')
@@ -99,9 +132,23 @@ def smoke():
     learner = client('local-smoke-learner','LEARNER')
     other = client('local-smoke-other','LEARNER')
     denied = client('local-smoke-denied')
+    for role in ('ADMIN','CONTENT_REVIEWER','CONTENT_AUTHOR'):
+        scoped = client('local-smoke-'+role.lower(),role)
+        expect(403,request('GET',gateway+'/api/v1/profile/me',token=scoped),role+' alone cannot read private learner profile')
     expect(401, request('GET',gateway+'/api/v1/profile/me'),'anonymous denied')
     expect(401, request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
     expect(403, request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
+    rate_token = client('local-smoke-rate','LEARNER')
+    def capped_read(_):
+        req = urllib.request.Request(gateway+'/api/v1/profile/me', headers={'Authorization':'Bearer '+rate_token})
+        try:
+            with urllib.request.urlopen(req,timeout=15) as response: return response.status, None
+        except urllib.error.HTTPError as error: return error.code, error.headers.get('Retry-After')
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        caps = list(executor.map(capped_read, range(125)))
+    assert sum(status==200 for status,_ in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
+    assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait in caps)
+    print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
     traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,

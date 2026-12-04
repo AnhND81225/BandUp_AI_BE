@@ -1,0 +1,13 @@
+# Disposable acceptance stack only. Never include this file in staging.
+services:
+  mail-sink:
+    image: maven:3.9.11-eclipse-temurin-21
+    command: [java, /test/MailSink.java]
+    volumes: [../scripts/browser/MailSink.java:/test/MailSink.java:ro]
+    networks: [edge, data]
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --output, /dev/null, http://localhost:8025/messages]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    ports: ["127.0.0.1:${MAIL_SINK_PORT:?Test sink port required}:8025"]
