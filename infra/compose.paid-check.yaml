@@ -1,0 +1,10 @@
+# Explicit owner-run synthetic paid smoke only. No provider key is stored in this file.
+services:
+  ai-tutor-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: local-paid-check
+      AI_PROVIDER: openai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Enter key through the owner-run hidden prompt}
+      OPENAI_TEXT_MODEL: ${OPENAI_TEXT_MODEL:?Select a supported reviewed test model}
+      AI_PAID_CALLS_ENABLED: "true"
+      AI_RELEASE_REVIEW_REF: owner-run-synthetic-smoke-only

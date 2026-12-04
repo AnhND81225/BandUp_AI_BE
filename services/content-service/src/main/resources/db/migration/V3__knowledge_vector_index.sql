@@ -1,0 +1,10 @@
+-- Extension is installed by the database administrator, never by content_app.
+DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_extension WHERE extname='vector') THEN RAISE EXCEPTION 'Administrator must install reviewed vector extension in content_db before M5'; END IF; END $$;
+ALTER TABLE knowledge_document_version DROP CONSTRAINT knowledge_document_version_state_check;
+ALTER TABLE knowledge_document_version ADD CHECK(state IN ('DRAFT','PENDING_REVIEW','APPROVED','INDEXING','PUBLISHED','REJECTED','ARCHIVED'));
+CREATE TABLE index_revision(id uuid PRIMARY KEY,version_id uuid NOT NULL REFERENCES knowledge_document_version(id),model varchar(120) NOT NULL,dimension integer NOT NULL CHECK(dimension=1536),chunker_version varchar(30) NOT NULL,state varchar(20) NOT NULL CHECK(state IN ('BUILDING','READY','ACTIVE','REVOKED')),created_at timestamptz NOT NULL DEFAULT now(),activated_at timestamptz,UNIQUE(version_id,model));
+ALTER TABLE knowledge_document ADD COLUMN active_index_id uuid REFERENCES index_revision(id);
+CREATE TABLE chunk_embedding(chunk_id uuid NOT NULL REFERENCES knowledge_chunk(id),index_revision_id uuid NOT NULL REFERENCES index_revision(id),fingerprint varchar(64) NOT NULL,embedding vector(1536) NOT NULL,call_id uuid NOT NULL,PRIMARY KEY(chunk_id,index_revision_id),UNIQUE(fingerprint,index_revision_id));
+CREATE TABLE ingestion_job(id uuid PRIMARY KEY,version_id uuid NOT NULL REFERENCES knowledge_document_version(id),index_revision_id uuid NOT NULL UNIQUE REFERENCES index_revision(id),state varchar(30) NOT NULL DEFAULT 'QUEUED',attempts integer NOT NULL DEFAULT 0,lease_id uuid,lease_until timestamptz,error_code varchar(100),version bigint NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX ingest_queue ON ingestion_job(state,lease_until,created_at);
+CREATE TABLE retrieval_log(id uuid PRIMARY KEY,purpose varchar(30) NOT NULL,track varchar(30) NOT NULL,skill_id varchar(80) NOT NULL,model varchar(120) NOT NULL,hits jsonb NOT NULL,duration_ms bigint NOT NULL,status varchar(20) NOT NULL,created_at timestamptz NOT NULL DEFAULT now());

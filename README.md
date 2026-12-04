@@ -4,9 +4,9 @@ Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the 
 
 ## Current implementation
 
-Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives on the paired `backend-integration` branch of AnhND81225/BandUp_AI_FE.
+Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives in the paired AnhND81225/BandUp_AI_FE repository.
 
-Content, Practice, Assessment, AI Tutor, adaptive learning, RAG and audio are later milestones and are not advertised as implemented. OpenAI text and Deepgram STT keys will be supplied by the owner at staging setup. No paid provider or secret env file is needed for local verification.
+Content/Practice are merged through M4. M5 adds Assessment, AI Tutor, basic pgvector RAG and essential metered operations on m5-assessment review branches. Adaptive learning/audio remain later milestones. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
 
 ## Verify
 
@@ -61,4 +61,7 @@ The user resumed work after M0. M0 handoff is integrated without merging either 
 Current review branch adds internal content-service8082/content_db. For existing volumes, follow docs/engineering/M3-HANDOFF.md additive provisioning and realm update; do not reset volumes. Supply CONTENT_DB_PASSWORD through runtime configuration. scripts/import-content-seeds.py accepts config via stdin and imports20 pending-review draft fixtures; it does not publish. Learning Hub and Writing Studio now use the published catalog, with an honest empty state until an independent reviewer and publisher complete the workflow. See M3-TASK.md for BR/tests and the remaining human corpus gate.
 
 ## M4 Practice and lazy routes
-Practice service8083/practice_db stores versioned drafts and immutable submissions. Local optional Kafka profile: `--profile messaging`; acceptance script includes it automatically. Broker outage retains durable outbox, so202 is saved/pending rather than graded. For existing volumes and authenticated staging Kafka, follow docs/engineering/M4-HANDOFF.md; no secret env file reads or volume resets. FE routes now lazy-load and Studio autosaves to the server with explicit conflict/outcome recovery. Stop at M4 review; no assessment provider/worker until M5.
+Practice service8083/practice_db stores versioned drafts and immutable submissions. Local optional Kafka profile: `--profile messaging`; acceptance script includes it automatically. Broker outage retains durable outbox, so202 is saved/pending rather than graded. For existing volumes and authenticated staging Kafka, follow docs/engineering/M4-HANDOFF.md; no secret env file reads or volume resets. FE routes now lazy-load and Studio autosaves to the server with explicit conflict/outcome recovery. M4 is merged; M5 integration remains subject to its own review/release gates.
+
+## M5 grounded assessment and AI Tutor
+See [M5 handoff](docs/engineering/M5-HANDOFF.md) for service ownership, policies, API contracts, additive rollout/backout and actual evidence. The ordinary acceptance script uses a clearly simulated provider. Owner-run optional local OpenAI check: `python3 scripts/local-paid-check.py`; hidden terminal key entry, bounded3-call synthetic test, no automatic paid retry. Never pass a key as a CLI argument or send it to chat. Paid execution and expert grading are separate from engineering CI. Stop before M5 merge/deploy/M6.

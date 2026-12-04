@@ -19,3 +19,7 @@ Latest scope (02/12/2026): owner approved completing M2 v4 after the compatibili
 Latest owner approval (04/12/2026): M2 merge accepted, implement M3 only on NEW m3-content branches based on main. Stop with PR/test evidence before M3 merge or M4. M2 PR5 is merged in BE/FE. All env/security and migration preservation rules remain. M3 seed review cannot be self-attested by AI; keep seeds pending human review until actual reviewer evidence exists.
 
 Latest owner approval04/12/2026: M3 PR6 is merged in BE/FE. Implement M4 only on new m4-practice branches, including FE route lazy loading. Stop after evidence/PR handoff before M4 merge/deploy/M5. Preserve corpus human-review and env/security gates. See M4-TASK.
+
+Latest owner authorization04/12/2026: implement M5 on new m5-assessment branches from merged M4 main; notify owner when a provider key is needed. Stop before M5 merge/deploy/M6. Prior milestone-only scope notices are historical; security/env, corpus review and human calibration gates remain. See M5-TASK.md.
+
+Owner selected local paid smoke on04/12/2026. Prepare bounded owner-run hidden key entry (scripts/local-paid-check.py); agent must not read a key/secret env or execute paid mode in CI/tools. Numeric grading/corpus review gates remain, stop before M5 merge/deploy/M6.

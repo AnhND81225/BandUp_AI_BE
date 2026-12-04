@@ -23,3 +23,14 @@ services:
       KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-512}
       KAFKA_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:?Provide runtime Kafka authentication}
       KAFKA_ACL_REVIEWED: ${KAFKA_ACL_REVIEWED:?Review producer ACLs before staging}
+  assessment-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: staging
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Provide authenticated Kafka endpoints}
+      KAFKA_SECURITY_PROTOCOL: SASL_SSL
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-512}
+      KAFKA_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:?Provide runtime Kafka authentication}
+      KAFKA_ACL_REVIEWED: ${KAFKA_ACL_REVIEWED:?Review consumer and producer ACLs}
+  ai-tutor-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: staging

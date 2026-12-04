@@ -138,4 +138,16 @@ class PracticeIntegrationTest {
         assertThrows(IllegalStateException.class,()->StagingSafety.validate("SASL_SSL","test-only-placeholder",false));
         assertDoesNotThrow(()->StagingSafety.validate("SASL_SSL","test-only-placeholder",true));
     }
+    @Test void internalSnapshotRequiresServicePurposeOwnerAndExactSubmittedRevision()throws Exception{
+        String id=start("alice").get("id").toString(),path="/internal/practice/attempts/"+id;
+        var ai=jwt().jwt(j->j.subject("service-ai").claim("azp","ai-tutor-worker")).authorities(new SimpleGrantedAuthority("PERM_READ_SUBMISSION"));
+        mvc.perform(get(path).param("ownerId","alice").param("purpose","COACH").with(learner("alice"))).andExpect(status().isForbidden());
+        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").with(ai)).andExpect(status().isNotFound());
+        mvc.perform(get(path).param("ownerId","alice").param("purpose","COACH").with(ai)).andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").value("alice"));
+        mvc.perform(get(path).param("ownerId","bob").param("purpose","COACH").with(ai)).andExpect(status().isNotFound());
+        save(id,"Synthetic submission",0,"alice",200);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);
+        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").param("revision","2").with(ai)).andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Synthetic submission"));
+        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").param("revision","1").with(ai)).andExpect(status().isNotFound());
+    }
+
 }

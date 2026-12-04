@@ -11,3 +11,9 @@ services:
       timeout: 3s
       retries: 15
     ports: ["127.0.0.1:${MAIL_SINK_PORT:?Test sink port required}:8025"]
+
+  ai-tutor-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: local-check
+      AI_PROVIDER: fake
+      OPENAI_TEXT_MODEL: test-text-v1

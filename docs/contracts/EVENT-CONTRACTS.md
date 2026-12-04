@@ -31,3 +31,6 @@ Topic names proposed: bandup.practice.events.v1, bandup.assessment.events.v1, ba
 
 ## M4 actual attempt.submitted.v1
 Schema: contracts/events/attempt-submitted-v1.json. Topic bandup.practice.events.v1, key opaque ownerId. Payload: attemptId/contentId/contentVersionId/numeric contentVersion/skillId/track/contentType/mode/policyVersion; never essay/audio/prompt. Atomic DB outbox, lease + SKIP LOCKED, broker ACK before DELIVERED; stable event ID on retries, duplicate-after-ACK crash possible. Transient errors retain PENDING with bounded delay, permanent rejection retained FAILED quarantine. M5 consumer must dedup event ID and business write in one transaction and verify authoritative job/owner relations; no fake consumer is scaffolded in M4.
+
+## M5 activation
+M5 Assessment consumes attempt.submitted with envelope validation, DB dedup/business commit before Kafka ACK and offset rewind on failure. Invalid bodies quarantined by hash/code. Assessment produces assessment.completed/failed under contracts/events/assessment-result-v1.json through owning outbox. IDs/versions/status only; no raw findings/essay/feedback. M6 consumer/projection not yet implemented.

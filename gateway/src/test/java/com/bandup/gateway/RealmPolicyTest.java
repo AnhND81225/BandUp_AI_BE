@@ -6,14 +6,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RealmPolicyTest {
-    @Test void ragWorkerCapabilitiesRemainInactiveAndBrowserContentAccessIsExplicit() throws Exception {
+    @Test void ragWorkersHaveNarrowServiceGrantsAndBrowserAccessRemainsExplicit() throws Exception {
         var realm = new tools.jackson.databind.ObjectMapper().readTree(Files.readString(Path.of("../infra/keycloak/realm.json")));
         assertEquals("[\"LEARNER\"]", realm.get("defaultRoles").toString());
         assertTrue(realm.get("bruteForceProtected").asBoolean());
         for (var client : realm.get("clients")) {
-            assertFalse(client.get("serviceAccountsEnabled").asBoolean());
+            boolean worker=java.util.Set.of("assessment-worker","ai-tutor-worker","content-indexer").contains(client.get("clientId").asString());
+            assertEquals(worker,client.get("serviceAccountsEnabled").asBoolean());
+            if(worker){assertFalse(client.get("fullScopeAllowed").asBoolean());assertFalse(client.get("standardFlowEnabled").asBoolean());assertFalse(client.get("publicClient").asBoolean());assertFalse(client.get("protocolMappers").toString().contains("realm_access"));}
             assertFalse(client.get("directAccessGrantsEnabled").asBoolean());
-            if (!client.get("clientId").asString().equals("bandup-bff")) {
+            if (!worker && !client.get("clientId").asString().equals("bandup-bff")) {
                 assertTrue(client.get("bearerOnly").asBoolean());
                 assertFalse(client.get("fullScopeAllowed").asBoolean());
             }
@@ -25,6 +27,8 @@ class RealmPolicyTest {
         var mapper = realm.get("clients").get(0).get("protocolMappers");
         assertTrue(mapper.toString().contains("resource_access.bandup-admin.roles"));
         assertTrue(mapper.toString().contains("included.client.audience\":\"bandup-content"));
-        assertFalse(mapper.toString().contains("included.client.audience\":\"bandup-ai-tutor"));
+        assertTrue(mapper.toString().contains("bandup-ai-tutor"));
+        assertEquals(3,realm.get("users").size());
+        for(var service:realm.get("users"))assertTrue(service.get("realmRoles").isEmpty());
     }
 }

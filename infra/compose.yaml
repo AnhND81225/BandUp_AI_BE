@@ -1,15 +1,19 @@
 name: bandup
 services:
   postgres:
-    image: postgres:17.12-alpine
+    build: {context: ./postgres-vector}
+    image: bandup/postgres-vector:17.12-vector0.8.7
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Provide POSTGRES_ADMIN_PASSWORD}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
       PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Provide PROFILE_DB_PASSWORD}
       CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?Provide CONTENT_DB_PASSWORD}
       PRACTICE_DB_PASSWORD: ${PRACTICE_DB_PASSWORD:?Provide PRACTICE_DB_PASSWORD}
+      ASSESSMENT_DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Provide ASSESSMENT_DB_PASSWORD}
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Provide AI_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./postgres/m5.sql:/docker-entrypoint-initdb.d/40-m5.sql:ro
       - ./postgres/practice.sql:/docker-entrypoint-initdb.d/30-practice.sql:ro
       - ./postgres/content.sql:/docker-entrypoint-initdb.d/20-content.sql:ro
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
@@ -45,6 +49,9 @@ services:
       KC_HOSTNAME: ${IDENTITY_ORIGIN:?Provide IDENTITY_ORIGIN}
       KC_HEALTH_ENABLED: "true"
       BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?Provide BFF_CLIENT_SECRET}
+      ASSESSMENT_SERVICE_CLIENT_SECRET: ${ASSESSMENT_SERVICE_CLIENT_SECRET:?Provide ASSESSMENT_SERVICE_CLIENT_SECRET}
+      AI_TUTOR_SERVICE_CLIENT_SECRET: ${AI_TUTOR_SERVICE_CLIENT_SECRET:?Provide AI_TUTOR_SERVICE_CLIENT_SECRET}
+      CONTENT_INDEXER_CLIENT_SECRET: ${CONTENT_INDEXER_CLIENT_SECRET:?Provide CONTENT_INDEXER_CLIENT_SECRET}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
     ports: ["127.0.0.1:8081:8080"]
     volumes: [./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro]
@@ -86,6 +93,10 @@ services:
     environment:
       CONTENT_DB_URL: jdbc:postgresql://postgres:5432/content_db
       CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?Provide CONTENT_DB_PASSWORD}
+      SERVICE_CLIENT_ID: content-indexer
+      SERVICE_CLIENT_SECRET: ${CONTENT_INDEXER_CLIENT_SECRET:?Provide CONTENT_INDEXER_CLIENT_SECRET}
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/bandup/protocol/openid-connect/token
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
       OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs
     networks: [data]
@@ -116,6 +127,59 @@ services:
       content-service: {condition: service_healthy}
     healthcheck:
       test: [CMD, curl, --fail, --silent, http://localhost:8083/actuator/health/readiness]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  assessment-service:
+    build:
+      context: ..
+      args: {MODULE: services/assessment-service}
+    image: ${REGISTRY_PREFIX:-bandup}/assessment-service:${IMAGE_TAG:-local}
+    environment:
+      ASSESSMENT_DB_URL: jdbc:postgresql://postgres:5432/assessment_db
+      ASSESSMENT_DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Provide ASSESSMENT_DB_PASSWORD}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
+      OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/bandup/protocol/openid-connect/token
+      SERVICE_CLIENT_ID: assessment-worker
+      SERVICE_CLIENT_SECRET: ${ASSESSMENT_SERVICE_CLIENT_SECRET:?Provide ASSESSMENT_SERVICE_CLIENT_SECRET}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8084/actuator/health/readiness]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  ai-tutor-service:
+    build:
+      context: ..
+      args: {MODULE: services/ai-tutor-service}
+    image: ${REGISTRY_PREFIX:-bandup}/ai-tutor-service:${IMAGE_TAG:-local}
+    environment:
+      AI_DB_URL: jdbc:postgresql://postgres:5432/ai_db
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Provide AI_DB_PASSWORD}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
+      OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/bandup/protocol/openid-connect/token
+      SERVICE_CLIENT_ID: ai-tutor-worker
+      SERVICE_CLIENT_SECRET: ${AI_TUTOR_SERVICE_CLIENT_SECRET:?Provide AI_TUTOR_SERVICE_CLIENT_SECRET}
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_TEXT_MODEL: ${OPENAI_TEXT_MODEL:-unconfigured}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      AI_PAID_CALLS_ENABLED: ${AI_PAID_CALLS_ENABLED:-false}
+      AI_RELEASE_REVIEW_REF: ${AI_RELEASE_REVIEW_REF:-}
+    networks: [edge, data]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8086/actuator/health/readiness]
       interval: 10s
       timeout: 3s
       retries: 20

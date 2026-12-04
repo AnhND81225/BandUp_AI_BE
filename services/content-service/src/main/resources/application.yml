@@ -5,6 +5,10 @@ server:
     include-message: never
     include-stacktrace: never
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
   application:
     name: content-service
   datasource:

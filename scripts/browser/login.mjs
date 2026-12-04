@@ -158,6 +158,46 @@ try {
     await page.getByText("Unsynced writing after another device submitted",{exact:true}).waitFor();
     assert.equal(await page.locator("#essay-editor").inputValue(),"private first-account draft retained after conflict");
     console.log("PASS Practice multi-device restore, explicit conflict resolution, retained unsynced buffer and read-only pending submission");
+    phase="M5 grounded assessment and correction";
+    await devicePage.getByRole("button",{name:"Start linked reattempt",exact:true}).click();
+    await devicePage.locator("#essay-editor:not([readonly])").waitFor();
+    await devicePage.locator("#essay-editor").fill("Many student goes to university. This is a synthetic saved assessment fixture.");
+    await devicePage.getByRole("button",{name:"Save draft",exact:true}).click();
+    await devicePage.getByRole("status").filter({hasText:/^Saved on server$/}).waitFor();
+    await devicePage.getByRole("button",{name:"Submit response",exact:true}).click();
+    await devicePage.getByRole("status").filter({hasText:"Submitted · waiting for assessment"}).waitFor();
+    await devicePage.getByRole("button",{name:"Open saved assessment",exact:true}).click();
+    await devicePage.getByRole("heading",{name:"Feedback available · score calibration pending",exact:true}).waitFor({timeout:60000});
+    await devicePage.locator("mark").filter({hasText:"student goes"}).waitFor();
+    await devicePage.getByRole("textbox",{name:"Your correction",exact:true}).fill("Many students go to university.");
+    await devicePage.getByRole("button",{name:"Check my correction",exact:true}).click();
+    for(let i=0;i<30;i++){
+      await devicePage.getByRole("button",{name:"Check correction status",exact:true}).click();
+      if(await devicePage.getByText("Correction accepted for this finding.",{exact:false}).count())break;
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    await devicePage.getByText("Correction accepted for this finding.",{exact:false}).waitFor();
+    await devicePage.reload();
+    await devicePage.getByRole("textbox",{name:"Your correction",exact:true}).waitFor();
+    assert.equal(await devicePage.getByRole("textbox",{name:"Your correction",exact:true}).inputValue(),"Many students go to university.");
+    await devicePage.getByText("Correction accepted for this finding.",{exact:false}).waitFor();
+    console.log("PASS M5 persisted grounded feedback, UTF-16 evidence, null uncalibrated scores and restored targeted correction");
+    for(const speaking of [false,true]){
+      phase=speaking?"M5 text speaking bridge":"M5 saved coach";
+      await devicePage.goto(`${origin}/#${speaking?"speaking-studio":"ai-studio"}`);
+      const box=devicePage.locator(speaking?"#speaking-turn":"#coach-message");await box.fill(speaking?"I would improve buses because they serve many students.":"How can I check subject verb agreement?");
+      const section=box.locator("..");await section.getByRole("button",{name:"Send",exact:true}).click();
+      for(let i=0;i<30;i++){
+        await section.getByRole("button",{name:"Refresh saved reply",exact:true}).click();
+        if(await section.getByText("Synthetic tutor reply:",{exact:false}).count())break;
+        await new Promise(resolve=>setTimeout(resolve,1000));
+      }
+      await section.getByText("Synthetic tutor reply:",{exact:false}).waitFor();
+      await devicePage.reload();await devicePage.getByText("Synthetic tutor reply:",{exact:false}).first().waitFor();
+      if(speaking)assert.equal(await devicePage.getByRole("heading",{name:"Speaking practice · text only",exact:true}).count(),1);
+    }
+    console.log("PASS M5 owned coach and text-only speaking restore saved turns without fabricated audio scores");
+
   }
 
   // Token lifespan is shortened only in the disposable realm; this crosses actual expiry.

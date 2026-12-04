@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = 'bandup-check-' + secrets.token_hex(4)
 ENV = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'TMPDIR')}
-for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
+for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'ASSESSMENT_DB_PASSWORD', 'AI_DB_PASSWORD', 'ASSESSMENT_SERVICE_CLIENT_SECRET', 'AI_TUTOR_SERVICE_CLIENT_SECRET', 'CONTENT_INDEXER_CLIENT_SECRET', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
     ENV[key] = secrets.token_urlsafe(32)
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
@@ -119,7 +119,7 @@ def smoke():
         secret = secrets.token_urlsafe(24)
         body = {'clientId':name, 'secret':secret, 'serviceAccountsEnabled':True, 'standardFlowEnabled':False,
                 'defaultClientScopes':['profile','roles','email'] if role else [],
-                'directAccessGrantsEnabled':False, 'protocolMappers':[{'name':'practice-audience','protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-practice','access.token.claim':'true','id.token.claim':'false'}},{'name':'content-audience','protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-content','access.token.claim':'true','id.token.claim':'false'}},{'name':'api-audience','protocol':'openid-connect',
+                'directAccessGrantsEnabled':False, 'protocolMappers':[{'name':aud,'protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':aud,'access.token.claim':'true','id.token.claim':'false'}} for aud in ['bandup-assessment','bandup-ai-tutor']]+[{'name':'practice-audience','protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-practice','access.token.claim':'true','id.token.claim':'false'}},{'name':'content-audience','protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-content','access.token.claim':'true','id.token.claim':'false'}},{'name':'api-audience','protocol':'openid-connect',
                 'protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':'bandup-api','access.token.claim':'true','id.token.claim':'false'}}, {'name':'bff-audience','protocol':'openid-connect',
                 'protocolMapper':'oidc-audience-mapper','config':{'included.client.audience':'bandup-bff','access.token.claim':'true','id.token.claim':'false'}}]}
         expect(201, request('POST',base+'/clients',body,token), 'create isolated smoke client')
@@ -157,7 +157,10 @@ def smoke():
     print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
     spec=importlib.util.spec_from_file_location('practice_smoke',ROOT/'scripts/practice-smoke.py')
     practice_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(practice_smoke)
-    practice_smoke.run(request,expect,compose,gateway,learner,other,published_content)
+    practice_attempt=practice_smoke.run(request,expect,compose,gateway,learner,other,published_content)
+    spec=importlib.util.spec_from_file_location('m5_smoke',ROOT/'scripts/m5-smoke.py')
+    m5_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5_smoke)
+    m5_smoke.run(request,expect,compose,identity,gateway,token,learner,other,practice_attempt)
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
     traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,
@@ -183,7 +186,7 @@ def smoke():
     result = compose('ps','--format','json',capture=True)
     rows = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
     for row in rows:
-        if row.get('Service') in ('postgres','redis','learning-profile-service','content-service','practice-service','kafka'):
+        if row.get('Service') in ('postgres','redis','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service','kafka'):
             assert not any(port.get('PublishedPort',0) for port in row.get('Publishers') or []), 'Internal container published a host port'
     print('PASS internal containers have no public ports',flush=True)
     isolated = compose('exec','-T','postgres','sh','-c',
