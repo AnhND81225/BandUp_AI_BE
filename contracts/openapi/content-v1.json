@@ -3851,7 +3851,9 @@
               "PUBLISHED",
               "REJECTED",
               "RETIRED",
-              "ARCHIVED"
+              "ARCHIVED",
+              "INDEXING",
+              "QUEUED"
             ]
           },
           "body": {
@@ -3897,14 +3899,20 @@
               "APPROVED",
               "PUBLISHED",
               "REJECTED",
-              "RETIRED"
+              "RETIRED",
+              "INDEXING",
+              "QUEUED"
             ]
           },
           "version": {
             "type": "integer"
           },
           "retrievable": {
-            "const": false
+            "type": "boolean"
+          },
+          "indexRevisionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }
