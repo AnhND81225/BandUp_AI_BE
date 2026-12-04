@@ -59,3 +59,6 @@ The user resumed work after M0. M0 handoff is integrated without merging either 
 
 ## M3 Content service
 Current review branch adds internal content-service8082/content_db. For existing volumes, follow docs/engineering/M3-HANDOFF.md additive provisioning and realm update; do not reset volumes. Supply CONTENT_DB_PASSWORD through runtime configuration. scripts/import-content-seeds.py accepts config via stdin and imports20 pending-review draft fixtures; it does not publish. Learning Hub and Writing Studio now use the published catalog, with an honest empty state until an independent reviewer and publisher complete the workflow. See M3-TASK.md for BR/tests and the remaining human corpus gate.
+
+## M4 Practice and lazy routes
+Practice service8083/practice_db stores versioned drafts and immutable submissions. Local optional Kafka profile: `--profile messaging`; acceptance script includes it automatically. Broker outage retains durable outbox, so202 is saved/pending rather than graded. For existing volumes and authenticated staging Kafka, follow docs/engineering/M4-HANDOFF.md; no secret env file reads or volume resets. FE routes now lazy-load and Studio autosaves to the server with explicit conflict/outcome recovery. Stop at M4 review; no assessment provider/worker until M5.

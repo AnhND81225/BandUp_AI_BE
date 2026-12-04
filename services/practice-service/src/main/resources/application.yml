@@ -1,0 +1,45 @@
+server:
+  port: 8083
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: practice-service
+  datasource:
+    url: ${PRACTICE_DB_URL}
+    username: ${PRACTICE_DB_USER:practice_app}
+    password: ${PRACTICE_DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      maximum-pool-size: 5
+  flyway:
+    enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+bandup:
+  security:
+    issuer: ${OIDC_ISSUER}
+    jwk-set-uri: ${OIDC_JWKS_URI}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
+      probes:
+        enabled: true
+      show-details: never
+logging:
+  structured:
+    format:
+      console: ecs
+
+  # Kafka is used by the outbox publisher, not the HTTP request transaction.

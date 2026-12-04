@@ -1,14 +1,14 @@
 # BandUp implementation status
 
-Updated 04/12/2026. Current scope: M2 only. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 04/12/2026. Current scope: M4 only. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
 | M0 | BASELINE INTEGRATED | Source audit, 18-route baseline and contracts included through M1. Historical BE PR #3 closed as superseded; FE PR #3 was merged through M1. |
 | M1 | DONE — approved and merged | Owner explicitly approved merge on 01/12/2026. BE [PR #4](https://github.com/AnhND81225/BandUp_AI_BE/pull/4), merge `e7ab6a9`; FE [PR #4](https://github.com/AnhND81225/BandUp_AI_FE/pull/4), merge `26c0b5f`. Exact approved heads had green CI before merge. |
 | M2 | DONE — approved and merged | BE PR5 merge634ff41 and FE PR5 merge9c668f6 verified on main, accepted by owner04/12. Correct-head CI PASS before merge. |
-| M3 | IN_REVIEW — implementation verified, corpus gate pending | New m3-content BE/FE branches;29 BE +21 FE tests, real-browser Content workflow PASS.20 candidate seeds remain unreviewed drafts until independent human rights/content review. See M3-TASK/M3-HANDOFF/verification-m3.json and paired PR checks. Not merged/deployed. |
-| M4 | TODO | Practice, durable draft revisions, immutable submit, Kafka/outbox/idempotency. |
+| M3 | Engineering accepted and merged; corpus review pending | BE PR6 merge878b2aa and FE PR6 merge d91d772 verified on main. Correct-head CI PASS.20 seed candidates still need real independent rights/content review; no auto-publication. |
+| M4 | IN_REVIEW — implementation/local acceptance complete | New m4-practice branches.39 BE +24 FE tests, real Kafka/PostgreSQL and full browser acceptance PASS; route chunks/lazy recovery verified. Correct-head paired PR CI/owner review required. No M4 merge/deploy/M5. See M4-HANDOFF/verification-m4.json. |
 | M5 | TODO | Assessment and AI Tutor, metered embeddings/basic pgvector RAG, citation/rights checks, calibration, Admin operations. |
 | M6 | TODO | Diagnostic, skill/mistake projection and planner. |
 | M7 | TODO | Advanced ingestion, hybrid retrieval, reindex/evaluation and controlled generation. |
@@ -37,3 +37,6 @@ CI continuation 04/12: repaired expired test-control identity in browser smoke (
 
 ## Latest owner checkpoint — 04/12/2026
 Owner accepted M2 merge and authorized M3 on new branches, then STOP/report for review. Prior M2-only stop entries are historical. M3 merge/deploy and M4 require separate approval. M0–M2 PR reconciliation: PR-HISTORY-CHECK.md.
+
+## Latest owner checkpoint — M4 (04/12/2026)
+Owner explicitly requested M4 plus FE lazy loading. M3 is already merged on both mains; engineering scope may proceed while unreviewed corpus stays gated. Work only on new m4-practice branches, stop/report for review before M4 merge/deploy or M5. Prior milestone-only stop entries are historical.

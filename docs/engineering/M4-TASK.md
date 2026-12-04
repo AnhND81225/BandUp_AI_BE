@@ -1,0 +1,15 @@
+# M4 — durable writing practice and FE lazy routes
+
+Owner approved implementation04/12/2026 including route lazy loading. New m4-practice BE/FE branches from merged M3 main (BE878b2aa/FE d91d772). Stop before M4 merge/deploy/M5. Prior M3 corpus human review gate remains; only already published/rights-eligible content may start attempts. Synthetic test publication never implies real corpus approval.
+
+Scope: Practice service8083/practice_db; PostgreSQL forward migration (no prior migration edits), Kafka messaging profile and at-least-once transactional outbox, typed autosave/immutable submit UI, lazy routes with pending/chunk-error recovery. No Assessment worker/scoring/provider call yet. Risk HIGH (identity/data/events), authorized within M4; human merge/release review remains.
+
+Contract: owner from verified token, LEARNER enforced at Gateway/resource. GUIDED and INDEPENDENT writing sessions only; DIAGNOSTIC/EXAM remain inactive until their owned policy milestones, no faux exam timer authority. Content exact ID/version and track validated through authenticated delegated HTTP to Content before start/submit. Source unavailable/rights/retirement fails closed while retaining draft; historical submitted work retained, no silent substitution. Immutable content/skill/type/track refs in attempt/event. Future assessment accesses snapshots via its own M5 scoped service policy, not a public internal route.
+
+API: sessions create, attempts create/get/list; draft PATCH expectedRevision, submit POST expectedRevision + Idempotency-Key; reattempt linked to owned prior submission. Mutations serialize by row lock/version; response text submitted snapshot immutable. Persist event in same transaction, envelope has IDs/versions only. Kafka send outside DB transaction using bounded lease, ack before marking delivered, exponential bounded delay; same eventId on retry, possible duplicates. M5 consumers must dedup with their business write.
+
+BR mapping: AUTH01/02/03/07/08/09; PRC01–08/11/12; EVT01/02/04/05/06; ERR01/02/04/05/06/09/10/13/15/18. Session completion/progress, diagnostic/exam policies and actual assessment remain owning later milestones. Saving a draft never grants mastery.
+
+Acceptance: real PostgreSQL ownership/revision/concurrent-save-submit/idempotency tests; real Kafka outage/recovery/duplicate-ID tests; JSON schema envelope no raw essay; content HTTP failure/retired/rights negatives; FE autosave/conflict/read-only submitted/cross-device restore and lazy chunks/network loading/recovery. Preserve unsynced browser buffer on network/conflict/expiry, no blind mutation retries; same submission key/outcome checked before retry. Compare actual build entry bytes and browser chunk requests (no invented latency metric).
+
+Run Java21 Maven verify, FE lint/build/tests, OpenAPI/event checks, env boundary/scans, full real Keycloak/Chrome/Compose smoke with messaging profile. Reproduce failures, bounded repairs; no disabled tests. Report commands/head/CI and stop for owner review. No env-secret access, paid calls, unknown volume deletion or production action.

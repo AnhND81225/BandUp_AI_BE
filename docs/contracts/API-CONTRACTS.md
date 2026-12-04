@@ -37,7 +37,7 @@ POST /api/v1/practice/attempts
 Authorization: Bearer <token>
 Content-Type: application/json
 
-{"sessionId":"<uuid>","contentId":"<uuid>","contentVersion":3}
+{"sessionId":"<uuid>","contentId":"<uuid>","contentVersionId":"<uuid>"}
 ```
 
 ```json
@@ -114,3 +114,6 @@ GET /admin/me/permissions is a Gateway-owned authenticated endpoint. Returns exp
 
 ## M3 implemented Content contract
 contracts/openapi/content-v1.json1.0.0 defines published catalog, typed filters/cursor, immutable writing revisions, independent review/publish and knowledge sources/documents/review/Markdown. BFF grant snapshot1.4.0 adds explicit content author/reviewer/publisher grants. Every Admin command requires Idempotency-Key UUID; expectedVersion protects state transitions. New codes CONTENT_RIGHTS_NOT_VERIFIED422, CONTENT_STATE_CONFLICT409, CONTENT_REVISION_CONFLICT409, IDEMPOTENCY_CONFLICT409. Problem Details remains stable. No learner answer key or raw review data in public responses. Content audience is bandup-content; /internal/retrieval remains inactive and blocked.
+
+## M4 Practice1.0.0
+contracts/openapi/practice-v1.json is the executable first Practice contract; original writing-v1.draft remains historical/planned. Create GUIDED/INDEPENDENT session and bind an exact published contentVersionId; server also persists numeric contentVersion, skill/track/type and writing-practice-v1 policy. Server-derived identity, versioned draft PATCH, immutable submit202 with durable eventId, current owned GET and bounded restore list. Post commands require actor-scoped Idempotency-Key. Source/version unavailable uses CONTENT_NOT_AVAILABLE404 (no invented retirement cause); content dependency uses503/timeout504; existing PRACTICE_DRAFT_CONFLICT, PRACTICE_ATTEMPT_SUBMITTED, PRACTICE_IDEMPOTENCY_CONFLICT remain409. Submit replay returns stored202 result, not a new assessment. PublicationStatus is independent of assessment pending; no score is fabricated.

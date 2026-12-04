@@ -48,6 +48,10 @@ spring:
             - TokenRelay=
             - RemoveRequestHeader=Cookie
           routes:
+            - id: practice
+              uri: ${PRACTICE_URL:http://practice-service:8083}
+              predicates:
+                - Path=/api/v1/practice/**
             - id: content
               uri: ${CONTENT_URL:http://content-service:8082}
               predicates:

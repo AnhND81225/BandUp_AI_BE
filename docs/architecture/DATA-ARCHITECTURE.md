@@ -47,3 +47,5 @@ AI call ledger, quota/reservation and admin audit schema detail is specified in 
 See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md) for version constraints, index/publish lifecycle and safe indexing. No shared learner embeddings.
 
 M3 implementation: services/content-service owns V1__content_registry.sql and V2__writing_skills.sql on content_db. Atomic active-version pointer and immutable payload/chunk/review/audit triggers preserve revisions. No changes to applied Profile V1–V3 or PostgreSQL major. infra/postgres/content.sql is explicit additive provisioning for existing volumes; never rerun original init or delete volumes. See M3-HANDOFF.
+
+M4: Practice owns new V1__practice_and_outbox.sql on practice_db. Immutable session/policy and submitted response triggers, owner/version index, actor-key fingerprint ledger, unique logical outbox event and durable lease/retry state. No foreign keys/joins to Content/Profile DBs. Existing migrations unchanged. Provision existing volume via explicit infra/postgres/practice.sql; do not rerun old init/drop data.

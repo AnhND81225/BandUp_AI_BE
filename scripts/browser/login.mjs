@@ -73,6 +73,9 @@ async function logout(context, page, throughUi = false) {
 let phase = "initial login";
 try {
   const context = await browser.newContext();
+  const loadedScripts=new Set();
+  context.on("request",request=>{if(request.resourceType()==="script")loadedScripts.add(new URL(request.url()).pathname);});
+  let firstAttemptId;
   const page = await login(context, username, password);
   const cookie = (await context.cookies()).find(cookie => cookie.name === "SESSION");
   assert.ok(cookie?.httpOnly); assert.equal(cookie.sameSite, "Lax");
@@ -103,8 +106,16 @@ try {
     assert.equal(await page.locator("#set-name").inputValue(), "Browser verified learner");
     await page.goto(`${origin}/#learning-hub`);
     await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
+    assert.ok(![...loadedScripts].some(path=>path.includes("AdminAccessView-")),"Admin route chunk must not load in learner onboarding");
     await page.locator("#essay-editor").fill("private first-account draft");
-    await page.waitForFunction(() => Object.values(localStorage).includes("private first-account draft"));
+    // Wait for the debounce/server receipt, not a manual save or localStorage label.
+    await page.getByRole("status").filter({hasText:/^Saved on server$/}).waitFor();
+    const attempts=await (await context.request.get(`${origin}/api/v1/practice/attempts?contentVersionId=${content.versionId}`)).json();
+    firstAttemptId=attempts[0].id;
+    const serverAttempt=await (await context.request.get(`${origin}/api/v1/practice/attempts/${firstAttemptId}`)).json();
+    assert.equal(serverAttempt.text,"private first-account draft");
+    assert.ok([...loadedScripts].some(path=>path.includes("CatalogWritingView-")),"Studio must load its own dynamic chunk");
+    console.log("PASS route chunks load on demand and draft is saved authoritatively on server");
     console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
   phase = "published Content catalog";
@@ -120,6 +131,35 @@ try {
   const devicePage = await login(device, username, password);
   assert.equal((await profile(device)).ownerId, initial.ownerId);
   assert.equal((await profile(device)).name, (await profile(context)).name);
+  if(ui){
+    phase="Practice two-device conflict";
+    await devicePage.goto(`${origin}/#learning-hub`);
+    await devicePage.getByRole("button",{name:"Start Synthetic published transport practice",exact:true}).click();
+    await devicePage.locator("#essay-editor").waitFor();
+    assert.equal(await devicePage.locator("#essay-editor").inputValue(),"private first-account draft");
+    await devicePage.locator("#essay-editor").fill("Second device saved draft");
+    await devicePage.getByRole("button",{name:"Save draft",exact:true}).click();
+    await devicePage.getByRole("status").filter({hasText:/^Saved on server$/}).waitFor();
+    await page.locator("#essay-editor").fill("private first-account draft retained after conflict");
+    await page.getByRole("button",{name:"Save draft",exact:true}).click();
+    await page.getByRole("heading",{name:"Server draft for comparison",exact:true}).waitFor();
+    assert.equal(await page.locator("#essay-editor").inputValue(),"private first-account draft retained after conflict");
+    await page.getByRole("button",{name:"Keep my text and save against latest revision",exact:true}).click();
+    await page.getByRole("button",{name:"Save draft",exact:true}).click();
+    await page.getByRole("status").filter({hasText:/^Saved on server$/}).waitFor();
+    await devicePage.reload();await devicePage.locator("#essay-editor").waitFor();
+    assert.equal(await devicePage.locator("#essay-editor").inputValue(),"private first-account draft retained after conflict");
+    await devicePage.getByRole("button",{name:"Submit response",exact:true}).click();
+    await devicePage.getByRole("status").filter({hasText:"Submitted · waiting for assessment"}).waitFor();
+    assert.equal(await devicePage.locator("#essay-editor").getAttribute("readonly"),"");
+    await page.locator("#essay-editor").fill("Unsynced writing after another device submitted");
+    await page.getByRole("button",{name:"Save draft",exact:true}).click();
+    await page.getByText("Unsynced device buffer (not submitted)",{exact:true}).click();
+    await page.getByText("Unsynced writing after another device submitted",{exact:true}).waitFor();
+    assert.equal(await page.locator("#essay-editor").inputValue(),"private first-account draft retained after conflict");
+    console.log("PASS Practice multi-device restore, explicit conflict resolution, retained unsynced buffer and read-only pending submission");
+  }
+
   // Token lifespan is shortened only in the disposable realm; this crosses actual expiry.
   await new Promise(resolve => setTimeout(resolve, 17000));
   await profile(context);
@@ -200,7 +240,8 @@ try {
     await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
     await page.locator("#essay-editor").waitFor();
     assert.notEqual(await page.locator("#essay-editor").inputValue(), "private first-account draft");
-    assert.equal(await page.evaluate(() => Object.values(localStorage).includes("private first-account draft")), true);
+    const retained=await (await fresh.request.get(`${origin}/api/v1/practice/attempts/${firstAttemptId}`)).json();
+    assert.equal(retained.text,"private first-account draft retained after conflict");
     console.log("PASS same-browser account switch retains owner draft without cross-account display");
   }
   console.log("PASS hosted registration → email verification → LEARNER-only provisioning → password reset");
@@ -303,9 +344,23 @@ try {
     assert.equal(await resetPage.locator("#set-name").count(), 0);
   }
   console.log("PASS disabled account denied immediately at BFF and protected UI cleared");
+  if(ui){
+    phase="Lazy route failure recovery";
+    const recovery=await browser.newContext();
+    await recovery.route("**/assets/ExamCenterView-*.js",route=>route.abort());
+    const recoveryPage=await login(recovery,username,password+"changed");
+    await recoveryPage.goto(`${origin}/#exam-center`);
+    await recoveryPage.getByRole("heading",{name:"Page unavailable",exact:true}).waitFor();
+    await recovery.unroute("**/assets/ExamCenterView-*.js");
+    await recoveryPage.getByRole("button",{name:"Reload page",exact:true}).click();
+    await recoveryPage.getByRole("heading",{name:/Exam Center/}).waitFor();
+    console.log("PASS lazy route chunk failure offers reload recovery behind authentication");
+    await recovery.close();
+  }
 } catch (error) {
   const failedPage = browser.contexts().at(-1)?.pages().at(-1);
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
+  console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
