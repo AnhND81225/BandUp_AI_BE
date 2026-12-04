@@ -55,6 +55,16 @@
         },
         {
           "name": "RETRIEVAL_VERIFY"
+        },
+        {
+          "name": "PLAN_READ",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "GRADE_BANK",
+          "composite": false,
+          "clientRole": true
         }
       ],
       "bandup-ai-tutor": [
@@ -63,16 +73,48 @@
         },
         {
           "name": "EVALUATE"
+        },
+        {
+          "name": "CONTEXT_VERIFY",
+          "composite": false,
+          "clientRole": true
         }
       ],
       "bandup-practice": [
         {
           "name": "READ_SUBMISSION"
+        },
+        {
+          "name": "READ_RELATIONSHIP",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "READ_CORRECTION",
+          "composite": false,
+          "clientRole": true
         }
       ],
       "bandup-assessment": [
         {
           "name": "READ_FINDING"
+        },
+        {
+          "name": "READ_PROJECTION",
+          "composite": false,
+          "clientRole": true
+        }
+      ],
+      "bandup-profile": [
+        {
+          "name": "LEARNER_CONTEXT",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "PROJECTION_STATUS",
+          "composite": false,
+          "clientRole": true
         }
       ]
     }
@@ -299,6 +341,54 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "bandup-content-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-content",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-content-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-content",
+            "claim.name": "resource_access.bandup-content.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-profile-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-profile",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-profile-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-profile",
+            "claim.name": "resource_access.bandup-profile.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -385,6 +475,30 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "bandup-profile-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-profile",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-profile-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-profile",
+            "claim.name": "resource_access.bandup-profile.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -425,6 +539,125 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "bandup-profile",
+      "enabled": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "profile-worker",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${PROFILE_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "bandup-content-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-content",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-content-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-content",
+            "claim.name": "resource_access.bandup-content.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-practice-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-practice",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-practice-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-practice",
+            "claim.name": "resource_access.bandup-practice.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-assessment-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-assessment",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-assessment-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-assessment",
+            "claim.name": "resource_access.bandup-assessment.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-ai-tutor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-ai-tutor-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-ai-tutor",
+            "claim.name": "resource_access.bandup-ai-tutor.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "clientScopeMappings": {
@@ -440,6 +673,13 @@
         "roles": [
           "READ_SUBMISSION"
         ]
+      },
+      {
+        "client": "profile-worker",
+        "roles": [
+          "READ_RELATIONSHIP",
+          "READ_CORRECTION"
+        ]
       }
     ],
     "bandup-ai-tutor": [
@@ -454,6 +694,12 @@
         "roles": [
           "EMBED_INGEST"
         ]
+      },
+      {
+        "client": "profile-worker",
+        "roles": [
+          "CONTEXT_VERIFY"
+        ]
       }
     ],
     "bandup-content": [
@@ -463,6 +709,18 @@
           "RETRIEVE",
           "RETRIEVAL_VERIFY"
         ]
+      },
+      {
+        "client": "profile-worker",
+        "roles": [
+          "PLAN_READ"
+        ]
+      },
+      {
+        "client": "assessment-worker",
+        "roles": [
+          "GRADE_BANK"
+        ]
       }
     ],
     "bandup-assessment": [
@@ -470,6 +728,26 @@
         "client": "ai-tutor-worker",
         "roles": [
           "READ_FINDING"
+        ]
+      },
+      {
+        "client": "profile-worker",
+        "roles": [
+          "READ_PROJECTION"
+        ]
+      }
+    ],
+    "bandup-profile": [
+      {
+        "client": "assessment-worker",
+        "roles": [
+          "PROJECTION_STATUS"
+        ]
+      },
+      {
+        "client": "ai-tutor-worker",
+        "roles": [
+          "LEARNER_CONTEXT"
         ]
       }
     ]
@@ -486,6 +764,12 @@
         ],
         "bandup-ai-tutor": [
           "EVALUATE"
+        ],
+        "bandup-content": [
+          "GRADE_BANK"
+        ],
+        "bandup-profile": [
+          "PROJECTION_STATUS"
         ]
       }
     },
@@ -504,6 +788,9 @@
         ],
         "bandup-assessment": [
           "READ_FINDING"
+        ],
+        "bandup-profile": [
+          "LEARNER_CONTEXT"
         ]
       }
     },
@@ -515,6 +802,27 @@
       "clientRoles": {
         "bandup-ai-tutor": [
           "EMBED_INGEST"
+        ]
+      }
+    },
+    {
+      "username": "service-account-profile-worker",
+      "enabled": true,
+      "serviceAccountClientId": "profile-worker",
+      "realmRoles": [],
+      "clientRoles": {
+        "bandup-content": [
+          "PLAN_READ"
+        ],
+        "bandup-practice": [
+          "READ_RELATIONSHIP",
+          "READ_CORRECTION"
+        ],
+        "bandup-assessment": [
+          "READ_PROJECTION"
+        ],
+        "bandup-ai-tutor": [
+          "CONTEXT_VERIFY"
         ]
       }
     }

@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test") @AutoConfigureMockMvc @Testcontainers
 class AiIntegrationTest {
  @Container @ServiceConnection static PostgreSQLContainer postgres=new PostgreSQLContainer("postgres:17.12-alpine");
- @Autowired AiStore s;@Autowired UsageLedger ledger;@Autowired AiEngine engine;@Autowired AiController controller;@Autowired LocalProvider provider;@Autowired MockMvc mvc;
+ @Autowired AiStore s;@Autowired UsageLedger ledger;@Autowired AiEngine engine;@Autowired AiController controller;@org.springframework.test.context.bean.override.mockito.MockitoSpyBean LocalProvider provider;@Autowired MockMvc mvc;
  @MockitoBean ServiceHttp http;
  final UUID attempt=UUID.randomUUID(),content=UUID.randomUUID(),version=UUID.randomUUID(),chunk=UUID.randomUUID(),doc=UUID.randomUUID(),retrieval=UUID.randomUUID();
  Map<String,Object> snapshot;
@@ -87,6 +87,15 @@ class AiIntegrationTest {
   String text="Synthetic reviewed chunk.";String fingerprint=AiStore.hash(AiStore.hash(text)+":curated-v1:text-embedding-3-small:1536");s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();assertThrows(DomainProblem.class,()->controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small")));assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
   s.db.sql("UPDATE ai_quota_policy SET enabled=true WHERE scope='GLOBAL'").update();var first=controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small"));var repeated=controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small"));assertEquals(first.get("callId").toString(),repeated.get("callId").toString());assertEquals(1L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
   var environment=new org.springframework.mock.env.MockEnvironment();environment.setActiveProfiles("test","production");assertThrows(IllegalStateException.class,()->new LocalProvider(environment,s.json));
+ }
+
+ @Test void ownerContextAddsOnlyTaxonomyToSharedQueryAndStaleContextDegradesExplicitly(){
+  UUID id=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenReturn(Map.of("jobId",id.toString(),"attemptId",attempt.toString(),"selectedSkillId","writing.task2","mistakes",List.of(Map.of("skillId","grammar.agreement","patternKey","agreement","state","REPAIRING")),"projection",Map.of("status","CURRENT_AS_OF","revision",2)));
+  controller.enqueue(id,"alice",attempt,null,"COACH",Map.of("question","Explain the agreement rule"));assertTrue(engine.runOne());var result=s.json.readTree(s.db.sql("SELECT result::text FROM ai_job WHERE id=:id").param("id",id).query(String.class).single());assertEquals("CURRENT_AS_OF",result.path("learnerContextNotice").asString());var query=org.mockito.ArgumentCaptor.forClass(String.class);verify(provider).embed(query.capture(),anyString());assertTrue(query.getValue().contains("grammar.agreement"));assertFalse(query.getValue().contains("alice"));assertFalse(query.getValue().contains("student goes"));
+  UUID stale=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenThrow(AiStore.error(503,"SERVICE_TEMPORARILY_UNAVAILABLE","Synthetic profile outage"));controller.enqueue(stale,"alice",attempt,null,"COACH",Map.of("question","Explain the agreement rule"));assertTrue(engine.runOne());assertEquals("PROFILE_CONTEXT_UNAVAILABLE",s.json.readTree(s.db.sql("SELECT result::text FROM ai_job WHERE id=:id").param("id",stale).query(String.class).single()).path("learnerContextNotice").asString());
+ }
+ @Test void mismatchedContextNeverCallsTextProvider(){
+  UUID id=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenReturn(Map.of("jobId",UUID.randomUUID().toString(),"attemptId",attempt.toString(),"selectedSkillId","writing.task2"));controller.enqueue(id,"alice",attempt,null,"COACH",Map.of("question","Explain"));assertTrue(engine.runOne());assertEquals("ACCESS_DENIED",s.db.sql("SELECT error_code FROM ai_job WHERE id=:id").param("id",id).query(String.class).single());verify(provider,never()).generate(anyString(),anyString(),anyString(),anyInt());
  }
 
 }

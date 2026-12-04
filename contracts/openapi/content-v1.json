@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Content and Knowledge Registry",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "license": {
       "name": "Private project API",
       "identifier": "LicenseRef-Proprietary"
@@ -158,7 +158,9 @@
             "schema": {
               "enum": [
                 "WRITING_TASK_1",
-                "WRITING_TASK_2"
+                "WRITING_TASK_2",
+                "DIAGNOSTIC",
+                "TRANSFER"
               ]
             }
           },
@@ -3603,7 +3605,9 @@
           "type": {
             "enum": [
               "WRITING_TASK_1",
-              "WRITING_TASK_2"
+              "WRITING_TASK_2",
+              "DIAGNOSTIC",
+              "TRANSFER"
             ]
           },
           "track": {
@@ -3665,6 +3669,51 @@
           "contentHash": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "taskFingerprint": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "writingTask": {
+            "anyOf": [
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/WritingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "adaptive-v1.json#/components/schemas/BankQuestion"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

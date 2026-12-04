@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 04/12/2026. Current scope: M5 only; stop before merge/deploy/M6. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 04/12/2026. Current scope: M6 only; stop before merge/deploy/M7. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -9,8 +9,8 @@ Updated 04/12/2026. Current scope: M5 only; stop before merge/deploy/M6. This tr
 | M2 | DONE — approved and merged | BE PR5 merge634ff41 and FE PR5 merge9c668f6 verified on main, accepted by owner04/12. Correct-head CI PASS before merge. |
 | M3 | Engineering accepted and merged; corpus review pending | BE PR6 merge878b2aa and FE PR6 merge d91d772 verified on main. Correct-head CI PASS.20 seed candidates still need real independent rights/content review; no auto-publication. |
 | M4 | Engineering accepted and merged | Paired PR7 merged BE f083a64 / FE9854675, correct-head CI green.39 BE +24 FE and full local browser acceptance. |
-| M5 | IN_REVIEW — engineering verification; paid/quality gates pending | New m5-assessment branches.66 BE +28 FE tests, real PG/pgvector/Kafka + Chrome acceptance, SDK local wire and upgrade/restore PASS. Source Critical/secrets0. Paid local check selected by owner; actual receipt pending. Numeric scores disabled;30 retrieval candidates and grading benchmark require independent review. Paired PR/exact-head CI in handoff. |
-| M6 | TODO | Diagnostic, skill/mistake projection and planner. |
+| M5 | Engineering accepted and merged; live/quality gates pending | BE PR8 merge250acf64 / FE PR8 merge83c95519 verified on main, exact-head CI green.66 BE +28 FE and full local acceptance at M5. Owner now defers keys/live checks to final integration. Numeric scores remain disabled; corpus review/calibration gates retained. |
+| M6 | IN_REVIEW — owner checkpoint | New m6-adaptive branches; BE PR10 / FE PR9.90 BE +32 FE tests, real Chrome/Keycloak/PG/vector/Kafka acceptance and source Critical/secrets0 locally;10 existing migrations unchanged. See M6-HANDOFF.md and verification-m6.json; current exact-head CI and final full-stack receipts are attached to paired PRs/owner handoff. Production corpus/writing calibration/live keys remain release gates. Stop before merge/deploy/M7. |
 | M7 | TODO | Advanced ingestion, hybrid retrieval, reindex/evaluation and controlled generation. |
 | M8 | TODO | Complete learning-screen integration and cutover. |
 | M9 | TODO | Actual staging, SMTP/provider configuration, registry/image scans, monitoring, restore and release rehearsal. |
@@ -43,3 +43,6 @@ Owner explicitly requested M4 plus FE lazy loading. M3 is already merged on both
 
 ## Latest owner checkpoint — M5 (04/12/2026)
 M4 PR7 is merged in both repos. Owner authorized M5 and selected local real-provider verification with safe hidden key entry. M5-HANDOFF.md and verification-m5.json distinguish engineering, paid test and human quality gates. No agent secret-env/key access or paid calls. Stop before M5 merge/deploy/M6.
+
+
+Latest owner authorization (04/12/2026): M5 paired PR8 is merged (BE250acf64 / FE83c95519). Implement M6 only on new m6-adaptive branches; stop with tests and PR evidence before merge/deploy/M7. Owner approved adaptive-v1 after discussion: recurrence2 independent attempts; resolution2 fresh independent successes on2 local dates spanning at least24h; mastery3 distinct fresh independent tasks on2 dates spanning24h, calibrated micro-skill accuracy>=0.8 and no unresolved critical pattern. These are experimental product parameters, not IELTS equivalence. All provider keys/live checks deferred by owner to final integration; no key prompt or secret-env access. Prior milestone-only/paid-smoke preferences are historical. Preserve independent corpus/calibration gates. See M6-TASK.md.

@@ -20,7 +20,7 @@ class ProblemHandler {
     ResponseEntity<Map<String,Object>> domain(ResponseStatusException ex, HttpServletRequest request) {
         if (ex instanceof ProfileProblem p) {
             var fields = p.field == null ? List.<Map<String,String>>of() : List.of(Map.of("field",p.field,"code",p.code,"message",p.getReason()));
-            return response(p.getStatusCode().value(),p.code,p.getReason(),p.getStatusCode().value()==409 ? "RELOAD_PROFILE" : "EDIT_PROFILE",false,fields,request);
+            return response(p.getStatusCode().value(),p.code,p.getReason(),p.code.equals("MASTERY_EVIDENCE_INSUFFICIENT")?"START_INDEPENDENT_TRANSFER":p.code.equals("PLAN_REVISION_CONFLICT")?"RELOAD_PLAN":p.getStatusCode().value()==409 ? "RELOAD_PROFILE" : "EDIT_PROFILE",false,fields,request);
         }
         return standard(ex.getStatusCode().value(),request);
     }

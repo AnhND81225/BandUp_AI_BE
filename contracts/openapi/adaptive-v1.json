@@ -1,0 +1,2218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BandUp M6 Adaptive Learning API",
+    "version": "1.0.0",
+    "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/profile/skills": {
+      "get": {
+        "summary": "read skills",
+        "operationId": "read_skills",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Skills"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/mistakes": {
+      "get": {
+        "summary": "read mistakes",
+        "operationId": "read_mistakes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mistakes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/dashboard": {
+      "get": {
+        "summary": "read dashboard",
+        "operationId": "read_dashboard",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/plans/today": {
+      "get": {
+        "summary": "read plans today",
+        "operationId": "read_plans_today",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "minutes",
+            "in": "query",
+            "schema": {
+              "enum": [
+                5,
+                15,
+                30,
+                60
+              ],
+              "default": 15
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/plans/{id}": {
+      "get": {
+        "summary": "read plans id",
+        "operationId": "read_plans_id",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/lessons/{id}/progress": {
+      "get": {
+        "summary": "read lessons id progress",
+        "operationId": "read_lessons_id_progress",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonProgress"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        }
+      }
+    },
+    "/profile/plans": {
+      "post": {
+        "summary": "generate plan",
+        "operationId": "generate_plan",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/plans/{id}/tasks/{task}/start": {
+      "post": {
+        "summary": "start plan task",
+        "operationId": "start_plan_task",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/plans/{id}/tasks/{task}/complete": {
+      "post": {
+        "summary": "complete plan task",
+        "operationId": "complete_plan_task",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/plans/{id}/tasks/{task}/skip": {
+      "post": {
+        "summary": "skip plan task",
+        "operationId": "skip_plan_task",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned server state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned resource unavailable"
+          },
+          "409": {
+            "description": "Revision conflict or evidence insufficient"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable; saved state retained"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/mistakes/{id}": {
+      "get": {
+        "summary": "read owned mistake evidence",
+        "operationId": "read_owned_mistake_evidence",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized server result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MistakeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "Revision/state/evidence conflict"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/profile/mistakes/{id}/resolve": {
+      "post": {
+        "summary": "reject manual resolve",
+        "operationId": "reject_manual_resolve",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "MASTERY_EVIDENCE_INSUFFICIENT: only server-verified independent evidence may establish assessed state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/profile/skills/{id}/mastery": {
+      "post": {
+        "summary": "reject manual mastery",
+        "operationId": "reject_manual_mastery",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "MASTERY_EVIDENCE_INSUFFICIENT: only server-verified independent evidence may establish assessed state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/practice/attempts/{id}/answers": {
+      "patch": {
+        "summary": "save owned diagnostic answers",
+        "operationId": "save_owned_diagnostic_answers",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized server result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "practice-v1.json#/components/schemas/Attempt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "Revision/state/evidence conflict"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answers"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/practice/diagnostics": {
+      "get": {
+        "summary": "list owned diagnostic history",
+        "operationId": "list_owned_diagnostic_history",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authorized server result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiagnosticSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "Revision/state/evidence conflict"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/admin/content/bank": {
+      "post": {
+        "summary": "draft reviewed diagnostic or transfer bank",
+        "operationId": "draft_reviewed_diagnostic_or_transfer_bank",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized server result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "content-v1.json#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Explicit role and grant required"
+          },
+          "404": {
+            "description": "Owned or eligible item unavailable"
+          },
+          "409": {
+            "description": "Revision/state/evidence conflict"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankDraft"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "SESSION"
+      }
+    },
+    "schemas": {
+      "Projection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pendingCorrections": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "status"
+        ]
+      },
+      "Measurement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skillId": {
+            "type": "string"
+          },
+          "comparisonKey": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "UNASSESSED",
+              "LEARNING",
+              "DEVELOPING",
+              "MASTERED",
+              "REVIEW_DUE"
+            ]
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidenceCount": {
+            "type": "integer"
+          },
+          "correctOpportunities": {
+            "type": "integer"
+          },
+          "totalOpportunities": {
+            "type": "integer"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "estimatedBand": {
+            "type": "null"
+          },
+          "lastAssessedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freshUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freshness": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skillId",
+          "comparisonKey",
+          "state",
+          "accuracy",
+          "evidenceCount",
+          "correctOpportunities",
+          "totalOpportunities",
+          "reasonCode",
+          "policyVersion",
+          "estimatedBand",
+          "lastAssessedAt",
+          "freshUntil",
+          "freshness"
+        ]
+      },
+      "Skill": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            }
+          },
+          "achievements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "skillId": {
+                  "type": "string"
+                },
+                "comparisonKey": {
+                  "type": "string"
+                },
+                "achievedAt": {
+                  "type": "string"
+                },
+                "policyVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "skillId",
+                "comparisonKey",
+                "achievedAt",
+                "policyVersion"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "parentId",
+          "label",
+          "objective",
+          "state",
+          "accuracy",
+          "measurements"
+        ]
+      },
+      "Skills": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            }
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "estimatedBandAvailable": {
+            "const": false
+          }
+        },
+        "required": [
+          "items",
+          "projection",
+          "estimatedBandAvailable"
+        ]
+      },
+      "Mistake": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "relapseCount": {
+            "type": "integer"
+          },
+          "repairingAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attemptCount": {
+            "type": "integer"
+          },
+          "independentAttemptCount": {
+            "type": "integer"
+          },
+          "provisionalOccurrences": {
+            "type": "integer"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "freshSuccessCount": {
+            "type": "integer"
+          },
+          "lastSeen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "skillId",
+          "patternKey",
+          "state",
+          "relapseCount",
+          "repairingAt",
+          "resolvedAt",
+          "attemptCount",
+          "independentAttemptCount",
+          "provisionalOccurrences",
+          "critical",
+          "freshSuccessCount",
+          "lastSeen",
+          "policyVersion",
+          "reasonCode"
+        ]
+      },
+      "Trend": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "studyDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "submittedAttemptCount": {
+            "type": "integer"
+          },
+          "findingAttemptCount": {
+            "type": "integer"
+          },
+          "objectiveMeasuredAttemptCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studyDate",
+          "submittedAttemptCount",
+          "findingAttemptCount",
+          "objectiveMeasuredAttemptCount"
+        ]
+      },
+      "Mistakes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mistake"
+            }
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trend"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "projection",
+          "trend"
+        ]
+      },
+      "PlanContent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "taskFingerprint": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "WRITING_TASK_1",
+              "WRITING_TASK_2",
+              "DIAGNOSTIC",
+              "TRANSFER"
+            ]
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "versionId",
+          "contentHash",
+          "type",
+          "skillId",
+          "title",
+          "minutes",
+          "difficulty",
+          "prerequisites",
+          "reasonCode",
+          "evidenceIds"
+        ]
+      },
+      "Task": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PlanContent"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "READY",
+              "ACTIVE",
+              "COMPLETED",
+              "SKIPPED"
+            ]
+          },
+          "attemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "minutes",
+          "state",
+          "attemptId",
+          "evaluationId",
+          "completedAt"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studyDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "duration": {
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          "completedTasks": {
+            "type": "integer"
+          },
+          "refreshPending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "availability",
+          "duration",
+          "tasks"
+        ]
+      },
+      "PlanInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          }
+        },
+        "required": [
+          "minutes"
+        ]
+      },
+      "TaskAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "TaskStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "attemptId"
+        ]
+      },
+      "Answers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "type": "object",
+            "maxProperties": 30,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          },
+          "assisted": {
+            "type": "boolean"
+          },
+          "writing": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "answers",
+          "assisted",
+          "writing",
+          "expectedRevision"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "detail",
+          "traceId",
+          "action",
+          "retryable"
+        ]
+      },
+      "LessonProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "attemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "planId",
+          "state",
+          "attemptId",
+          "evaluationId",
+          "completedAt"
+        ]
+      },
+      "Dashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "$ref": "#/components/schemas/Skills"
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mistake"
+            }
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trend"
+            }
+          },
+          "completedTaskCount": {
+            "type": "integer"
+          },
+          "estimatedBandAvailable": {
+            "const": false
+          }
+        },
+        "required": [
+          "skills",
+          "mistakes",
+          "projection",
+          "trend",
+          "completedTaskCount",
+          "estimatedBandAvailable"
+        ]
+      },
+      "EvidenceFinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionId": {
+            "type": "string"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "criterion": {
+            "type": "string"
+          },
+          "hint1": {
+            "type": "string"
+          },
+          "hint2": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quote"
+        ],
+        "additionalProperties": false
+      },
+      "MistakeEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "findingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceFinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "availability": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evaluationId",
+          "attemptId",
+          "findingId",
+          "finding",
+          "submittedAt",
+          "provisional"
+        ]
+      },
+      "MistakeDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "attemptCount": {
+            "type": "integer"
+          },
+          "independentAttemptCount": {
+            "type": "integer"
+          },
+          "provisionalOccurrences": {
+            "type": "integer"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "freshSuccessCount": {
+            "type": "integer"
+          },
+          "lastSeen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MistakeEvidence"
+            }
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sourceAttemptId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dueAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "sourceAttemptId",
+                "dueAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "skillId",
+          "patternKey",
+          "state",
+          "attemptCount",
+          "independentAttemptCount",
+          "provisionalOccurrences",
+          "critical",
+          "freshSuccessCount",
+          "lastSeen",
+          "policyVersion",
+          "reasonCode",
+          "evidence",
+          "transfers"
+        ]
+      },
+      "BankQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]{1,80}$"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "string"
+            }
+          },
+          "critical": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "skillId",
+          "patternKey",
+          "prompt",
+          "choices",
+          "critical"
+        ]
+      },
+      "BankItemInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]{1,80}$"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "string"
+            }
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "writeOnly": true
+          },
+          "explanation": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "skillId",
+          "patternKey",
+          "prompt",
+          "choices",
+          "critical",
+          "answer",
+          "explanation"
+        ]
+      },
+      "WritingReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "versionId"
+        ]
+      },
+      "BankDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewerId": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "DIAGNOSTIC",
+              "TRANSFER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "track": {
+            "enum": [
+              "Academic",
+              "General Training"
+            ]
+          },
+          "objective": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "coverageReviewRef": {
+            "type": "string"
+          },
+          "reviewAfterDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Human-reviewed curriculum review window; no automatic default."
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/BankItemInput"
+            }
+          },
+          "writingTask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WritingReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sourceId",
+          "reviewerId",
+          "type",
+          "title",
+          "skillId",
+          "track",
+          "objective",
+          "difficulty",
+          "minutes",
+          "coverageReviewRef",
+          "reviewAfterDays",
+          "prerequisites",
+          "questions"
+        ]
+      },
+      "BankOutcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "COMPLETED",
+              "PARTIAL"
+            ]
+          },
+          "groundingStatus": {
+            "const": "ANSWER_KEY_REVIEWED"
+          },
+          "providerMode": {
+            "const": "DETERMINISTIC"
+          },
+          "reviewRef": {
+            "type": "string"
+          },
+          "coverageReviewRef": {
+            "type": "string"
+          },
+          "scoreEstimate": {
+            "type": "null"
+          },
+          "isOfficial": {
+            "const": false
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceFinding"
+            }
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "questionId": {
+                  "type": "string"
+                },
+                "skillId": {
+                  "type": "string"
+                },
+                "patternKey": {
+                  "type": "string"
+                },
+                "answered": {
+                  "type": "boolean"
+                },
+                "correct": {
+                  "type": "boolean"
+                },
+                "reviewed": {
+                  "type": "boolean"
+                },
+                "measurementPolicy": {
+                  "const": "exact-choice-v1"
+                },
+                "reviewAfterDays": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "questionId",
+                "skillId",
+                "patternKey",
+                "answered",
+                "correct",
+                "reviewed",
+                "measurementPolicy",
+                "reviewAfterDays"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "groundingStatus",
+          "providerMode",
+          "reviewRef",
+          "coverageReviewRef",
+          "scoreEstimate",
+          "isOfficial",
+          "findings",
+          "coverage"
+        ]
+      },
+      "DiagnosticSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "DRAFT",
+              "SUBMITTED"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "contentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "state",
+          "startedAt",
+          "contentVersionId"
+        ]
+      }
+    }
+  }
+}

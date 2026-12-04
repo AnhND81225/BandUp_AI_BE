@@ -150,4 +150,24 @@ class PracticeIntegrationTest {
         mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").param("revision","1").with(ai)).andExpect(status().isNotFound());
     }
 
+    @Test void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce()throws Exception{
+        var bank=new LinkedHashMap<String,Object>();bank.putAll(Map.of("id",contentId.toString(),"versionId",versionId.toString(),"revision",1,"skillId","grammar.agreement","track","Academic","type","DIAGNOSTIC","prompt","Synthetic check","title","Synthetic diagnostic","minutes",5,"minWords",0));bank.put("questions",List.of(Map.of("id","q1","prompt","Synthetic question","choices",List.of("A","B"))));bank.put("writingTask",null);bank.put("contentHash","synthetic");org.mockito.Mockito.when(content.current(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(contentId),org.mockito.ArgumentMatchers.eq(versionId))).thenReturn(bank);
+        var session=postJson("/sessions",Map.of("mode","INDEPENDENT","track","Academic"),"alice",200);var a=postJson("/attempts",Map.of("sessionId",session.get("id"),"contentId",contentId,"contentVersionId",versionId),"alice",200);String id=a.get("id").toString();assertEquals("",a.get("text"));
+        var body=Map.of("answers",Map.of("q1",0),"assisted",true,"writing","","expectedRevision",0);
+        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("bob")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isConflict());
+        save(id,"forged JSON answer key",1,"alice",422);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);assertEquals(1L,db.sql("SELECT count(*) FROM diagnostic_answer").query(Long.class).single());assertTrue(db.sql("SELECT assisted FROM diagnostic_attempt").query(Boolean.class).single());
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.sql("UPDATE diagnostic_answer SET choice=1").update());assertFalse(db.sql("SELECT envelope::text FROM outbox_event").query(String.class).single().contains("answers"));
+        mvc.perform(get("/internal/practice/relationships/"+id).param("ownerId","alice").with(learner("alice"))).andExpect(status().isForbidden());
+        mvc.perform(get("/internal/practice/relationships/"+id).param("ownerId","bob").with(jwt().jwt(j->j.claim("azp","profile-worker")).authorities(new SimpleGrantedAuthority("PERM_READ_RELATIONSHIP")))).andExpect(status().isNotFound());
+    }
+
+    @Test void forwardDiagnosticMigrationPreservesM5SubmittedText()throws Exception{
+        var config=org.flywaydb.core.Flyway.configure().dataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword()).schemas("m6_upgrade").defaultSchema("m6_upgrade");config.target("2").load().migrate();UUID session=UUID.randomUUID(),attempt=UUID.randomUUID();
+        try(var connection=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());var sql=connection.createStatement()){
+            sql.execute("INSERT INTO m6_upgrade.practice_session(id,owner_id,mode,track) VALUES('"+session+"','existing','GUIDED','Academic')");sql.execute("INSERT INTO m6_upgrade.attempt(id,session_id,owner_id,content_id,content_version_id,content_version,skill_id,track,content_type,content_snapshot,state,revision,submitted_at) VALUES('"+attempt+"','"+session+"','existing','"+contentId+"','"+versionId+"',1,'writing.task2','Academic','WRITING_TASK_2','{}','SUBMITTED',2,now())");sql.execute("INSERT INTO m6_upgrade.response(attempt_id,text) VALUES('"+attempt+"','Existing immutable submission')");config.target(org.flywaydb.core.api.MigrationVersion.LATEST).load().migrate();try(var row=sql.executeQuery("SELECT a.state,r.text FROM m6_upgrade.attempt a JOIN m6_upgrade.response r ON r.attempt_id=a.id")){assertTrue(row.next());assertEquals("SUBMITTED",row.getString(1));assertEquals("Existing immutable submission",row.getString(2));}
+        }
+    }
+
 }

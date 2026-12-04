@@ -12,6 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -28,7 +29,7 @@ class SecurityConfig {
                           @Value("${bandup.security.issuer}") String issuer) {
         var decoder = NimbusJwtDecoder.withJwkSetUri(jwks).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), jwt ->
-            jwt.getSubject()!=null && !jwt.getSubject().isBlank() && jwt.getAudience().contains("bandup-api") ? OAuth2TokenValidatorResult.success() :
+            jwt.getSubject()!=null && !jwt.getSubject().isBlank() && (jwt.getAudience().contains("bandup-api")||jwt.getAudience().contains("bandup-profile")) ? OAuth2TokenValidatorResult.success() :
                 OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return decoder;
     }
@@ -37,16 +38,17 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http, ProblemHandler problems) throws Exception {
         var converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            Map<String, Object> realm = jwt.getClaimAsMap("realm_access");
-            Object value = realm == null ? null : realm.get("roles");
-            if (!(value instanceof Collection<?> roles)) return List.of();
-            return roles.stream().filter(r -> List.of("LEARNER", "ADMIN", "CONTENT_AUTHOR", "CONTENT_REVIEWER").contains(r))
-                .<org.springframework.security.core.GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+            var grants=new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
+            if(jwt.getAudience().contains("bandup-api")&&jwt.getClaim("realm_access") instanceof Map<?,?> realm&&realm.get("roles") instanceof Collection<?> roles&&roles.contains("LEARNER"))grants.add(new SimpleGrantedAuthority("ROLE_LEARNER"));
+            if(jwt.getAudience().contains("bandup-profile")&&jwt.getClaim("resource_access") instanceof Map<?,?> resources&&resources.get("bandup-profile") instanceof Map<?,?> resource&&resource.get("roles") instanceof Collection<?> roles)for(Object role:roles)if(List.of("LEARNER_CONTEXT","PROJECTION_STATUS").contains(role))grants.add(new SimpleGrantedAuthority("PERM_"+role));
+            return grants;
         });
         // Only bearer-authenticated internal services are stateless; browser CSRF is enforced at BFF.
         return http.csrf(c -> c.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                .requestMatchers("/internal/profile/learner-context").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_LEARNER_CONTEXT"))&&auth.get().getPrincipal() instanceof Jwt j&&"ai-tutor-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers("/internal/profile/projection-status").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_PROJECTION_STATUS"))&&auth.get().getPrincipal() instanceof Jwt j&&"assessment-worker".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/api/v1/profile/**").hasRole("LEARNER").anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter))
                 .authenticationEntryPoint((req,res,ex) -> problems.security(req,res,401))

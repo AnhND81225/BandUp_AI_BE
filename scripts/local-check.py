@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = 'bandup-check-' + secrets.token_hex(4)
 ENV = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'TMPDIR')}
-for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'ASSESSMENT_DB_PASSWORD', 'AI_DB_PASSWORD', 'ASSESSMENT_SERVICE_CLIENT_SECRET', 'AI_TUTOR_SERVICE_CLIENT_SECRET', 'CONTENT_INDEXER_CLIENT_SECRET', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
+for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'ASSESSMENT_DB_PASSWORD', 'AI_DB_PASSWORD', 'ASSESSMENT_SERVICE_CLIENT_SECRET', 'AI_TUTOR_SERVICE_CLIENT_SECRET', 'CONTENT_INDEXER_CLIENT_SECRET', 'PROFILE_SERVICE_CLIENT_SECRET', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
     ENV[key] = secrets.token_urlsafe(32)
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
@@ -161,6 +161,9 @@ def smoke():
     spec=importlib.util.spec_from_file_location('m5_smoke',ROOT/'scripts/m5-smoke.py')
     m5_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5_smoke)
     m5_smoke.run(request,expect,compose,identity,gateway,token,learner,other,practice_attempt)
+    spec=importlib.util.spec_from_file_location('m6_smoke',ROOT/'scripts/m6-smoke.py')
+    m6_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6_smoke)
+    m6_plan=m6_smoke.run(request,expect,compose,gateway,learner,other,practice_attempt)
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
     traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,
@@ -214,6 +217,8 @@ def smoke():
             if result[0] == 200:
                 assert result[1]['ownerId'] == profile['ownerId']
                 assert result[1]['name'] == preferences['name']
+                recovered=expect(200,request('GET',gateway+'/api/v1/profile/plans/'+m6_plan,token=learner),'M6 plan survives DB/service restart')
+                assert any(task['state']=='COMPLETED' for task in recovered['tasks'])
                 print('PASS database/service restart recovery',flush=True)
                 return
         except (OSError, RuntimeError):
@@ -227,7 +232,11 @@ if __name__ == '__main__':
             frontend_env = dict(ENV, NODE_ENV='production', PORT=str(frontend_port), BANDUP_GATEWAY_URL='http://127.0.0.1:8080')
             subprocess.run(['npm','run','build'],cwd=FRONTEND,env=frontend_env,check=True)
             FRONTEND_PROCESS = subprocess.Popen(['node','--import','tsx','server.ts'],cwd=FRONTEND,env=frontend_env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        compose('config','--quiet')
+        config=json.loads(compose('config','--format','json',capture=True).stdout)
+        profile_environment=config['services']['learning-profile-service']['environment']
+        assert profile_environment['KAFKA_BOOTSTRAP_SERVERS']=='kafka:9092' and profile_environment['SERVICE_CLIENT_ID']=='profile-worker'
+        assert 'SERVICE_CLIENT_SECRET' not in config['services']['postgres']['environment'], 'Service credentials must remain scoped to their service'
+        print('PASS M6 Profile broker/client configuration and service credential boundaries',flush=True)
         compose('up','-d','--build','--wait','--wait-timeout','300')
         smoke()
         print('PASS isolated foundation acceptance; no env files or paid providers used',flush=True)

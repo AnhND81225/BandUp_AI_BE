@@ -34,3 +34,8 @@ Schema: contracts/events/attempt-submitted-v1.json. Topic bandup.practice.events
 
 ## M5 activation
 M5 Assessment consumes attempt.submitted with envelope validation, DB dedup/business commit before Kafka ACK and offset rewind on failure. Invalid bodies quarantined by hash/code. Assessment produces assessment.completed/failed under contracts/events/assessment-result-v1.json through owning outbox. IDs/versions/status only; no raw findings/essay/feedback. M6 consumer/projection not yet implemented.
+
+## M6 activation
+Profile consumes bandup.assessment.events.v1 and bandup.practice.corrections.v1. Assessment fetches/validates owner/attempt/latest accepted revision through its narrow projection endpoint. Dedup plus business state commit precedes ACK; stale revisions never replace newer accepted results, failed reassessment retains prior valid evidence. Corrections may arrive before assessment across topics: persist a PENDING correction receipt atomically with dedup, reconcile when the assessment arrives, schedule one transfer per owner/pattern/source attempt. No private response is in events.
+
+Bank submissions use contracts/events/attempt-submitted-v2.json on bandup.practice.events.v2 with exact-choice-v1 policy. Existing writing v1 schema/topic remains unchanged. Assessment subscribes to both. Practice relay routes correction.completed to its separate v1 correction topic; stable event ID and at-least-once delivery remain. Review Kafka ACLs for profile-worker consumer group bandup-profile-v1, both assessment/practice producers and the added topics before staging. Local-only PLAINTEXT remains isolated; staging/prod fails closed without SASL_SSL, JAAS and reviewed ACL assertion.

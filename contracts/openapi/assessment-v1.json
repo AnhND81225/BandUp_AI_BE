@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Assessment v1",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "M5 implementation; paid execution and numeric band release remain explicit owner/human-review gates."
   },
   "servers": [
@@ -1411,6 +1411,24 @@
               "string",
               "null"
             ]
+          },
+          "learnerContextNotice": {
+            "enum": [
+              "NOT_REQUESTED",
+              "CURRENT_AS_OF",
+              "PROJECTION_INCOMPLETE",
+              "PROFILE_CONTEXT_UNAVAILABLE"
+            ]
+          },
+          "learnerProjection": {
+            "anyOf": [
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1480,9 +1498,12 @@
             ]
           },
           "feedback": {
-            "oneOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Feedback"
+              },
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/BankOutcome"
               },
               {
                 "type": "null"
@@ -1524,9 +1545,10 @@
             "type": "boolean"
           },
           "projectionStatus": {
-            "type": "string",
             "enum": [
-              "NOT_IMPLEMENTED"
+              "PENDING",
+              "APPLIED",
+              "SUPERSEDED"
             ]
           },
           "feedbackAvailability": {
@@ -1539,6 +1561,9 @@
           },
           "sourceErrorCode": {
             "type": "string"
+          },
+          "projection": {
+            "$ref": "adaptive-v1.json#/components/schemas/Projection"
           }
         }
       }

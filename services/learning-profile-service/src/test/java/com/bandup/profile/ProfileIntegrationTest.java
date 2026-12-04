@@ -17,7 +17,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"bandup.security.issuer=https://identity.example/realms/bandup", "bandup.security.jwk-set-uri=https://identity.example/certs"})
+@SpringBootTest(properties={"bandup.consumer.enabled=false","bandup.planner.enabled=false","bandup.security.issuer=https://identity.example/realms/bandup", "bandup.security.jwk-set-uri=https://identity.example/certs"})
 @AutoConfigureMockMvc
 @Testcontainers
 class ProfileIntegrationTest {

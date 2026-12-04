@@ -4,7 +4,7 @@ Version 4.0 | 02/12/2026 | Single entry point for coding agents.
 ## Goal and current baseline
 BandUp AI: autonomous adaptive IELTS Academic tutor. Observe → Diagnose → Select → Retrieve verified knowledge → Teach → Practice → Assess → Extract Mistakes → Verify independent correction → Update mastery → Schedule review → Replan. Mistake-to-Mastery Engine is the key differentiator; Admin supervises governance, not manual question entry. Preserve existing 18 FE routes and Stitch design. AI band estimates are not official grades.
 
-Verified baseline: 18 FE routes including Admin and Academic Writing Task 1. M1 approved and merged via BE/FE PR4; M2 v4 merged through paired PR5 (BE634ff41/FE9c668f6), accepted04/12/2026. M3 engineering is merged through paired PR6 (BE878b2aa/FE d91d772); corpus human-review gate remains. M4 paired PR7 is merged (BE f083a64 / FE9854675). Current owner-approved scope is M5 on new m5-assessment branches; stop before M5 merge/deploy/M6. Local paid test will be owner-run with hidden key entry; no secret env access by agent. See STATUS for exact evidence and remaining review gates; do not recreate M1 or infer completion from this reference package. Legacy paid endpoints remain disabled (410).
+Verified baseline: 18 FE routes including Admin and Academic Writing Task 1. M1 approved and merged via BE/FE PR4; M2 v4 merged through paired PR5 (BE634ff41/FE9c668f6), accepted04/12/2026. M3 engineering is merged through paired PR6 (BE878b2aa/FE d91d772); corpus human-review gate remains. M4 paired PR7 is merged (BE f083a64 / FE9854675). M5 paired PR8 is merged (BE250acf64 / FE83c95519); engineering accepted, real corpus/calibration/live provider gates remain. Current owner-approved scope is M6 on new m6-adaptive branches with experimental adaptive-v1 approved04/12/2026. Stop before M6 merge/deploy/M7. Owner deferred all API keys/live checks to final integration; no secret env access or key prompts. See STATUS for exact evidence and remaining review gates; do not recreate M1 or infer completion from this reference package. Legacy paid endpoints remain disabled (410).
 
 Session decisions remain: Deepgram is Speaking STT at M10a; existing provider keys configured separately by owner at staging. No secret-bearing env access or paid CI calls. Preserve original FE design and migration checksums.
 
@@ -51,8 +51,8 @@ Read only the selected milestone, required linked specs, and applicable reposito
 | merged | [M2 — Auth Profile](milestones/M2-AUTH-PROFILE.md) | Login, roles, ownership, persisted onboarding |
 | merged | [M3 — Content](milestones/M3-CONTENT.md) | Published writing task + reviewed knowledge registry |
 | merged | [M4 — Practice](milestones/M4-PRACTICE.md) | Persisted immutable submission and outbox |
-| → | [M5 — Openai Assessment](milestones/M5-OPENAI-ASSESSMENT.md) | Grounded OpenAI feedback, basic RAG, metering and quota |
-|  | [M6 — Adaptive Learning](milestones/M6-ADAPTIVE-LEARNING.md) | Mistake DNA + personalized RAG + reassessment |
+| merged | [M5 — Openai Assessment](milestones/M5-OPENAI-ASSESSMENT.md) | Grounded OpenAI feedback, basic RAG, metering and quota |
+| → | [M6 — Adaptive Learning](milestones/M6-ADAPTIVE-LEARNING.md) | Mistake DNA + personalized RAG + reassessment |
 |  | [M7 — Knowledge Rag](milestones/M7-KNOWLEDGE-RAG.md) | Hybrid retrieval, quality gates, ingestion & generation |
 |  | [M8 — Fe Integration](milestones/M8-FE-INTEGRATION.md) | Real-data learner flow and Admin Console |
 |  | [M9 — Production](milestones/M9-PRODUCTION.md) | Secure observable writing pilot with restore |

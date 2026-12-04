@@ -6,8 +6,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 @Component
 class AssessmentWorker {
- private final boolean enabled;private final AssessmentStore s;private final ServiceHttp http;private final String practice,ai;
- AssessmentWorker(AssessmentStore s,ServiceHttp http,@Value("${PRACTICE_URL:http://practice-service:8083}") String practice,@Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai,@Value("${bandup.assessment.enabled:true}") boolean enabled){this.enabled=enabled;this.s=s;this.http=http;this.practice=practice;this.ai=ai;}
+ private final boolean enabled;private final AssessmentStore s;private final ServiceHttp http;private final String practice,ai,content;
+ AssessmentWorker(AssessmentStore s,ServiceHttp http,@Value("${PRACTICE_URL:http://practice-service:8083}") String practice,@Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai,@Value("${CONTENT_URL:http://content-service:8082}") String content,@Value("${bandup.assessment.enabled:true}") boolean enabled){this.enabled=enabled;this.s=s;this.http=http;this.practice=practice;this.ai=ai;this.content=content;}
  @Scheduled(fixedDelayString="${bandup.assessment.delay-ms:1000}") void tick(){if(!enabled)return;try{runOne();}catch(org.springframework.dao.DataAccessException ex){org.slf4j.LoggerFactory.getLogger(AssessmentWorker.class).warn("Assessment storage unavailable: type={}",ex.getClass().getSimpleName());}}
  boolean runOne(){
   UUID lease=UUID.randomUUID();var job=s.tx.execute(status->{
@@ -20,6 +20,9 @@ class AssessmentWorker {
    String owner=job.get("owner_id").toString(),attempt=job.get("attempt_id").toString();
    var snapshot=http.get(practice+"/internal/practice/attempts/"+attempt+"?purpose=ASSESSMENT&ownerId="+ServiceHttp.encode(owner)+"&revision="+job.get("submitted_revision"));
    if(!owner.equals(snapshot.get("ownerId"))||!attempt.equals(snapshot.get("id"))||!snapshot.get("state").equals("SUBMITTED"))throw new IllegalStateException("ASSESSMENT_SNAPSHOT_MISMATCH");
+   if("exact-choice-v1".equals(job.get("rubric_version"))){
+    var feedback=objective(snapshot);s.tx.executeWithoutResult(tx->{if(!ownsLease(id,lease))return;complete(job,id,evaluation,snapshot,feedback);});return true;
+   }
    if(job.get("ai_job_id")==null){
     var accepted=http.call("POST",ai+"/internal/ai/evaluations",Map.of("id",id,"ownerId",owner,"attemptId",attempt,"submittedRevision",job.get("submitted_revision"),"rubricVersion",job.get("rubric_version")));
     if(!id.toString().equals(accepted.get("id")))throw new IllegalStateException("AI_JOB_MISMATCH");
@@ -32,9 +35,7 @@ class AssessmentWorker {
    if(state.equals("COMPLETED")){
     var feedback=s.json.valueToTree(result.get("result"));validate(feedback,snapshot,job.get("rubric_version").toString());
     s.tx.executeWithoutResult(status->{if(!ownsLease(id,lease))return;
-     for(var finding:feedback.path("findings"))s.db.sql("INSERT INTO finding(id,evaluation_id,body) VALUES(:id,:evaluation,CAST(:body AS jsonb))").param("id",UUID.fromString(finding.path("id").asString())).param("evaluation",evaluation).param("body",finding.toString()).update();
-     s.db.sql("UPDATE evaluation SET status='COMPLETED',feedback=CAST(:feedback AS jsonb),evaluated_at=now(),error_code=NULL WHERE id=:id").param("feedback",feedback.toString()).param("id",evaluation).update();
-     s.db.sql("UPDATE assessment_job SET state='COMPLETED',lease_id=NULL,lease_until=NULL,version=version+1 WHERE id=:id").param("id",id).update();event(job,"assessment.completed","COMPLETED");
+     complete(job,id,evaluation,snapshot,feedback);
     });
    }else finish(job,id,lease,state.equals("CANCELLED")?"CANCELLED":state.equals("REVIEW_NEEDED")?"REVIEW_NEEDED":"FAILED",Objects.toString(result.get("errorCode"),"AI_JOB_FAILED"));
   }catch(Exception ex){
@@ -45,6 +46,32 @@ class AssessmentWorker {
    org.slf4j.LoggerFactory.getLogger(AssessmentWorker.class).warn("Assessment job retained: code={}, type={}",code,ex.getClass().getSimpleName());
   }
   return true;
+ }
+ private void complete(Map<String,Object> job,UUID id,UUID evaluation,Map<String,Object> snapshot,tools.jackson.databind.JsonNode feedback){
+  for(var finding:feedback.path("findings"))s.db.sql("INSERT INTO finding(id,evaluation_id,body) VALUES(:id,:evaluation,CAST(:body AS jsonb))").param("id",UUID.fromString(finding.path("id").asString())).param("evaluation",evaluation).param("body",finding.toString()).update();
+  s.db.sql("INSERT INTO evaluation_context VALUES(:id,CAST(:body AS jsonb))").param("id",evaluation).param("body",s.json(context(snapshot))).update();
+  s.db.sql("UPDATE evaluation SET status='COMPLETED',feedback=CAST(:feedback AS jsonb),evaluated_at=now(),error_code=NULL WHERE id=:id").param("feedback",feedback.toString()).param("id",evaluation).update();
+  s.db.sql("UPDATE assessment_job SET state='COMPLETED',lease_id=NULL,lease_until=NULL,version=version+1 WHERE id=:id").param("id",id).update();event(job,"assessment.completed","COMPLETED");
+ }
+ static Map<String,Object> context(Map<String,Object> snapshot){
+  var result=new LinkedHashMap<String,Object>();for(String k:List.of("contentId","contentVersionId","skillId","track","mode","policyVersion","submittedAt","assisted","writingAttemptId","contentType"))if(snapshot.containsKey(k))result.put(k,snapshot.get(k));
+  var content=new tools.jackson.databind.ObjectMapper().valueToTree(snapshot.get("content"));var parts=new ArrayList<String>();for(var question:content.path("questions")){var choices=new ArrayList<String>();question.path("choices").forEach(c->choices.add(normalize(c.asString())));Collections.sort(choices);parts.add(normalize(question.path("prompt").asString())+"|"+String.join("|",choices));}Collections.sort(parts);String fingerprint=AssessmentStore.hash(parts.isEmpty()?normalize(content.path("prompt").asString()):String.join("\n",parts));result.put("contentHash",fingerprint);result.put("difficulty",content.path("difficulty").asString("UNSPECIFIED"));return result;
+ }
+ private static String normalize(String text){return text.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");}
+ private tools.jackson.databind.JsonNode objective(Map<String,Object> snapshot){
+  var key=http.get(content+"/internal/content/bank/"+snapshot.get("contentVersionId")+"/key");
+  var tree=s.json.valueToTree(key);var body=tree.path("body");var content=s.json.valueToTree(snapshot.get("content"));
+  if(!snapshot.get("contentVersionId").equals(key.get("versionId"))||!tree.path("contentHash").equals(content.path("contentHash"))||!body.path("policyVersion").asString().equals("exact-choice-v1")||body.path("coverageReviewRef").asString("").isBlank())throw new IllegalArgumentException("OBJECTIVE_KEY_MISMATCH");
+  return grade(s.json.valueToTree(snapshot),tree);
+ }
+ static tools.jackson.databind.JsonNode grade(tools.jackson.databind.JsonNode snapshot,tools.jackson.databind.JsonNode key){
+  var json=new tools.jackson.databind.ObjectMapper();var answers=json.readTree(snapshot.path("text").asString()).path("answers");var coverage=new ArrayList<Map<String,Object>>();var findings=new ArrayList<Map<String,Object>>();
+  for(var q:key.path("body").path("questions")){
+   var answer=answers.get(q.path("id").asString());boolean answered=answer!=null&&!answer.isNull(),correct=answered&&answer.isIntegralNumber()&&answer.asInt()==q.path("answer").asInt();
+   var c=new LinkedHashMap<String,Object>();c.put("questionId",q.path("id").asString());c.put("skillId",q.path("skillId").asString());c.put("patternKey",q.path("patternKey").asString());c.put("answered",answered);c.put("correct",correct);c.put("reviewed",true);c.put("measurementPolicy","exact-choice-v1");c.put("reviewAfterDays",key.path("body").path("reviewAfterDays").asInt());coverage.add(c);
+   if(answered&&!correct)findings.add(Map.of("id",UUID.randomUUID(),"questionId",q.path("id").asString(),"skillId",q.path("skillId").asString(),"patternKey",q.path("patternKey").asString(),"category",q.path("patternKey").asString(),"quote",q.path("prompt").asString(),"explanation",q.path("explanation").asString(),"confidence",1,"critical",q.path("critical").asBoolean()));
+  }
+  var result=new LinkedHashMap<String,Object>();result.put("findings",findings);result.put("coverage",coverage);result.put("reviewRef",key.path("reviewRef").asString());result.put("coverageReviewRef",key.path("body").path("coverageReviewRef").asString());result.put("groundingStatus","ANSWER_KEY_REVIEWED");result.put("providerMode","DETERMINISTIC");result.put("scoreEstimate",null);result.put("isOfficial",false);result.put("status",coverage.stream().allMatch(c->Boolean.TRUE.equals(c.get("answered")))?"COMPLETED":"PARTIAL");return json.valueToTree(result);
  }
  private void waitFor(UUID id,UUID lease){s.db.sql("UPDATE assessment_job SET state=CASE WHEN cancel_requested THEN 'CANCEL_REQUESTED' ELSE 'WAITING' END,next_attempt_at=now()+interval '2 seconds',lease_id=NULL,lease_until=NULL WHERE id=:id AND lease_id=:lease").param("id",id).param("lease",lease).update();}
  private boolean ownsLease(UUID id,UUID lease){return s.db.sql("SELECT id FROM assessment_job WHERE id=:id AND lease_id=:lease FOR UPDATE").param("id",id).param("lease",lease).query(UUID.class).optional().isPresent();}

@@ -31,12 +31,14 @@ class SecurityConfig {
                     .forEach(r -> grants.add(new SimpleGrantedAuthority("ROLE_"+r)));
             if (jwt.getClaim("resource_access") instanceof Map<?,?> resources
                 && resources.get("bandup-content") instanceof Map<?,?> resource && resource.get("roles") instanceof Collection<?> roles)
-                roles.stream().filter(r -> Set.of("KNOWLEDGE_AUTHOR","KNOWLEDGE_REVIEWER","KNOWLEDGE_PUBLISHER","RETRIEVE","RETRIEVAL_VERIFY").contains(r))
+                roles.stream().filter(r -> Set.of("KNOWLEDGE_AUTHOR","KNOWLEDGE_REVIEWER","KNOWLEDGE_PUBLISHER","RETRIEVE","RETRIEVAL_VERIFY","PLAN_READ","GRADE_BANK").contains(r))
                     .forEach(r -> grants.add(new SimpleGrantedAuthority("PERM_"+r)));
             return grants;
         });
         return http.csrf(c -> c.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health/liveness","/actuator/health/readiness").permitAll()
+                .requestMatchers("/internal/content/bank/*/key").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_GRADE_BANK"))&&auth.get().getPrincipal() instanceof Jwt j&&"assessment-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers("/internal/content/plan-bank").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_PLAN_READ"))&&auth.get().getPrincipal() instanceof Jwt j&&"profile-worker".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/internal/content/retrieval/verify","/internal/content/retrieval/verify-batch").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_RETRIEVAL_VERIFY"))&&auth.get().getPrincipal() instanceof Jwt j&&"ai-tutor-worker".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/internal/content/retrieval","/internal/content/items/*").access((auth,context)->new org.springframework.security.authorization.AuthorizationDecision(auth.get().getAuthorities().stream().anyMatch(g->g.getAuthority().equals("PERM_RETRIEVE"))&&auth.get().getPrincipal() instanceof Jwt j&&"ai-tutor-worker".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/api/v1/content/**").hasAnyRole("LEARNER","CONTENT_AUTHOR","CONTENT_REVIEWER","ADMIN")

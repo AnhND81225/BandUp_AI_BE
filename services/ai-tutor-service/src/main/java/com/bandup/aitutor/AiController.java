@@ -53,4 +53,7 @@ class AiController {
  private void verifyResult(Map<String,Object> job){if(job.get("result")!=null&&job.get("state").equals("COMPLETED")){var result=s.json.valueToTree(job.get("result"));engine.verify(result.path("retrievalId").asString(),result.get("citations"));}}
  Map<String,Object> enqueue(UUID id,String owner,UUID attempt,UUID thread,String feature,Object payload){s.db.sql("INSERT INTO ai_job(id,owner_id,feature,attempt_id,thread_id,payload,fingerprint) VALUES(:id,:owner,:feature,:attempt,:thread,CAST(:payload AS jsonb),:hash)").param("id",id).param("owner",owner).param("feature",feature).param("attempt",attempt).param("thread",thread).param("payload",s.json(payload)).param("hash",AiStore.hash(s.json(payload))).update();return Map.of("id",id,"state","QUEUED");}
  private Map<String,Object> ownedThread(Jwt jwt,UUID id){return s.one("SELECT to_jsonb(t)::text FROM coach_thread t WHERE id=:id AND owner_id=:owner",Map.of("id",id,"owner",jwt.getSubject()));}
+ @GetMapping("/internal/ai/jobs/{id}/context-binding")
+ Map<String,Object> contextBinding(@PathVariable UUID id){return s.one("SELECT jsonb_build_object('jobId',id,'ownerId',owner_id,'attemptId',attempt_id,'purpose',feature,'state',state)::text FROM ai_job WHERE id=:id AND state IN ('QUEUED','RUNNING','COMPLETED')",Map.of("id",id));}
+
 }

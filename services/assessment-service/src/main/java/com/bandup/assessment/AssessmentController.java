@@ -9,21 +9,23 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 @RestController
 class AssessmentController {
- private final AssessmentStore s;private final ServiceHttp http;private final String ai;
- AssessmentController(AssessmentStore s,ServiceHttp http,@org.springframework.beans.factory.annotation.Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai){this.s=s;this.http=http;this.ai=ai;}
+ private final AssessmentStore s;private final ServiceHttp http;private final String ai,profile,content;
+ AssessmentController(AssessmentStore s,ServiceHttp http,@org.springframework.beans.factory.annotation.Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai,@org.springframework.beans.factory.annotation.Value("${PROFILE_URL:http://learning-profile-service:8085}") String profile,@org.springframework.beans.factory.annotation.Value("${CONTENT_URL:http://content-service:8082}") String content){this.content=content;this.s=s;this.http=http;this.ai=ai;this.profile=profile;}
  static final String READ="hasAnyAuthority('PERM_AI_VIEWER','PERM_AI_OPERATOR','PERM_AI_BUDGET_MANAGER')";
  static final String SELECT="""
-  SELECT jsonb_build_object('id',e.id,'attemptId',e.attempt_id,'submittedRevision',e.submitted_revision,'revision',e.revision,'scorerVersion',e.scorer_version,'rubricVersion',e.rubric_version,'status',e.status,'feedback',e.feedback,'errorCode',e.error_code,'createdAt',e.created_at,'evaluatedAt',e.evaluated_at,'jobId',j.id,'jobVersion',j.version,'isOfficial',false,'projectionStatus','NOT_IMPLEMENTED')::text
+  SELECT jsonb_build_object('id',e.id,'attemptId',e.attempt_id,'submittedRevision',e.submitted_revision,'revision',e.revision,'scorerVersion',e.scorer_version,'rubricVersion',e.rubric_version,'status',e.status,'feedback',e.feedback,'errorCode',e.error_code,'createdAt',e.created_at,'evaluatedAt',e.evaluated_at,'jobId',j.id,'jobVersion',j.version,'isOfficial',false,'projectionStatus','PENDING')::text
   FROM evaluation e JOIN assessment_job j ON j.evaluation_id=e.id
   """;
  @GetMapping("/api/v1/assessments/by-attempt/{id}") @PreAuthorize("hasRole('LEARNER')")
- Map<String,Object> byAttempt(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return checked(s.one(SELECT+" WHERE e.attempt_id=:id AND e.owner_id=:owner ORDER BY e.revision DESC LIMIT 1",Map.of("id",id,"owner",jwt.getSubject())));}
+ Map<String,Object> byAttempt(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return checked(s.one(SELECT+" WHERE e.attempt_id=:id AND e.owner_id=:owner ORDER BY e.revision DESC LIMIT 1",Map.of("id",id,"owner",jwt.getSubject())),jwt.getSubject());}
  @GetMapping("/api/v1/assessments/{id}") @PreAuthorize("hasRole('LEARNER')")
- Map<String,Object> get(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return checked(s.one(SELECT+" WHERE e.id=:id AND e.owner_id=:owner",Map.of("id",id,"owner",jwt.getSubject())));}
+ Map<String,Object> get(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return checked(s.one(SELECT+" WHERE e.id=:id AND e.owner_id=:owner",Map.of("id",id,"owner",jwt.getSubject())),jwt.getSubject());}
  @GetMapping("/api/v1/assessments") @PreAuthorize("hasRole('LEARNER')")
  List<Map<String,Object>> history(@AuthenticationPrincipal Jwt jwt){var rows=s.rows(SELECT.replace("\'feedback\',e.feedback","\'feedback\',NULL")+" WHERE e.owner_id=:owner ORDER BY e.created_at DESC,e.id LIMIT 50",Map.of("owner",jwt.getSubject()));return rows;}
- private Map<String,Object> checked(Map<String,Object> result){
-  if("COMPLETED".equals(result.get("status"))){try{http.get(ai+"/internal/ai/jobs/"+result.get("jobId"));result.put("feedbackAvailability","AVAILABLE");}catch(DomainProblem ex){result.put("feedback",null);result.put("feedbackAvailability",ex.code.equals("RAG_CITATION_INVALID")?"SOURCE_REVIEW_REQUIRED":"TEMPORARILY_UNAVAILABLE");result.put("sourceErrorCode",ex.code);}}return result;
+ private Map<String,Object> checked(Map<String,Object> result,String owner){
+  if("COMPLETED".equals(result.get("status")))try{var projection=http.get(profile+"/internal/profile/projection-status?ownerId="+ServiceHttp.encode(owner)+"&evaluationId="+result.get("id"));if(projection!=null){result.put("projectionStatus",projection.get("status"));result.put("projection",projection.get("projection"));}}catch(DomainProblem ex){result.put("projectionStatus","PENDING");}
+  if("COMPLETED".equals(result.get("status"))&&"exact-choice-v1".equals(result.get("rubricVersion"))){try{var context=s.one("SELECT body::text FROM evaluation_context WHERE evaluation_id=:id",Map.of("id",UUID.fromString(result.get("id").toString())));http.get(content+"/internal/content/bank/"+context.get("contentVersionId")+"/key");result.put("feedbackAvailability","AVAILABLE");}catch(DomainProblem ex){result.put("feedback",null);result.put("feedbackAvailability","SOURCE_REVIEW_REQUIRED");}}
+  if("COMPLETED".equals(result.get("status"))&&!"exact-choice-v1".equals(result.get("rubricVersion"))){try{http.get(ai+"/internal/ai/jobs/"+result.get("jobId"));result.put("feedbackAvailability","AVAILABLE");}catch(DomainProblem ex){result.put("feedback",null);result.put("feedbackAvailability",ex.code.equals("RAG_CITATION_INVALID")?"SOURCE_REVIEW_REQUIRED":"TEMPORARILY_UNAVAILABLE");result.put("sourceErrorCode",ex.code);}}return result;
  }
  record Action(@NotNull @PositiveOrZero Long expectedVersion,@NotBlank @Size(max=2000) String reason){}
  @PostMapping("/api/v1/assessments/{id}/retry") @PreAuthorize("hasRole('LEARNER')")
