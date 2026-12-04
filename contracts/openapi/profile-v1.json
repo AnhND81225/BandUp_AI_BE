@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Profile and BFF API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Implemented Profile/BFF contract. M2 adds persisted incomplete onboarding/explicit skip, expired exam-date status and consented idempotent legacy preference import. Identity uses hosted Keycloak flows and live token introspection at BFF; no password or token is returned to browser JavaScript."
   },
   "servers": [
@@ -492,7 +492,10 @@
                           "AI_VIEWER",
                           "AI_OPERATOR",
                           "AI_BUDGET_MANAGER",
-                          "SECURITY_ADMIN"
+                          "SECURITY_ADMIN",
+                          "KNOWLEDGE_AUTHOR",
+                          "KNOWLEDGE_REVIEWER",
+                          "KNOWLEDGE_PUBLISHER"
                         ]
                       }
                     },
@@ -510,7 +513,10 @@
                           "ai:budget:manage",
                           "audit:own:read",
                           "audit:security:read",
-                          "identity:roles:manage"
+                          "identity:roles:manage",
+                          "content:author",
+                          "content:review",
+                          "content:publish"
                         ]
                       }
                     }

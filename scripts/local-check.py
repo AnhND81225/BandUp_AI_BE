@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = 'bandup-check-' + secrets.token_hex(4)
 ENV = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'TMPDIR')}
-for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
+for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
     ENV[key] = secrets.token_urlsafe(32)
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
@@ -73,7 +73,12 @@ def smoke():
     base = identity+'/admin/realms/bandup'
     # SMTP/action links are generated and consumed solely inside this disposable stack.
     expect(204, request('PUT', base, {'smtpServer':{'host':'mail-sink','port':'1025','from':'noreply@example.invalid','auth':'false','ssl':'false','starttls':'false'},
-        'accessTokenLifespan':15}, token), 'configure test-only email sink and short token TTL')
+        'accessTokenLifespan':300}, token), 'configure test-only email sink and short token TTL')
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('content_smoke', ROOT/'scripts/content-smoke.py')
+    content_smoke = importlib.util.module_from_spec(spec); spec.loader.exec_module(content_smoke)
+    published_content = content_smoke.prepare(request, expect, identity, gateway, token)
+    expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
     password = secrets.token_urlsafe(24)
     expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',
         'enabled':True,'emailVerified':True,'firstName':'Local','lastName':'Check',
@@ -84,7 +89,7 @@ def smoke():
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
@@ -165,17 +170,24 @@ def smoke():
     expect(200,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'persist preferences with CSRF')
     expect(409,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'stale revision rejected')
     assert request('GET',gateway+'/api/v1/profile/me',token=other)[1]['name'] == ''
+    for _ in range(2):
+        compose('exec','-T','postgres','psql','-U','postgres','-f','/docker-entrypoint-initdb.d/20-content.sql',capture=True)
+    assert request('GET',gateway+'/api/v1/profile/me',token=learner)[1]['name']==preferences['name']
+    print('PASS additive Content provisioning reruns preserve existing Profile data',flush=True)
     expect(403,request('GET',gateway+'/internal/private',token=learner),'internal route blocked')
     # Services have no published host ports.
     result = compose('ps','--format','json',capture=True)
     rows = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
     for row in rows:
-        if row.get('Service') in ('postgres','redis','learning-profile-service'):
+        if row.get('Service') in ('postgres','redis','learning-profile-service','content-service'):
             assert not any(port.get('PublishedPort',0) for port in row.get('Publishers') or []), 'Internal container published a host port'
     print('PASS internal containers have no public ports',flush=True)
     isolated = compose('exec','-T','postgres','sh','-c',
         'PGPASSWORD="$PROFILE_DB_PASSWORD" psql -h 127.0.0.1 -U profile_app -d identity_db -c "SELECT 1"',check=False,capture=True)
     assert isolated.returncode != 0 and b'permission denied' in isolated.stderr, 'Cross-database connection was not denied'
+    isolated_content = compose('exec','-T','postgres','sh','-c',
+        'PGPASSWORD="$CONTENT_DB_PASSWORD" psql -h 127.0.0.1 -U content_app -d profile_db -c "SELECT 1"',check=False,capture=True)
+    assert isolated_content.returncode != 0, 'Content role accessed Profile database'
     print('PASS database role isolation',flush=True)
     compose('stop','postgres',capture=True)
     started = time.monotonic()

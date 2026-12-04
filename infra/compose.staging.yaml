@@ -12,3 +12,6 @@ services:
   learning-profile-service:
     environment:
       SPRING_PROFILES_ACTIVE: staging
+  content-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: staging

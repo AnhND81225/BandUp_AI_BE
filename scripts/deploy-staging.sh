@@ -5,6 +5,7 @@ set -eu
 : "${PUBLIC_ORIGIN:?}"
 : "${IDENTITY_ORIGIN:?}"
 : "${OIDC_ISSUER:?}"
+: "${CONTENT_DB_PROVISIONED:?Explicitly provision content_db on existing volumes before rollout}"
 : "${IMAGE_TAG:?Use an immutable commit tag}"
 case "$PUBLIC_ORIGIN:$IDENTITY_ORIGIN:$OIDC_ISSUER" in
   https://*:https://*:https://*) ;;

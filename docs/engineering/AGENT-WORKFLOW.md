@@ -15,3 +15,5 @@ Resume authorization (30/11/2026): user requested pushing the project to GitHub 
 The one-milestone checkpoint rule above supersedes earlier broad resume notes. Security/env boundaries remain unchanged.
 
 M2 v4 completion authorized 02/12/2026. Follow M2-V4-TASK.md for scope, BR mapping, gate and tests. RAG docs describe future endpoint/data work; M2 only declares grants and verifies default-deny. Compiler unchecked/deprecation warnings fail the Java build (native static gate); do not suppress tests/checks to pass.
+
+Latest owner instruction04/12/2026: M2 merge approved (already merged); execute M3 only on new branches, stop and report before owner review/merge or M4. Earlier M2-only notices are historical; env/security policy unchanged.

@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "sourceFixtureId": "5c43d870-3e3d-5b5b-91b1-adf9113f82ba",
+  "reviewStatus": "PENDING_HUMAN_REVIEW",
+  "source": {
+    "uri": "urn:bandup:seed-v1:5c43d870-3e3d-5b5b-91b1-adf9113f82ba",
+    "title": "BandUp original candidate practice corpus v1",
+    "author": "AI-assisted draft \u2014 authorship and rights pending owner verification",
+    "allowedUses": [
+      "DISPLAY",
+      "TEACH",
+      "EMBED",
+      "GENERATE"
+    ],
+    "permissionRef": "Pending owner verification of original authorship and allowed uses; not a rights attestation",
+    "attribution": "BandUp candidate practice content, not official IELTS material",
+    "license": "PENDING_OWNER_VERIFICATION",
+    "terms": "No publication, embedding, teaching or generation until the independent rights reviewer confirms authorship and allowed uses."
+  },
+  "prompts": [
+    {
+      "fixtureId": "44a69e20-c0f5-544e-86cb-92fe9e3b161f",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Community libraries",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Should a town extend library opening hours or invest the same budget in more public computers? Discuss both choices and explain your preference.",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "eb1ba9b6-e67b-5253-85e4-10f168d0f7c0",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "School gardens",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Some schools use part of the school day to maintain a garden. Discuss the educational benefits and possible disadvantages of this approach.",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "e209012e-f292-5de9-ad7d-c208041ae353",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Repair services",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "A city wants to subsidise local repair services to reduce waste. To what extent do you agree with this proposal?",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "47d3591d-2c48-56b0-a591-ede056ce652e",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Remote study",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Some adult learners prefer fully remote classes, while others prefer studying in a classroom. Discuss both views and give your own opinion.",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "b321f988-da68-53b6-96aa-90a382003ab6",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Shared streets",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "A neighbourhood plans to remove parking spaces to create a pedestrian area. What are the possible benefits and problems?",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "7baed17e-b672-5c1c-937c-86ce004d019d",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Local museums",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Should local museums charge entry fees or receive public funding so that visitors can enter for free? Explain your position.",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "fa930c08-d49e-5819-9a8f-52f8e027e2a4",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Food markets",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Weekly outdoor food markets are becoming popular in some towns. What might explain this trend, and what effects could it have on residents?",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "7620c1a0-2820-52aa-ad1d-9e881ab636ce",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "type": "WRITING_TASK_2",
+        "language": "en",
+        "title": "Work schedules",
+        "objective": "Develop a relevant and supported argument",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "Some employers allow staff to choose their own working hours. Do the advantages outweigh the disadvantages?",
+        "minutes": 40,
+        "minWords": 250
+      }
+    },
+    {
+      "fixtureId": "4fdb6632-a68c-51ee-9be4-0b22a4e646ab",
+      "draft": {
+        "skillId": "writing.task1",
+        "track": "Academic",
+        "type": "WRITING_TASK_1",
+        "language": "en",
+        "title": "Bus journeys",
+        "objective": "Report key comparisons accurately",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "The following original fictional table gives average bus journey times in minutes on three routes in 2015 and 2025. North: 40, 32. East: 25, 28. South: 50, 35. Summarise the main changes and compare the routes.",
+        "minutes": 20,
+        "minWords": 150
+      }
+    },
+    {
+      "fixtureId": "a2d3e817-8b00-54f4-95fa-9e179301c701",
+      "draft": {
+        "skillId": "writing.task1",
+        "track": "Academic",
+        "type": "WRITING_TASK_1",
+        "language": "en",
+        "title": "Library visits",
+        "objective": "Report key comparisons accurately",
+        "difficulty": "uncalibrated-practice",
+        "prompt": "The following original fictional table gives weekly library visits in two districts in 2020 and 2025. Central: 1200, 1500. West: 800, 1100. Summarise the information, selecting key features and making relevant comparisons.",
+        "minutes": 20,
+        "minWords": 150
+      }
+    }
+  ],
+  "knowledge": [
+    {
+      "fixtureId": "083a9bcc-0ca0-57ae-9646-cd7848c57c60",
+      "draft": {
+        "skillId": "grammar.agreement",
+        "track": "Academic",
+        "language": "en",
+        "title": "Subject and verb agreement",
+        "objective": "Subject and verb agreement",
+        "chunks": [
+          {
+            "section": "Subject and verb agreement",
+            "text": "Find the subject of the clause before choosing the verb form. A phrase describing the subject does not normally change its number. Example: the list of options is long. The subject is list, so use is. Do not select are merely because options is nearer the verb."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "2e8bfe4c-3b50-5389-9628-57ed337a8a1f",
+      "draft": {
+        "skillId": "grammar.articles",
+        "track": "Academic",
+        "language": "en",
+        "title": "General and specific references",
+        "objective": "General and specific references",
+        "chunks": [
+          {
+            "section": "General and specific references",
+            "text": "Use a singular countable noun with an appropriate determiner. Example: a city can improve a bus route. Use the when the reader can identify the particular route. Plural general references often use no article: cities need reliable transport. Check the intended meaning rather than adding the everywhere."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "9926442a-6c8d-51d8-b9c2-e7a3b43bc15c",
+      "draft": {
+        "skillId": "grammar.tense",
+        "track": "Academic",
+        "language": "en",
+        "title": "Past time in reports",
+        "objective": "Past time in reports",
+        "chunks": [
+          {
+            "section": "Past time in reports",
+            "text": "When a chart presents a completed past period, describe those observations in the past. Example: visits rose between 2010 and 2020. Keep the time reference consistent. A future projection should be labelled as a projection rather than written as an observed result."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "9f0bd54b-e834-555c-8452-466fdef0c7b7",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "language": "en",
+        "title": "Clear paragraph focus",
+        "objective": "Clear paragraph focus",
+        "chunks": [
+          {
+            "section": "Clear paragraph focus",
+            "text": "Give a paragraph one main purpose. State the idea, explain its relevance and add a concrete example or consequence. Example: a repair subsidy may reduce disposal costs because residents can keep useful appliances longer. The example should support the point rather than introduce an unrelated argument."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "efcede79-d1d7-5873-b29b-3e8122714946",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "language": "en",
+        "title": "Answer every part",
+        "objective": "Answer every part",
+        "chunks": [
+          {
+            "section": "Answer every part",
+            "text": "Identify the instructions before planning. A question asking for causes and solutions needs both. A question asking for an opinion needs a clear position supported by reasons. Re-read the question after drafting to check that each required part received a meaningful response."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "62f64434-08e2-57ba-8146-ba09d39553f3",
+      "draft": {
+        "skillId": "writing.overview",
+        "track": "Academic",
+        "language": "en",
+        "title": "Overview before details",
+        "objective": "Overview before details",
+        "chunks": [
+          {
+            "section": "Overview before details",
+            "text": "An overview summarises the most noticeable patterns in the supplied data. For example, two routes became faster while one became slower. Select details that illustrate those patterns. Avoid inventing causes when the table contains only measurements."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "582b9e34-901b-5ab6-a7ee-cda9882084e6",
+      "draft": {
+        "skillId": "writing.task1",
+        "track": "Academic",
+        "language": "en",
+        "title": "Comparison and units",
+        "objective": "Comparison and units",
+        "chunks": [
+          {
+            "section": "Comparison and units",
+            "text": "Keep the original unit when comparing values. A rise from 20 percent to 30 percent is 10 percentage points, not automatically a 10 percent relative increase. If a relative change is useful, calculate it separately and label it clearly. Do not compare unrelated categories as if they measure the same thing."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "97d3e5dc-2af1-52c3-bb6e-2291ebd7fd5a",
+      "draft": {
+        "skillId": "writing.cohesion",
+        "track": "Academic",
+        "language": "en",
+        "title": "Reference words",
+        "objective": "Reference words",
+        "chunks": [
+          {
+            "section": "Reference words",
+            "text": "A reference word should point to an identifiable idea or noun. In a paragraph discussing both a council and a school, they may be unclear. Repeat the relevant noun when the reference could confuse the reader. Clarity matters more than avoiding every repetition."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "f8c751a3-838f-5ed4-8871-023c144be1b0",
+      "draft": {
+        "skillId": "writing.task2",
+        "track": "Academic",
+        "language": "en",
+        "title": "Reasonable concessions",
+        "objective": "Reasonable concessions",
+        "chunks": [
+          {
+            "section": "Reasonable concessions",
+            "text": "A concession acknowledges a relevant limitation without abandoning the main position. Example: remote study can improve access, although some practical activities need in-person supervision. Explain how the limitation affects the proposal rather than adding an unsupported exception."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "946b6c2b-cd11-5750-a1cb-659bc206d093",
+      "draft": {
+        "skillId": "grammar",
+        "track": "Academic",
+        "language": "en",
+        "title": "Proofreading sequence",
+        "objective": "Proofreading sequence",
+        "chunks": [
+          {
+            "section": "Proofreading sequence",
+            "text": "Read once for sentence boundaries, once for subject and verb choices, and once for references and determiners. This is a possible practice routine, not a guarantee of any score. Use patterns from actual errors to decide which checks deserve more time."
+          }
+        ]
+      }
+    }
+  ]
+}

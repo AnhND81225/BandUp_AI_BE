@@ -48,6 +48,10 @@ spring:
             - TokenRelay=
             - RemoveRequestHeader=Cookie
           routes:
+            - id: content
+              uri: ${CONTENT_URL:http://content-service:8082}
+              predicates:
+                - Path=/api/v1/content/**,/api/v1/admin/content/**
             - id: profile
               uri: ${PROFILE_URL:http://learning-profile-service:8085}
               predicates:

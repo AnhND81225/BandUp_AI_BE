@@ -45,3 +45,5 @@ Never edit already-applied Flyway migrations. Use additive expand/contract chang
 AI call ledger, quota/reservation and admin audit schema detail is specified in [ADMIN-CONSOLE](../product/ADMIN-CONSOLE.md).
 
 See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md) for version constraints, index/publish lifecycle and safe indexing. No shared learner embeddings.
+
+M3 implementation: services/content-service owns V1__content_registry.sql and V2__writing_skills.sql on content_db. Atomic active-version pointer and immutable payload/chunk/review/audit triggers preserve revisions. No changes to applied Profile V1–V3 or PostgreSQL major. infra/postgres/content.sql is explicit additive provisioning for existing volumes; never rerun original init or delete volumes. See M3-HANDOFF.

@@ -111,3 +111,6 @@ The API helper retains these fields, keeps native network errors distinct from H
 
 ## M2 v4 extension (OpenAPI 1.3.0)
 GET /admin/me/permissions is a Gateway-owned authenticated endpoint. Returns explicit bandup-admin client roles plus effective permissions only (no user ID/private payload); no-store. Missing/inactive identity401, absent explicit grants403, identity/limiter failure503. Profile and Admin requests may return429 REQUEST_RATE_LIMITED with positive Retry-After seconds; no domain write is forwarded. Existing profile DTO/error meanings and CSRF remain unchanged. See AUTH-SECURITY and M2-V4-TASK for role matrix and separate technical cap policy.
+
+## M3 implemented Content contract
+contracts/openapi/content-v1.json1.0.0 defines published catalog, typed filters/cursor, immutable writing revisions, independent review/publish and knowledge sources/documents/review/Markdown. BFF grant snapshot1.4.0 adds explicit content author/reviewer/publisher grants. Every Admin command requires Idempotency-Key UUID; expectedVersion protects state transitions. New codes CONTENT_RIGHTS_NOT_VERIFIED422, CONTENT_STATE_CONFLICT409, CONTENT_REVISION_CONFLICT409, IDEMPOTENCY_CONFLICT409. Problem Details remains stable. No learner answer key or raw review data in public responses. Content audience is bandup-content; /internal/retrieval remains inactive and blocked.
