@@ -4365,6 +4365,24 @@
               "string",
               "null"
             ]
+          },
+          "learnerContextNotice": {
+            "enum": [
+              "NOT_REQUESTED",
+              "CURRENT_AS_OF",
+              "PROJECTION_INCOMPLETE",
+              "PROFILE_CONTEXT_UNAVAILABLE"
+            ]
+          },
+          "learnerProjection": {
+            "anyOf": [
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

@@ -1,0 +1,128 @@
+package com.bandup.profile;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+@SpringBootTest(properties={"bandup.consumer.enabled=false","bandup.security.issuer=https://identity.example","bandup.security.jwk-set-uri=https://identity.example/jwks"})
+@AutoConfigureMockMvc @Testcontainers
+class AdaptiveIntegrationTest {
+ @Container @ServiceConnection static PostgreSQLContainer postgres=new PostgreSQLContainer("postgres:17.12-alpine");
+ @Container static KafkaContainer kafka=new KafkaContainer("apache/kafka:4.1.2");
+ @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("KAFKA_BOOTSTRAP_SERVERS",kafka::getBootstrapServers);}
+ @Autowired AdaptiveStore s;@Autowired ProfileProjection projection;@Autowired AssessmentConsumer consumer;@Autowired AdaptivePlanner planner;@Autowired MockMvc mvc;@MockitoBean ServiceHttp http;
+ final Map<String,Map<String,Object>> results=new ConcurrentHashMap<>();
+ @BeforeEach void fixture(){
+  s.db.sql("TRUNCATE correction_evidence,skill_achievement,learner_preference,skill_definition,assessment_evidence,mistake,skill_state,processed_events,rejected_events,projection_checkpoint,mistake_transition,transfer_request,learning_plan,plan_task,adaptive_command CASCADE").update();results.clear();
+  when(http.get(contains("/projection?"))).thenAnswer(invocation->{String uri=invocation.getArgument(0);String id=uri.substring(uri.indexOf("/assessments/")+13,uri.indexOf("/projection?"));return results.get(id);});
+ }
+ Map<String,Object> result(UUID evaluation,UUID attempt,long revision,Instant at,String hash,boolean correct,boolean assisted,boolean objective){
+  var context=Map.of("contentHash",hash,"contentVersionId",UUID.randomUUID().toString(),"mode","INDEPENDENT","assisted",assisted,"track","Academic","difficulty","A2","submittedAt",at.toString(),"skillId","grammar.agreement");
+  var feedback=new HashMap<String,Object>();var coverage=new ArrayList<Map<String,Object>>();for(int n=0;n<5;n++)coverage.add(Map.of("questionId","q"+n,"skillId","grammar.agreement","patternKey","agreement","reviewed",true,"answered",true,"correct",correct||n>0,"reviewAfterDays",30));feedback.put("coverage",coverage);
+  feedback.put("findings",correct?List.of():List.of(Map.of("id",UUID.randomUUID(),"skillId","grammar.agreement","category","AGREEMENT","patternKey","agreement","quote","Synthetic learner span A","critical",false),Map.of("id",UUID.randomUUID(),"skillId","grammar.agreement","category","AGREEMENT","patternKey","agreement","quote","Synthetic learner span B","critical",false)));
+  var out=new LinkedHashMap<String,Object>();out.put("id",evaluation.toString());out.put("owner_id","alice");out.put("attempt_id",attempt.toString());out.put("revision",revision);out.put("submitted_revision",2);out.put("status","COMPLETED");out.put("latestAcceptedRevision",revision);out.put("context",context);out.put("feedback",feedback);out.put("measurement",objective?"REVIEWED_OBJECTIVE":"PROVISIONAL_AI");return out;
+ }
+ Map<String,Object> event(Map<String,Object> result){return Map.of("eventId",UUID.randomUUID(),"type","assessment.completed","schemaVersion",1,"occurredAt",Instant.now().toString(),"ownerId",result.get("owner_id"),"aggregateId",result.get("id"),"aggregateRevision",result.get("revision"),"correlationId",UUID.randomUUID(),"payload",Map.of("evaluationId",result.get("id"),"attemptId",result.get("attempt_id"),"evaluationRevision",result.get("revision"),"submittedRevision",2,"status",result.get("status"),"scorerVersion","objective-v1","rubricVersion","exact-choice-v1"));}
+ void apply(Map<String,Object> result){results.put(result.get("id").toString(),result);assertTrue(consumer.accept(s.json(event(result)),"alice"));}
+ org.springframework.test.web.servlet.request.RequestPostProcessor learner(String owner){return jwt().jwt(j->j.subject(owner)).authorities(new SimpleGrantedAuthority("ROLE_LEARNER"));}
+ long count(String table){return s.db.sql("SELECT count(*) FROM "+table).query(Long.class).single();}
+ @Test void replayConcurrentAndMultipleSpansCountDistinctAttemptsOnly()throws Exception{
+  var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now().minusSeconds(100),"a",false,false,true);results.put(r.get("id").toString(),r);String body=s.json(event(r));
+  try(var pool=Executors.newFixedThreadPool(2)){var a=pool.submit(()->consumer.accept(body,"alice"));var b=pool.submit(()->consumer.accept(body,"alice"));assertTrue(a.get()^b.get());}
+  assertEquals(1,count("assessment_evidence"));assertEquals(2,count("mistake_evidence"));assertEquals(1,count("processed_events"));assertEquals("DETECTED",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertEquals(1,s.db.sql("SELECT (body->>'attemptCount')::int FROM mistake").query(Integer.class).single());
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"b",false,false,true));assertEquals("RECURRING",s.db.sql("SELECT state FROM mistake").query(String.class).single());
+ }
+ @Test void supersessionRemovesOldOccurrencesAndStaleRevisionNeverReappears(){
+  UUID attempt=UUID.randomUUID();var first=result(UUID.randomUUID(),attempt,1,Instant.now().minusSeconds(100),"a",false,false,true);apply(first);
+  var replacement=result(UUID.randomUUID(),attempt,2,Instant.now(),"a",true,false,true);apply(replacement);assertEquals("WITHDRAWN",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertEquals(1L,s.db.sql("SELECT count(*) FROM assessment_evidence WHERE active").query(Long.class).single());assertFalse(consumer.accept(s.json(event(first)),"alice"));assertEquals(2,count("assessment_evidence"));
+ }
+ @Test void assistedProvisionalAndRepeatedPromptNeverEstablishMastery(){
+  Instant start=Instant.now().minus(Duration.ofDays(6));for(int n=0;n<4;n++)apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(n)),"same",true,false,true));
+  assertEquals("LEARNING",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());assertEquals(1,s.db.sql("SELECT (body->>'evidenceCount')::int FROM skill_state").query(Integer.class).single());
+  for(int n=0;n<4;n++)apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(n)),"assisted"+n,true,true,true));assertEquals(1,s.db.sql("SELECT (body->>'evidenceCount')::int FROM skill_state").query(Integer.class).single());
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"fake",false,false,false));assertEquals(1,s.db.sql("SELECT (body->>'evidenceCount')::int FROM skill_state").query(Integer.class).single());
+ }
+ @Test void freshSpacedReviewedTransferResolvesAndThreeSuccessesEstablishMicroSkillMastery(){
+  Instant start=Instant.now().minus(Duration.ofDays(6));apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start,"failure",false,false,true));
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(1)),"fresh1",true,false,true));assertEquals("DETECTED",s.db.sql("SELECT state FROM mistake").query(String.class).single());
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(2)),"fresh2",true,false,true));assertEquals("RESOLVED",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertNotEquals("MASTERED",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(3)),"fresh3",true,false,true));assertEquals("MASTERED",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"relapse",false,false,true));assertEquals("REOPENED",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertEquals("REVIEW_DUE",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());
+ }
+ @Test void midnightDoesNotSatisfy24HourSpacingAndDifficultyCannotBeMixed(){
+  Instant start=Instant.parse("2026-12-01T16:59:00Z");for(int n=0;n<3;n++)apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plusSeconds(n*120),"fresh"+n,true,false,true));assertNotEquals("MASTERED",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());
+ }
+ @Test void failedAssessmentRetainsAcceptedEvidenceAndNoZeroScoreIsInvented(){
+  var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"a",false,false,true);apply(r);var failed=new HashMap<>(r);failed.put("id",UUID.randomUUID().toString());failed.put("revision",2);failed.put("status","FAILED");var e=new HashMap<>(event(failed));e.put("type","assessment.failed");results.put(failed.get("id").toString(),failed);assertTrue(consumer.accept(s.json(e),"alice"));assertEquals(1,count("assessment_evidence"));assertEquals("ASSESSMENT_FAILED",s.db.sql("SELECT last_error FROM projection_checkpoint").query(String.class).single());
+ }
+ @Test void realKafkaRetryAfterOutageAndDuplicateDeliveryAppliesOnce()throws Exception{
+  var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"kafka",false,false,true);results.put(r.get("id").toString(),r);String body=s.json(event(r));var props=new Properties();props.put("bootstrap.servers",kafka.getBootstrapServers());props.put("key.serializer",org.apache.kafka.common.serialization.StringSerializer.class.getName());props.put("value.serializer",org.apache.kafka.common.serialization.StringSerializer.class.getName());
+  try(var producer=new org.apache.kafka.clients.producer.KafkaProducer<String,String>(props)){producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>("bandup.assessment.events.v1","alice",body)).get();producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>("bandup.assessment.events.v1","alice",body)).get();}
+  when(http.get(contains("/projection?"))).thenThrow(AdaptiveStore.error(503,"SERVICE_TEMPORARILY_UNAVAILABLE","Synthetic outage"));for(int n=0;n<8;n++)consumer.poll();assertEquals(0,count("processed_events"));
+  when(http.get(contains("/projection?"))).thenReturn(r);long until=System.nanoTime()+Duration.ofSeconds(20).toNanos();while(count("processed_events")==0&&System.nanoTime()<until)consumer.poll();consumer.poll();assertEquals(1,count("processed_events"));assertEquals(1,count("assessment_evidence"));
+ }
+ @Test void noDataOwnershipManualMasteryAndContextBindingAreEnforced()throws Exception{
+  mvc.perform(get("/api/v1/profile/dashboard").with(learner("new"))).andExpect(status().isOk()).andExpect(jsonPath("$.skills.items").isEmpty()).andExpect(jsonPath("$.projection.status").value("NO_EVIDENCE"));
+  mvc.perform(get("/api/v1/profile/mistakes/"+UUID.randomUUID()).with(learner("other"))).andExpect(status().isNotFound());
+  mvc.perform(post("/api/v1/profile/skills/grammar.agreement/mastery").with(learner("alice"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MASTERY_EVIDENCE_INSUFFICIENT"));
+  mvc.perform(get("/internal/profile/learner-context").with(learner("alice"))).andExpect(status().isForbidden());
+  mvc.perform(get("/internal/profile/learner-context").with(jwt().jwt(j->j.claim("azp","other")).authorities(new SimpleGrantedAuthority("PERM_LEARNER_CONTEXT")))).andExpect(status().isForbidden());
+ }
+ @Test void malformedKeyNullAndFractionalRevisionAreQuarantinedWithoutPrivatePayload(){
+  assertFalse(consumer.accept(null,"alice"));assertFalse(consumer.accept("{private-test-marker}","alice"));var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"a",true,false,true);assertFalse(consumer.accept(s.json(event(r)),"bob"));var e=new HashMap<>(event(r));e.put("aggregateRevision",1.5);assertFalse(consumer.accept(s.json(e),"alice"));assertEquals(4,count("rejected_events"));assertFalse(s.rows("SELECT to_jsonb(e)::text FROM rejected_events e",Map.of()).toString().contains("private-test-marker"));
+ }
+ @Test void plansFitAllDurationsAndRefreshPreservesStartedCompletedWorkAndTimezone()throws Exception{
+  var items=new ArrayList<Map<String,Object>>();for(int minutes:List.of(5,15,30,60))items.add(Map.of("id",UUID.randomUUID(),"versionId",UUID.randomUUID(),"revision",1,"contentHash","bank"+minutes,"type","DIAGNOSTIC","skillId","grammar.agreement","title","Synthetic "+minutes,"minutes",minutes,"difficulty","A2","prerequisites",List.of()));
+  when(http.get(contains("/internal/content/plan-bank"))).thenReturn(Map.of("items",items,"skills",List.of(Map.of("id","grammar.agreement","label","Agreement","objective","Synthetic reviewed skill"))));
+  UUID keep=null;for(int minutes:List.of(5,15,30,60)){var p=planner.create("alice",UUID.randomUUID(),minutes);var tasks=s.json.valueToTree(p.get("tasks"));assertEquals(1,tasks.size());assertEquals(minutes,tasks.get(0).path("minutes").asInt());var again=planner.create("alice",UUID.randomUUID(),minutes);assertEquals(p.get("id"),again.get("id"));assertEquals(1,s.json.valueToTree(again.get("tasks")).size());if(minutes==15)keep=UUID.fromString(p.get("id").toString());}
+  assertNotNull(keep);s.db.sql("UPDATE plan_task SET state='ACTIVE',attempt_id=:attempt WHERE plan_id=:plan").param("attempt",UUID.randomUUID()).param("plan",keep).update();s.db.sql("UPDATE learner_preference SET revision=revision+1 WHERE owner_id='alice'").update();planner.create("alice",UUID.randomUUID(),15);assertEquals(1L,s.db.sql("SELECT count(*) FROM plan_task WHERE plan_id=:plan AND state='ACTIVE'").param("plan",keep).query(Long.class).single());assertEquals(1L,s.db.sql("SELECT count(*) FROM plan_task WHERE plan_id=:plan AND state<>'REPLACED'").param("plan",keep).query(Long.class).single());
+  mvc.perform(get("/api/v1/profile/plans/"+keep).with(learner("bob"))).andExpect(status().isNotFound());
+  s.db.sql("UPDATE learner_preference SET timezone='UTC+14:00',revision=revision+1 WHERE owner_id='alice'").update();var p=planner.create("alice",UUID.randomUUID(),5);assertEquals(LocalDate.now(ZoneId.of("UTC+14:00")).toString(),p.get("studyDate"));
+ }
+ @Test void verifiedAssistedCorrectionSchedulesOneTransferAndNeverMastery(){
+  var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now().minusSeconds(10),"source",false,false,false);apply(r);var finding=s.json.valueToTree(r.get("feedback")).path("findings").get(0).path("id").asString();UUID check=UUID.randomUUID();var step=Map.<String,Object>of("id",check.toString(),"ownerId","alice","attemptId",r.get("attempt_id"),"assessmentId",r.get("id"),"findingId",finding,"passed",true,"state","COMPLETED");
+  var event=Map.<String,Object>of("eventId",UUID.randomUUID(),"type","correction.completed","schemaVersion",1,"occurredAt",Instant.now().toString(),"ownerId","alice","aggregateId",r.get("attempt_id"),"aggregateRevision",1,"correlationId",check,"payload",Map.of("checkId",check.toString(),"assessmentId",r.get("id"),"findingId",finding));assertTrue(projection.correction(event,step));assertFalse(projection.correction(event,step));assertEquals(1,count("transfer_request"));assertEquals("REPAIRING",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertEquals(0,count("skill_state"));
+  var second=new HashMap<>(event);second.put("eventId",UUID.randomUUID());UUID other=UUID.randomUUID();second.put("payload",Map.of("checkId",other.toString(),"assessmentId",r.get("id"),"findingId",finding));var another=new HashMap<>(step);another.put("id",other.toString());assertTrue(projection.correction(second,another));assertEquals(1,count("transfer_request"));
+ }
+ @Test void contextRequiresMatchingOwnedJobAndAttemptAndNeverReturnsQuotesOrOtherOwner()throws Exception{
+  UUID attempt=UUID.randomUUID(),job=UUID.randomUUID();when(http.get(contains("/context-binding"))).thenReturn(Map.of("jobId",job.toString(),"ownerId","alice","attemptId",attempt.toString(),"purpose","COACH"));when(http.get(contains("/internal/practice/relationships/"))).thenReturn(Map.of("id",attempt.toString(),"ownerId","alice","mode","GUIDED","skillId","writing.task2"));var service=jwt().jwt(j->j.claim("azp","ai-tutor-worker")).authorities(new SimpleGrantedAuthority("PERM_LEARNER_CONTEXT"));
+  mvc.perform(get("/internal/profile/learner-context").param("ownerId","alice").param("attemptId",attempt.toString()).param("jobId",job.toString()).param("purpose","COACH").with(service)).andExpect(status().isOk()).andExpect(jsonPath("$.attemptId").value(attempt.toString())).andExpect(jsonPath("$.projection.status").value("NO_EVIDENCE")).andExpect(jsonPath("$.ownerId").doesNotExist());
+  mvc.perform(get("/internal/profile/learner-context").param("ownerId","bob").param("attemptId",attempt.toString()).param("jobId",job.toString()).param("purpose","COACH").with(service)).andExpect(status().isForbidden());
+ }
+ @Test void staleEvidenceAndDifferentDifficultyNeverSilentlyGrantMastery(){
+  for(int n=0;n<3;n++)apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now().minus(Duration.ofDays(65-n)),"old"+n,true,false,true));assertEquals("REVIEW_DUE",s.db.sql("SELECT body->>'state' FROM skill_state").query(String.class).single());
+  s.db.sql("TRUNCATE assessment_evidence,mistake,skill_state,processed_events,projection_checkpoint CASCADE").update();for(int n=0;n<3;n++){var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now().minus(Duration.ofDays(5-n)),"level"+n,true,false,true);var c=new HashMap<>(s.parse(s.json(r.get("context"))));c.put("difficulty","level"+n);r.put("context",c);apply(r);}assertEquals(3,count("skill_state"));assertEquals(0L,s.db.sql("SELECT count(*) FROM skill_state WHERE body->>'state'='MASTERED'").query(Long.class).single());
+ }
+ @Test void planCannotCompleteWithoutAcceptedOutcomeAndSkippedTasksDoNotGainMastery()throws Exception{
+  UUID plan=UUID.randomUUID(),task=UUID.randomUUID();s.tx.executeWithoutResult(tx->{s.lock("alice");s.db.sql("INSERT INTO learning_plan(id,owner_id,study_date,timezone,duration,input_hash,policy_version,availability) VALUES(:id,'alice',current_date,'UTC',5,'test','adaptive-v1','AVAILABLE')").param("id",plan).update();s.db.sql("INSERT INTO plan_task(id,plan_id,content_version_id,body,minutes,state,attempt_id) VALUES(:id,:plan,:content,'{}',5,'ACTIVE',:attempt)").param("id",task).param("plan",plan).param("content",UUID.randomUUID()).param("attempt",UUID.randomUUID()).update();});
+  mvc.perform(post("/api/v1/profile/plans/"+plan+"/tasks/"+task+"/complete").with(learner("alice")).header("Idempotency-Key",UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":1}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MASTERY_EVIDENCE_INSUFFICIENT"));
+  var skipped=planner.action("alice",UUID.randomUUID(),plan,task,1,false);assertEquals("SKIPPED",s.json.valueToTree(skipped.get("tasks")).get(0).path("state").asString());assertEquals(0,count("skill_state"));
+ }
+
+ @Test void correctionBeforeAssessmentIsRetainedAndReconcilesExactlyOnce(){
+  var r=result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now().minusSeconds(10),"source",false,false,false);String finding=s.json.valueToTree(r.get("feedback")).path("findings").get(0).path("id").asString();UUID check=UUID.randomUUID();var step=Map.<String,Object>of("id",check.toString(),"ownerId","alice","attemptId",r.get("attempt_id"),"assessmentId",r.get("id"),"findingId",finding,"passed",true,"state","COMPLETED");var event=Map.<String,Object>of("eventId",UUID.randomUUID(),"type","correction.completed","schemaVersion",1,"occurredAt",Instant.now().toString(),"ownerId","alice","aggregateId",r.get("attempt_id"),"aggregateRevision",1,"correlationId",check,"payload",Map.of("checkId",check.toString(),"assessmentId",r.get("id"),"findingId",finding));
+  assertTrue(projection.correction(event,step));assertEquals(0,count("transfer_request"));assertEquals("PENDING",s.db.sql("SELECT state FROM correction_evidence").query(String.class).single());apply(r);assertEquals("APPLIED",s.db.sql("SELECT state FROM correction_evidence").query(String.class).single());assertEquals(1,count("transfer_request"));assertEquals("REPAIRING",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertFalse(projection.correction(event,step));assertEquals(1,count("transfer_request"));
+ }
+
+ @Test void existingBaselineSelectsTransferRatherThanRepeatingDiagnostic(){
+  apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"diagnostic-used",false,false,true));var diagnostic=Map.<String,Object>of("id",UUID.randomUUID(),"versionId",UUID.randomUUID(),"revision",1,"contentHash","new-diagnostic","type","DIAGNOSTIC","skillId","grammar.agreement","title","Synthetic repeat diagnostic","minutes",15,"difficulty","A2","prerequisites",List.of());var transfer=new HashMap<>(diagnostic);transfer.put("type","TRANSFER");transfer.put("id",UUID.randomUUID());transfer.put("versionId",UUID.randomUUID());transfer.put("contentHash","new-transfer");transfer.put("minutes",5);when(http.get(contains("/internal/content/plan-bank"))).thenReturn(Map.of("items",List.of(diagnostic,transfer),"skills",List.of()));var p=planner.create("alice",UUID.randomUUID(),15);assertEquals(1,s.json.valueToTree(p.get("tasks")).size());assertEquals("TRANSFER",s.json.valueToTree(p.get("tasks")).get(0).path("content").path("type").asString());
+ }
+
+}

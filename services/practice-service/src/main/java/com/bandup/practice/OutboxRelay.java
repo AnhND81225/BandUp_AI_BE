@@ -49,7 +49,7 @@ class OutboxRelay implements AutoCloseable {
         try {
             var body=mapper.readTree(envelope);
             // Broker IO occurs after the short claim transaction has committed.
-            producer.send(new ProducerRecord<>(TOPIC,body.get("ownerId").asString(),envelope)).get(10,TimeUnit.SECONDS);
+            producer.send(new ProducerRecord<>(body.path("type").asString().equals("correction.completed")?"bandup.practice.corrections.v1":body.path("schemaVersion").asInt()==2?"bandup.practice.events.v2":TOPIC,body.get("ownerId").asString(),envelope)).get(10,TimeUnit.SECONDS);
             db.sql("UPDATE outbox_event SET state='DELIVERED',delivered_at=now(),lease_id=NULL,lease_until=NULL,error_code=NULL WHERE id=:id AND lease_id=:lease")
                 .param("id",id).param("lease",lease).update();
         } catch(Exception ex){

@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 @Component
 class AiEngine {
  private final AiStore s;private final ServiceHttp http;private final AiProvider provider;private final UsageLedger ledger;
- private final String practice,content,assessment,textModel,embeddingModel;private final boolean enabled;
- AiEngine(AiStore s,ServiceHttp http,AiProvider provider,UsageLedger ledger,@Value("${PRACTICE_URL:http://practice-service:8083}") String practice,@Value("${CONTENT_URL:http://content-service:8082}") String content,@Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,@Value("${OPENAI_TEXT_MODEL:unconfigured}") String textModel,@Value("${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}") String embeddingModel,@Value("${bandup.ai.worker.enabled:true}") boolean enabled){this.s=s;this.http=http;this.provider=provider;this.ledger=ledger;this.practice=practice;this.content=content;this.assessment=assessment;this.textModel=textModel;this.embeddingModel=embeddingModel;this.enabled=enabled;}
+ private final String practice,content,assessment,profile,textModel,embeddingModel;private final boolean enabled;
+ AiEngine(AiStore s,ServiceHttp http,AiProvider provider,UsageLedger ledger,@Value("${PRACTICE_URL:http://practice-service:8083}") String practice,@Value("${CONTENT_URL:http://content-service:8082}") String content,@Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,@Value("${PROFILE_URL:http://learning-profile-service:8085}") String profile,@Value("${OPENAI_TEXT_MODEL:unconfigured}") String textModel,@Value("${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}") String embeddingModel,@Value("${bandup.ai.worker.enabled:true}") boolean enabled){this.s=s;this.http=http;this.provider=provider;this.ledger=ledger;this.practice=practice;this.content=content;this.assessment=assessment;this.profile=profile;this.textModel=textModel;this.embeddingModel=embeddingModel;this.enabled=enabled;}
  Map<String,Object> snapshot(String owner,UUID attempt,String purpose,Long revision){var value=http.get(practice+"/internal/practice/attempts/"+attempt+"?purpose="+purpose+"&ownerId="+ServiceHttp.encode(owner)+(revision==null?"":"&revision="+revision));if(!owner.equals(value.get("ownerId"))||!attempt.toString().equals(value.get("id")))throw AiStore.error(403,"ACCESS_DENIED","The practice relationship could not be verified.");return value;}
  @Scheduled(fixedDelayString="${bandup.ai.delay-ms:1000}") void tick(){if(!enabled)return;try{runOne();}catch(org.springframework.dao.DataAccessException ex){org.slf4j.LoggerFactory.getLogger(AiEngine.class).warn("AI storage unavailable: type={}",ex.getClass().getSimpleName());}}
  boolean runOne(){
@@ -39,13 +39,27 @@ class AiEngine {
   String type=snapshot.get("contentType").toString(),rubricVersion=type.equals("WRITING_TASK_1")?"writing-task1-v1":"writing-task2-v1";
   if(feature.equals("ASSESSMENT")&&!rubricVersion.equals(payload.get("rubricVersion")))throw AiStore.error(422,"ASSESSMENT_RUBRIC_MISMATCH","The task requires its exact reviewed rubric revision.");
   List<String> rubric=List.of(type.equals("WRITING_TASK_1")?"TASK_ACHIEVEMENT":"TASK_RESPONSE","COHERENCE_COHESION","LEXICAL_RESOURCE","GRAMMATICAL_RANGE_ACCURACY");
+  var learnerContext=new LinkedHashMap<String,Object>();String contextNotice="NOT_REQUESTED";
+  if(!feature.equals("ASSESSMENT")){
+   try{
+    var context=http.get(profile+"/internal/profile/learner-context?ownerId="+ServiceHttp.encode(owner)+"&attemptId="+attempt+"&jobId="+id+"&purpose="+feature);
+    if(context==null)throw AiStore.error(503,"PROFILE_CONTEXT_UNAVAILABLE","Learner projection is unavailable.");
+    if(!id.toString().equals(Objects.toString(context.get("jobId")))||!attempt.toString().equals(Objects.toString(context.get("attemptId")))||!snapshot.get("skillId").equals(context.get("selectedSkillId")))throw AiStore.error(403,"ACCESS_DENIED","The learner projection does not match the verified job.");
+    if(s.json(context).length()>12000)throw AiStore.error(503,"PROFILE_CONTEXT_UNAVAILABLE","Learner projection exceeds the context budget.");
+    learnerContext.putAll(context);contextNotice="CURRENT_AS_OF";
+    if(!s.json.valueToTree(context.get("projection")).path("status").asString().equals("CURRENT_AS_OF"))contextNotice="PROJECTION_INCOMPLETE";
+   }catch(DomainProblem ex){if(ex.getStatusCode().value()==403)throw ex;contextNotice="PROFILE_CONTEXT_UNAVAILABLE";}
+  }
   String query=Objects.toString(task.get("objective"),"")+" "+task.get("skillId");
+  // Shared query gets bounded taxonomy terms only. Private context stays in the owned job input.
+  for(var m:s.json.valueToTree(learnerContext.get("mistakes"))){String skill=m.path("skillId").asString(),pattern=m.path("patternKey").asString();if(skill.matches("[a-z0-9_.-]{1,80}")&&pattern.matches("[a-z0-9_.-]{1,80}"))query+=" "+skill+" "+pattern;}
+
   var vector=embedMetered(id,owner,"QUERY_EMBEDDING",query);
   var retrieval=http.call("POST",content+"/internal/content/retrieval",Map.of("vector",vector.values(),"model",embeddingModel,"track",snapshot.get("track"),"skillId",snapshot.get("skillId"),"language",task.get("language"),"purpose",feature,"mode",snapshot.get("mode"),"topK",3));
   if(!"FOUND".equals(retrieval.get("status")))throw AiStore.error(422,"RAG_NO_CONTEXT","No eligible reviewed knowledge was found. Your work is saved; ask for reviewed material before retrying AI feedback.");
   var hits=s.json.valueToTree(retrieval.get("hits"));int contextBytes=0;var selected=new ArrayList<Map<String,Object>>();for(var hit:hits){int bytes=hit.path("text").asString().getBytes(StandardCharsets.UTF_8).length;if(contextBytes+bytes>12000)continue;selected.add(s.parse(hit.toString()));contextBytes+=bytes;}
   if(selected.isEmpty())throw AiStore.error(422,"RAG_CONTEXT_TOO_LARGE","Required evidence does not fit the approved context budget.");
-  var input=new LinkedHashMap<String,Object>();input.put("feature",feature);input.put("task",task.get("prompt"));input.put("rubric",rubric);input.put("rubricVersion",rubricVersion);input.put("skillId",snapshot.get("skillId"));input.put("essay",snapshot.get("text"));input.put("hits",selected);
+  var input=new LinkedHashMap<String,Object>();input.put("feature",feature);input.put("task",task.get("prompt"));input.put("rubric",rubric);input.put("rubricVersion",rubricVersion);input.put("skillId",snapshot.get("skillId"));input.put("essay",snapshot.get("text"));input.put("hits",selected);input.put("learnerContext",learnerContext);input.put("learnerContextNotice",contextNotice);
   if(payload.get("question")!=null)input.put("question",payload.get("question"));
   if(job.get("thread_id")!=null)input.put("history",s.rows("SELECT jsonb_build_object('role',role,'text',text)::text FROM (SELECT role,text,created_at,id FROM coach_message WHERE thread_id=:id ORDER BY created_at DESC,id DESC LIMIT 8) m ORDER BY created_at,id",Map.of("id",UUID.fromString(job.get("thread_id").toString()))));
   if(feature.equals("REVISION")){
@@ -60,7 +74,7 @@ class AiEngine {
    String revisionText=Objects.toString(payload.get("revision"),"").trim();if(revisionText.equals(snapshot.get("text").toString().trim()))throw new ProviderFailure("AI_EVIDENCE_INVALID",answer.usage());
   }
   var result=validate(answer.body(),snapshot,rubric,selected);verify(retrieval.get("retrievalId"),result.get("citations"));
-  result.put("retrievalId",retrieval.get("retrievalId"));result.put("promptVersion","grounded-writing-v1");result.put("rubricVersion",rubricVersion);result.put("scorerVersion","grounded-writing-v1");result.put("model",textModel);result.put("resolvedModel",answer.usage().resolvedModel());result.put("callId",reservation.id());result.put("providerMode",answer.usage().simulated()?"SIMULATED":"OPENAI");result.put("isOfficial",false);return result;
+  result.put("learnerContextNotice",contextNotice);result.put("learnerProjection",learnerContext.get("projection"));result.put("retrievalId",retrieval.get("retrievalId"));result.put("promptVersion","grounded-writing-v1");result.put("rubricVersion",rubricVersion);result.put("scorerVersion","grounded-writing-v1");result.put("model",textModel);result.put("resolvedModel",answer.usage().resolvedModel());result.put("callId",reservation.id());result.put("providerMode",answer.usage().simulated()?"SIMULATED":"OPENAI");result.put("isOfficial",false);return result;
  }
  AiProvider.Vector embedMetered(UUID job,String owner,String feature,String text){
   if(provider instanceof DisabledProvider)throw AiStore.error(503,"AI_PROVIDER_NOT_CONFIGURED","Embedding provider is disabled; no provider call was made.");

@@ -199,3 +199,5 @@ Learner repeatedly writes “Many student goes to university.” Assessment vali
 - pgvector hybrid search and index documentation: https://github.com/pgvector/pgvector
 - IELTS scoring reference (link, not permission to ingest): https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail
 - IELTS writing descriptors: https://ielts.org/cdn/ielts-guides/ielts-writing-band-descriptors.pdf
+
+M6 learner context is fetched only for guided coaching/revision/text speaking after verifying the owned AI job and Practice relationship. It contains bounded skill/mistake/plan projection metadata, policy and asOf; no private essay/history is embedded into the shared corpus/query. Shared query adds only whitelisted taxonomy-shaped skill/pattern strings. Context unavailable/pending is disclosed in result metadata and generation input. Writing grading stays provisional and scoreEstimate null; recognition drills cannot resolve uncalibrated productive-writing findings. Only reviewed exact-choice micro-skill evidence can establish the corresponding adaptive-v1 mastery. Production corpus/expert scoring review and final real-provider checks remain release gates.

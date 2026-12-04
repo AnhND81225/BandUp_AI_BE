@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp durable Practice API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "license": {
       "name": "Private project API",
       "identifier": "LicenseRef-Proprietary"
@@ -2270,7 +2270,9 @@
           "contentType": {
             "enum": [
               "WRITING_TASK_1",
-              "WRITING_TASK_2"
+              "WRITING_TASK_2",
+              "DIAGNOSTIC",
+              "TRANSFER"
             ]
           },
           "content": {
@@ -2327,6 +2329,27 @@
           },
           "policyVersion": {
             "const": "writing-practice-v1"
+          },
+          "writingAttemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnosticStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2372,7 +2395,27 @@
         "$ref": "ai-tutor-v1.json#/components/schemas/AiJob"
       },
       "Feedback": {
-        "$ref": "ai-tutor-v1.json#/components/schemas/Feedback"
+        "$ref": "ai-tutor-v1.json#/components/schemas/Feedback",
+        "properties": {
+          "learnerContextNotice": {
+            "enum": [
+              "NOT_REQUESTED",
+              "CURRENT_AS_OF",
+              "PROJECTION_INCOMPLETE",
+              "PROFILE_CONTEXT_UNAVAILABLE"
+            ]
+          },
+          "learnerProjection": {
+            "anyOf": [
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     }
   }

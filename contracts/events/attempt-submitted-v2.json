@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bandup:event:attempt-submitted:v2",
+  "title": "Reviewed diagnostic/transfer attempt submitted v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "type",
+    "schemaVersion",
+    "occurredAt",
+    "ownerId",
+    "aggregateId",
+    "aggregateRevision",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "attempt.submitted"
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ownerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "aggregateRevision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attemptId",
+        "contentId",
+        "contentVersionId",
+        "contentVersion",
+        "skillId",
+        "track",
+        "contentType",
+        "mode",
+        "policyVersion"
+      ],
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "skillId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "track": {
+          "enum": [
+            "Academic",
+            "General Training"
+          ]
+        },
+        "contentType": {
+          "enum": [
+            "DIAGNOSTIC",
+            "TRANSFER"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "INDEPENDENT"
+          ]
+        },
+        "policyVersion": {
+          "const": "exact-choice-v1"
+        }
+      }
+    }
+  }
+}

@@ -58,5 +58,9 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None):
     spec=importlib.util.spec_from_file_location('m5_prepare',__file__.replace('content-smoke.py','m5-smoke.py'))
     m5=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5)
     m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota)
+    if m5_quota is None:
+        spec=importlib.util.spec_from_file_location('m6_prepare',__file__.replace('content-smoke.py','m6-smoke.py'))
+        m6=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6)
+        item['m6Banks']=m6.prepare(command,author,reviewer,publisher,src,reviewer_id,item)
     item.update(sourceId=src['id'],reviewerId=reviewer_id)
     return item

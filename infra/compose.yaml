@@ -52,6 +52,7 @@ services:
       ASSESSMENT_SERVICE_CLIENT_SECRET: ${ASSESSMENT_SERVICE_CLIENT_SECRET:?Provide ASSESSMENT_SERVICE_CLIENT_SECRET}
       AI_TUTOR_SERVICE_CLIENT_SECRET: ${AI_TUTOR_SERVICE_CLIENT_SECRET:?Provide AI_TUTOR_SERVICE_CLIENT_SECRET}
       CONTENT_INDEXER_CLIENT_SECRET: ${CONTENT_INDEXER_CLIENT_SECRET:?Provide CONTENT_INDEXER_CLIENT_SECRET}
+      PROFILE_SERVICE_CLIENT_SECRET: ${PROFILE_SERVICE_CLIENT_SECRET:?Provide PROFILE_SERVICE_CLIENT_SECRET}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
     ports: ["127.0.0.1:8081:8080"]
     volumes: [./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro]
@@ -72,6 +73,10 @@ services:
     image: ${REGISTRY_PREFIX:-bandup}/learning-profile-service:${IMAGE_TAG:-local}
     environment:
       PROFILE_DB_URL: jdbc:postgresql://postgres:5432/profile_db
+      SERVICE_CLIENT_ID: profile-worker
+      SERVICE_CLIENT_SECRET: ${PROFILE_SERVICE_CLIENT_SECRET:?Provide PROFILE_SERVICE_CLIENT_SECRET}
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/bandup/protocol/openid-connect/token
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Provide PROFILE_DB_PASSWORD}
       OIDC_ISSUER: ${OIDC_ISSUER:?Provide OIDC_ISSUER}
       OIDC_JWKS_URI: http://keycloak:8080/realms/bandup/protocol/openid-connect/certs

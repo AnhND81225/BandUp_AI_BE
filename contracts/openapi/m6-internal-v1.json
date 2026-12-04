@@ -1,0 +1,1078 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BandUp M6 internal service contracts",
+    "version": "1.0.0",
+    "description": "Private network only; never Gateway/browser routes. Narrow worker grants with exact azp and verified owner/job relationships."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "serviceBearer": []
+    }
+  ],
+  "paths": {
+    "/internal/practice/relationships/{id}": {
+      "get": {
+        "summary": "verify owned practice relationship",
+        "operationId": "verify_owned_practice_relationship",
+        "description": "profile-worker READ_RELATIONSHIP only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRelationship"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/practice/corrections/{id}": {
+      "get": {
+        "summary": "read verified correction",
+        "operationId": "read_verified_correction",
+        "description": "profile-worker READ_CORRECTION only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionProof"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/ai/jobs/{id}/context-binding": {
+      "get": {
+        "summary": "verify ai job binding",
+        "operationId": "verify_ai_job_binding",
+        "description": "profile-worker CONTEXT_VERIFY only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobBinding"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/profile/learner-context": {
+      "get": {
+        "summary": "read job bound learner context",
+        "operationId": "read_job_bound_learner_context",
+        "description": "ai-tutor-worker LEARNER_CONTEXT only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ASSESSMENT",
+                "COACH",
+                "REVISION",
+                "SPEAKING_TEXT"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerContext"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/profile/projection-status": {
+      "get": {
+        "summary": "read evaluation projection status",
+        "operationId": "read_evaluation_projection_status",
+        "description": "assessment-worker PROJECTION_STATUS only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evaluationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/assessments/{id}/projection": {
+      "get": {
+        "summary": "read accepted assessment evidence",
+        "operationId": "read_accepted_assessment_evidence",
+        "description": "profile-worker READ_PROJECTION only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/content/plan-bank": {
+      "get": {
+        "summary": "read eligible curriculum bank",
+        "operationId": "read_eligible_curriculum_bank",
+        "description": "profile-worker PLAN_READ only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "track",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "Academic",
+                "General Training"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanBank"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/content/bank/{version}/key": {
+      "get": {
+        "summary": "read reviewed answer key",
+        "operationId": "read_reviewed_answer_key",
+        "description": "assessment-worker GRADE_BANK only. Caller must have the explicit resource grant, exact authorized client azp, valid audience/issuer/signature/expiry. Private evidence is not broadcast.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized bounded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service authentication"
+          },
+          "403": {
+            "description": "Wrong service client/grant/purpose"
+          },
+          "404": {
+            "description": "Matching owned resource unavailable"
+          },
+          "422": {
+            "description": "Invalid fields"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "serviceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "PracticeRelationship": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "contentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "INDEPENDENT"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ownerId",
+          "contentVersionId",
+          "contentHash",
+          "skillId",
+          "mode",
+          "state",
+          "startedAt"
+        ]
+      },
+      "CorrectionProof": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assessmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "findingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "const": "COMPLETED"
+          },
+          "passed": {
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "ownerId",
+          "attemptId",
+          "assessmentId",
+          "findingId",
+          "state",
+          "passed"
+        ]
+      },
+      "JobBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "enum": [
+              "ASSESSMENT",
+              "COACH",
+              "REVISION",
+              "SPEAKING_TEXT"
+            ]
+          },
+          "state": {
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "ownerId",
+          "attemptId",
+          "purpose",
+          "state"
+        ]
+      },
+      "LearnerContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selectedSkillId": {
+            "type": "string"
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "skillId": {
+                  "type": "string"
+                },
+                "patternKey": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "provisional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "skillId",
+                "patternKey",
+                "state",
+                "provisional"
+              ]
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "adaptive-v1.json#/components/schemas/Measurement"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "studyDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "studyDate"
+              ]
+            }
+          },
+          "projection": {
+            "$ref": "adaptive-v1.json#/components/schemas/Projection"
+          },
+          "policyVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "attemptId",
+          "selectedSkillId",
+          "mistakes",
+          "skills",
+          "plans",
+          "projection",
+          "policyVersion"
+        ]
+      },
+      "ProjectionStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "APPLIED",
+              "PENDING",
+              "SUPERSEDED"
+            ]
+          },
+          "projection": {
+            "$ref": "adaptive-v1.json#/components/schemas/Projection"
+          }
+        },
+        "required": [
+          "status",
+          "projection"
+        ]
+      },
+      "EvidenceContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "assisted": {
+            "type": "boolean"
+          },
+          "writingAttemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contentHash",
+          "mode",
+          "track",
+          "difficulty",
+          "submittedAt"
+        ]
+      },
+      "ProjectionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "submitted_revision": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestAcceptedRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric_version": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/EvidenceContext"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "assessment-v1.json#/components/schemas/Feedback"
+              },
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/BankOutcome"
+              }
+            ]
+          },
+          "measurement": {
+            "enum": [
+              "PROVISIONAL_AI",
+              "REVIEWED_OBJECTIVE"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "owner_id",
+          "attempt_id",
+          "revision",
+          "submitted_revision",
+          "status",
+          "latestAcceptedRevision",
+          "rubric_version"
+        ]
+      },
+      "PlanBank": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "objective": {
+                  "type": "string"
+                },
+                "objective_measurement_eligible": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "parent_id",
+                "label",
+                "objective",
+                "objective_measurement_eligible"
+              ]
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "versionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "contentHash": {
+                  "type": "string"
+                },
+                "taskFingerprint": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "skillId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "integer"
+                },
+                "difficulty": {
+                  "type": "string"
+                },
+                "prerequisites": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "versionId",
+                "revision",
+                "contentHash",
+                "taskFingerprint",
+                "type",
+                "skillId",
+                "title",
+                "minutes",
+                "difficulty",
+                "prerequisites"
+              ]
+            }
+          }
+        },
+        "required": [
+          "skills",
+          "items"
+        ]
+      },
+      "BankKeyQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "patternKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]{1,80}$"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "string"
+            }
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "skillId",
+          "patternKey",
+          "prompt",
+          "choices",
+          "critical",
+          "answer",
+          "explanation"
+        ]
+      },
+      "BankKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "reviewRef": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "minutes": {
+                "type": "integer"
+              },
+              "minWords": {
+                "type": "integer"
+              },
+              "policyVersion": {
+                "const": "exact-choice-v1"
+              },
+              "coverageReviewRef": {
+                "type": "string"
+              },
+              "reviewAfterDays": {
+                "type": "integer"
+              },
+              "prerequisites": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BankKeyQuestion"
+                }
+              },
+              "writingTask": {
+                "anyOf": [
+                  {
+                    "$ref": "adaptive-v1.json#/components/schemas/WritingReference"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "prompt",
+              "minutes",
+              "minWords",
+              "policyVersion",
+              "coverageReviewRef",
+              "reviewAfterDays",
+              "prerequisites",
+              "questions",
+              "writingTask"
+            ]
+          },
+          "revisionHash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "versionId",
+          "contentHash",
+          "difficulty",
+          "track",
+          "type",
+          "reviewRef",
+          "body"
+        ]
+      }
+    }
+  }
+}

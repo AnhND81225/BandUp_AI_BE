@@ -11,7 +11,7 @@ class RealmPolicyTest {
         assertEquals("[\"LEARNER\"]", realm.get("defaultRoles").toString());
         assertTrue(realm.get("bruteForceProtected").asBoolean());
         for (var client : realm.get("clients")) {
-            boolean worker=java.util.Set.of("assessment-worker","ai-tutor-worker","content-indexer").contains(client.get("clientId").asString());
+            boolean worker=java.util.Set.of("assessment-worker","ai-tutor-worker","content-indexer","profile-worker").contains(client.get("clientId").asString());
             assertEquals(worker,client.get("serviceAccountsEnabled").asBoolean());
             if(worker){assertFalse(client.get("fullScopeAllowed").asBoolean());assertFalse(client.get("standardFlowEnabled").asBoolean());assertFalse(client.get("publicClient").asBoolean());assertFalse(client.get("protocolMappers").toString().contains("realm_access"));}
             assertFalse(client.get("directAccessGrantsEnabled").asBoolean());
@@ -28,7 +28,7 @@ class RealmPolicyTest {
         assertTrue(mapper.toString().contains("resource_access.bandup-admin.roles"));
         assertTrue(mapper.toString().contains("included.client.audience\":\"bandup-content"));
         assertTrue(mapper.toString().contains("bandup-ai-tutor"));
-        assertEquals(3,realm.get("users").size());
+        assertEquals(4,realm.get("users").size());
         for(var service:realm.get("users"))assertTrue(service.get("realmRoles").isEmpty());
     }
 }
