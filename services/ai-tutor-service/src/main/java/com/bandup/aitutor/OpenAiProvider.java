@@ -27,9 +27,11 @@ class OpenAiProvider implements AiProvider,AutoCloseable {
  }
  public Vector embed(String text,String model){
   var response=client.embeddings().create(EmbeddingCreateParams.builder().model(model).input(text).dimensions(1536).build());
-  if(response.data().size()!=1)throw new ProviderFailure("AI_OUTPUT_INVALID",null);
+  var usage=new Usage(response.usage().promptTokens(),0L,0L,0L,null,false,response.model().toString());
+  if(!model.equals(response.model().toString()))throw new ProviderFailure("AI_VECTOR_MODEL_MISMATCH",usage);
+  if(response.data().size()!=1)throw new ProviderFailure("AI_OUTPUT_INVALID",usage);
   var vector=response.data().getFirst().embedding().stream().map(Float::doubleValue).toList();
-  return new Vector(vector,new Usage(response.usage().promptTokens(),0L,0L,0L,null,false,response.model().toString()));
+  return new Vector(vector,usage);
  }
  @Override public void close(){client.close();}
 }
