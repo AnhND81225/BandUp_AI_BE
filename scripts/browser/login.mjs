@@ -3,11 +3,20 @@ import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, identity, adminToken, mailSink } = JSON.parse((await lines.next()).value);
+const { origin, username, password, ui, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink } = JSON.parse((await lines.next()).value);
 const browser = await chromium.launch({ headless: true, ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
+let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
+  // Refresh before fixture operations; never replay an Admin mutation after a 401.
+  const renewal = await fetch(`${identity}/realms/master/protocol/openid-connect/token`, {
+    method: "POST", body: new URLSearchParams({grant_type:"refresh_token",client_id:"admin-cli",refresh_token:refreshToken})
+  });
+  assert.ok(renewal.ok, `Test admin renewal failed: HTTP ${renewal.status}`);
+  const renewed = await renewal.json();
+  refreshToken = renewed.refresh_token;
+
   const response = await fetch(`${identity}/admin/realms/bandup${path}`, { method,
-    headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
+    headers: { Authorization: `Bearer ${renewed.access_token}`, "Content-Type": "application/json" }, ...(data ? { body: JSON.stringify(data) } : {}) });
   assert.ok(response.ok, `Test admin operation failed: HTTP ${response.status}`);
   return [201,204].includes(response.status) ? undefined : response.json();
 };
@@ -186,6 +195,8 @@ try {
   }
   console.log("PASS hosted registration → email verification → LEARNER-only provisioning → password reset");
   phase = "M2 Admin grants";
+  // Regression: fixture administration must work after the original token expires.
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, adminExpiresAt - Date.now() + 1000)));
   assert.equal((await resetDevice.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 403, "Authenticated learner must not receive Admin grants");
   if (ui) {
     await page.goto(`${origin}/#admin`);
@@ -241,6 +252,7 @@ try {
   }
   await admin(`/users/${operatorUser.id}`, "PUT", {enabled:false});
   assert.equal((await operator.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 401);
+  console.log("PASS Admin fixture renewal after original control token expiry");
   console.log("PASS Admin client grant, no implicit learner access, role revocation, denied navigation and production preview isolation");
   phase = "disabled account";
   if (ui) { await resetPage.goto(`${origin}/#settings`); await resetPage.locator("#set-name").waitFor(); }

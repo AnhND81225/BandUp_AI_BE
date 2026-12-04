@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 02/12/2026. Current scope: M2 only. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 04/12/2026. Current scope: M2 only. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -32,3 +32,5 @@ User authorized merging M1 and implementing M2. Finish M2, report the concrete P
 
 ## v4 reconciliation
 M1 remains accepted/merged. v4 package REPORTED_DONE and M10 reported-complete labels were reference errors, not implementation state. Actual baseline is 18 routes. M2 v4 implementation verified locally 02/12/2026; paired PR5 remains unmerged. See M2-V4-TASK.md for acceptance and exact verification. M3 rights registry, M5 basic RAG, M6 owner context, M7 hybrid; no future domain code is activated by this documentation update.
+
+CI continuation 04/12: repaired expired test-control identity in browser smoke (run46929548948 HTTP401). Final PR checks must refer to the repaired head; no stale CI result substitutes for it. See M2-V4-HANDOFF.

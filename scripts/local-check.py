@@ -68,6 +68,7 @@ def smoke():
     identity = 'http://localhost:8081'
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
         {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'], 'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'local identity admin')
+    admin_expires_at = (time.time() + admin['expires_in']) * 1000
     token = admin['access_token']
     base = identity+'/admin/realms/bandup'
     # SMTP/action links are generated and consumed solely inside this disposable stack.
@@ -83,7 +84,7 @@ def smoke():
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
@@ -102,6 +103,12 @@ def smoke():
             raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
     finally:
         if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
+    # The browser lifecycle can exceed the master's short access-token TTL.
+    # Acquire a fresh fixture-control token; do not lengthen identity security settings.
+    admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
+        {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'],
+         'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'renew test fixture control identity')
+    token = admin['access_token']
     expect(204, request('PUT', base, {'accessTokenLifespan':300}, token), 'restore normal test token TTL')
     def client(name, role=None):
         secret = secrets.token_urlsafe(24)
