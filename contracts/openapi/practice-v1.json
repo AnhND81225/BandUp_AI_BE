@@ -2328,7 +2328,10 @@
             "format": "uuid"
           },
           "policyVersion": {
-            "const": "writing-practice-v1"
+            "enum": [
+              "writing-practice-v1",
+              "exact-choice-v1"
+            ]
           },
           "writingAttemptId": {
             "anyOf": [

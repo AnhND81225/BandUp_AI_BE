@@ -59,6 +59,7 @@ def run(request,expect,compose,gateway,learner,other,writing_attempt):
     evaluation=wait(assessed,'objective assessment/projector')
     assert evaluation['feedback']['providerMode']=='DETERMINISTIC' and evaluation['feedback']['scoreEstimate'] is None
     expect(404,request('GET',gateway+'/api/v1/assessments/'+evaluation['id'],token=other),'M6 diagnostic assessment ownership')
+    plan=get('/profile/plans/'+plan['id'])
     command('/profile/plans/'+plan['id']+'/tasks/'+task['id']+'/complete',{'expectedVersion':plan['version']})
     next_plan=command('/profile/plans',{'minutes':15});assert next_plan['id']==plans[15]['id'] and next_plan['version']>plans[15]['version'];assert any(t['content']['type']=='TRANSFER' for t in next_plan['tasks'])
     # Re-deliver the already-committed result through its owning outbox in this disposable project only.

@@ -1,0 +1,86 @@
+{
+  "milestone": "M6",
+  "status": "IN_REVIEW",
+  "policy": "adaptive-v1",
+  "ownerApproval": "2026-12-04",
+  "branches": {
+    "be": "m6-adaptive",
+    "fe": "m6-adaptive"
+  },
+  "prs": {
+    "be": "https://github.com/AnhND81225/BandUp_AI_BE/pull/10",
+    "fe": "https://github.com/AnhND81225/BandUp_AI_FE/pull/9"
+  },
+  "localVerification": {
+    "backend": {
+      "command": "JAVA_HOME=<JDK21> ./mvnw -B verify",
+      "passed": true,
+      "tests": 90,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "frontend": {
+      "commands": [
+        "npm run lint",
+        "npm run build",
+        "npm run test:api",
+        "npm run test:admin",
+        "npm run test:legacy"
+      ],
+      "passed": true,
+      "tests": 32,
+      "api": 22,
+      "admin": 7,
+      "legacy": 3
+    },
+    "sourceScan": {
+      "tool": "Trivy0.76.2",
+      "beCritical": 0,
+      "feCritical": 0,
+      "beSecrets": 0,
+      "feSecrets": 0,
+      "secretEnvFilesExcluded": true
+    },
+    "npmProductionAudit": {
+      "vulnerabilities": 0
+    },
+    "existingMigrations": {
+      "checked": 10,
+      "changed": 0
+    },
+    "contracts": {
+      "command": "cd scripts/browser && npm run contracts",
+      "policy": "Required to pass on exact PR head; informational warnings reported in handoff.",
+      "passed": true,
+      "specifications": 10,
+      "informationalWarnings": 19
+    }
+  },
+  "integrationEvidence": {
+    "command": "python3 scripts/local-check.py --frontend",
+    "provider": "SIMULATED test profile only; objective grading DETERMINISTIC",
+    "location": "Final PR validation and owner workspace M6-RESULT.md; do not infer success from this command listing.",
+    "localFullStackPassed": true,
+    "browserM6Passed": true,
+    "signedWorkerContextPassed": true,
+    "databaseRestartPassed": true,
+    "kafkaReplayPassed": true,
+    "assistedAndSameDayMasteryDenied": true
+  },
+  "ciGate": "All checks must be green on the current exact paired PR heads before any merge. Final live check receipts are attached to PRs/owner handoff; no merge is performed.",
+  "boundaries": {
+    "paidCalls": false,
+    "secretEnvAccess": false,
+    "existingVolumesReset": false,
+    "merge": false,
+    "deployment": false,
+    "m7": false
+  },
+  "pendingReleaseGates": [
+    "Independent production corpus and objective blueprint review",
+    "Productive-writing scoring/coverage calibration",
+    "Final owner-supplied API keys and live integration",
+    "Owner review of auth, new migrations and experimental policy"
+  ]
+}

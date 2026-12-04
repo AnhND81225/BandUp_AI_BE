@@ -20,8 +20,8 @@ export async function m6({page,context,origin,content}){
  const saved=await context.request.patch(`${origin}/api/v1/practice/attempts/${a.id}/answers`,{headers:await (async()=>{const c=await (await context.request.get(`${origin}/api/v1/auth/csrf`)).json();return {[c.headerName]:c.token};})(),data:{answers:{q1:0},assisted:false,writing:"",expectedRevision:0}});assert.equal(saved.status(),200);
  await request(`/practice/attempts/${a.id}/submit`,"POST",{expectedRevision:1});
  await until(async()=>{const d=await request("/profile/dashboard");return d.skills.items.some(s=>s.id==="grammar.agreement"&&s.measurements.some(m=>m.evidenceCount>=2));},"fresh transfer projection");
- plan=await request(`/profile/plans/${plan.id}/tasks/${target.id}/complete`,"POST",{expectedVersion:plan.version});assert.equal(plan.tasks.find(t=>t.id===target.id).state,"COMPLETED");
- await page.goto(`${origin}/#my-progress`);await page.getByRole("heading",{name:"Skill Tree",exact:true}).waitFor();await page.getByText("Subject–verb agreement",{exact:true}).waitFor();
+ plan=await request(`/profile/plans/${plan.id}`);plan=await request(`/profile/plans/${plan.id}/tasks/${target.id}/complete`,"POST",{expectedVersion:plan.version});assert.equal(plan.tasks.find(t=>t.id===target.id).state,"COMPLETED");
+ await page.goto(`${origin}/#my-progress`);await page.getByRole("heading",{name:"Skill Tree",exact:true}).waitFor();await page.getByRole("heading",{name:"Agreement",exact:true}).waitFor();
  const d=await request("/profile/dashboard");assert.ok(d.skills.items.every(s=>s.measurements.every(m=>m.state!=="MASTERED")),"Same-day practice cannot bypass delayed mastery");
  await page.goto(`${origin}/#mistake-dna`);await page.getByRole("heading",{name:"Mistake DNA",exact:true}).waitFor();await page.getByRole("button").filter({hasText:"agreement"}).first().click();await page.getByRole("heading",{name:"Your evidence",exact:true}).waitFor();
  console.log("PASS M6 reviewed diagnostic blank/save/restore/immutable submit, correction→one transfer, objective Kafka/profile/plan completion, real UI skills/mistakes and no premature mastery");

@@ -10,7 +10,7 @@ Updated 04/12/2026. Current scope: M6 only; stop before merge/deploy/M7. This tr
 | M3 | Engineering accepted and merged; corpus review pending | BE PR6 merge878b2aa and FE PR6 merge d91d772 verified on main. Correct-head CI PASS.20 seed candidates still need real independent rights/content review; no auto-publication. |
 | M4 | Engineering accepted and merged | Paired PR7 merged BE f083a64 / FE9854675, correct-head CI green.39 BE +24 FE and full local browser acceptance. |
 | M5 | Engineering accepted and merged; live/quality gates pending | BE PR8 merge250acf64 / FE PR8 merge83c95519 verified on main, exact-head CI green.66 BE +28 FE and full local acceptance at M5. Owner now defers keys/live checks to final integration. Numeric scores remain disabled; corpus review/calibration gates retained. |
-| M6 | IN_PROGRESS | Owner approved adaptive-v1; new m6-adaptive branches. See M6-TASK.md. |
+| M6 | IN_REVIEW — owner checkpoint | New m6-adaptive branches; BE PR10 / FE PR9.90 BE +32 FE tests, real Chrome/Keycloak/PG/vector/Kafka acceptance and source Critical/secrets0 locally;10 existing migrations unchanged. See M6-HANDOFF.md and verification-m6.json; current exact-head CI and final full-stack receipts are attached to paired PRs/owner handoff. Production corpus/writing calibration/live keys remain release gates. Stop before merge/deploy/M7. |
 | M7 | TODO | Advanced ingestion, hybrid retrieval, reindex/evaluation and controlled generation. |
 | M8 | TODO | Complete learning-screen integration and cutover. |
 | M9 | TODO | Actual staging, SMTP/provider configuration, registry/image scans, monitoring, restore and release rehearsal. |

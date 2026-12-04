@@ -34,3 +34,9 @@ CREATE TRIGGER immutable_assigned_task BEFORE UPDATE OR DELETE ON plan_task FOR 
 
 CREATE TABLE correction_evidence(check_id uuid PRIMARY KEY,owner_id varchar(255) NOT NULL,body jsonb NOT NULL,state varchar(20) NOT NULL DEFAULT 'PENDING',created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX pending_owned_corrections ON correction_evidence(owner_id,state);
+
+ALTER TABLE learning_plan ADD COLUMN needs_refresh boolean NOT NULL DEFAULT false;
+ALTER TABLE learning_plan ADD COLUMN refresh_after timestamptz NOT NULL DEFAULT now();
+CREATE FUNCTION request_future_plan_refresh() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE learning_plan SET needs_refresh=true,refresh_after=now() WHERE owner_id=NEW.owner_id AND study_date>=(now() AT TIME ZONE timezone)::date; RETURN NEW; END $$;
+CREATE TRIGGER replan_after_projection AFTER INSERT OR UPDATE ON projection_checkpoint FOR EACH ROW EXECUTE FUNCTION request_future_plan_refresh();
+CREATE TRIGGER replan_after_preferences AFTER UPDATE ON learner_preference FOR EACH ROW EXECUTE FUNCTION request_future_plan_refresh();

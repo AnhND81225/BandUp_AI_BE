@@ -1470,6 +1470,9 @@
           },
           "completedTasks": {
             "type": "integer"
+          },
+          "refreshPending": {
+            "type": "boolean"
           }
         },
         "required": [

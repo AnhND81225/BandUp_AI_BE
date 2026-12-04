@@ -21,7 +21,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-@SpringBootTest(properties={"bandup.consumer.enabled=false","bandup.security.issuer=https://identity.example","bandup.security.jwk-set-uri=https://identity.example/jwks"})
+@SpringBootTest(properties={"bandup.consumer.enabled=false","bandup.planner.enabled=false","bandup.security.issuer=https://identity.example","bandup.security.jwk-set-uri=https://identity.example/jwks"})
 @AutoConfigureMockMvc @Testcontainers
 class AdaptiveIntegrationTest {
  @Container @ServiceConnection static PostgreSQLContainer postgres=new PostgreSQLContainer("postgres:17.12-alpine");
@@ -52,6 +52,7 @@ class AdaptiveIntegrationTest {
  @Test void supersessionRemovesOldOccurrencesAndStaleRevisionNeverReappears(){
   UUID attempt=UUID.randomUUID();var first=result(UUID.randomUUID(),attempt,1,Instant.now().minusSeconds(100),"a",false,false,true);apply(first);
   var replacement=result(UUID.randomUUID(),attempt,2,Instant.now(),"a",true,false,true);apply(replacement);assertEquals("WITHDRAWN",s.db.sql("SELECT state FROM mistake").query(String.class).single());assertEquals(1L,s.db.sql("SELECT count(*) FROM assessment_evidence WHERE active").query(Long.class).single());assertFalse(consumer.accept(s.json(event(first)),"alice"));assertEquals(2,count("assessment_evidence"));
+  UUID check=UUID.randomUUID();String finding=s.json.valueToTree(first.get("feedback")).path("findings").get(0).path("id").asString();var step=Map.<String,Object>of("id",check.toString(),"ownerId","alice","attemptId",attempt.toString(),"assessmentId",first.get("id"),"findingId",finding,"passed",true,"state","COMPLETED");var correction=Map.<String,Object>of("eventId",UUID.randomUUID(),"type","correction.completed","schemaVersion",1,"occurredAt",Instant.now().toString(),"ownerId","alice","aggregateId",attempt.toString(),"aggregateRevision",1,"correlationId",check,"payload",Map.of("checkId",check.toString(),"assessmentId",first.get("id"),"findingId",finding));assertTrue(projection.correction(correction,step));assertEquals("SUPERSEDED",s.db.sql("SELECT state FROM correction_evidence").query(String.class).single());assertEquals(0,count("transfer_request"));
  }
  @Test void assistedProvisionalAndRepeatedPromptNeverEstablishMastery(){
   Instant start=Instant.now().minus(Duration.ofDays(6));for(int n=0;n<4;n++)apply(result(UUID.randomUUID(),UUID.randomUUID(),1,start.plus(Duration.ofDays(n)),"same",true,false,true));
@@ -79,6 +80,7 @@ class AdaptiveIntegrationTest {
   when(http.get(contains("/projection?"))).thenReturn(r);long until=System.nanoTime()+Duration.ofSeconds(20).toNanos();while(count("processed_events")==0&&System.nanoTime()<until)consumer.poll();consumer.poll();assertEquals(1,count("processed_events"));assertEquals(1,count("assessment_evidence"));
  }
  @Test void noDataOwnershipManualMasteryAndContextBindingAreEnforced()throws Exception{
+  mvc.perform(get("/api/v1/profile/plans/today?minutes=999").with(learner("new"))).andExpect(status().is(422));
   mvc.perform(get("/api/v1/profile/dashboard").with(learner("new"))).andExpect(status().isOk()).andExpect(jsonPath("$.skills.items").isEmpty()).andExpect(jsonPath("$.projection.status").value("NO_EVIDENCE"));
   mvc.perform(get("/api/v1/profile/mistakes/"+UUID.randomUUID()).with(learner("other"))).andExpect(status().isNotFound());
   mvc.perform(post("/api/v1/profile/skills/grammar.agreement/mastery").with(learner("alice"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MASTERY_EVIDENCE_INSUFFICIENT"));
@@ -123,6 +125,10 @@ class AdaptiveIntegrationTest {
 
  @Test void existingBaselineSelectsTransferRatherThanRepeatingDiagnostic(){
   apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"diagnostic-used",false,false,true));var diagnostic=Map.<String,Object>of("id",UUID.randomUUID(),"versionId",UUID.randomUUID(),"revision",1,"contentHash","new-diagnostic","type","DIAGNOSTIC","skillId","grammar.agreement","title","Synthetic repeat diagnostic","minutes",15,"difficulty","A2","prerequisites",List.of());var transfer=new HashMap<>(diagnostic);transfer.put("type","TRANSFER");transfer.put("id",UUID.randomUUID());transfer.put("versionId",UUID.randomUUID());transfer.put("contentHash","new-transfer");transfer.put("minutes",5);when(http.get(contains("/internal/content/plan-bank"))).thenReturn(Map.of("items",List.of(diagnostic,transfer),"skills",List.of()));var p=planner.create("alice",UUID.randomUUID(),15);assertEquals(1,s.json.valueToTree(p.get("tasks")).size());assertEquals("TRANSFER",s.json.valueToTree(p.get("tasks")).get(0).path("content").path("type").asString());
+ }
+
+ @Test void projectionAutomaticallyRefreshesFutureTasksWithoutClientRegeneration(){
+  var diagnostic=Map.<String,Object>of("id",UUID.randomUUID(),"versionId",UUID.randomUUID(),"revision",1,"contentHash","diagnostic","type","DIAGNOSTIC","skillId","grammar.agreement","title","Synthetic diagnostic","minutes",15,"difficulty","A2","prerequisites",List.of());var transfer=new HashMap<>(diagnostic);transfer.put("id",UUID.randomUUID());transfer.put("versionId",UUID.randomUUID());transfer.put("contentHash","transfer");transfer.put("type","TRANSFER");transfer.put("minutes",5);when(http.get(contains("/internal/content/plan-bank"))).thenReturn(Map.of("items",List.of(diagnostic,transfer),"skills",List.of()));var before=planner.create("alice",UUID.randomUUID(),15);apply(result(UUID.randomUUID(),UUID.randomUUID(),1,Instant.now(),"new-baseline",false,false,true));assertTrue(s.db.sql("SELECT needs_refresh FROM learning_plan WHERE id=:id").param("id",UUID.fromString(before.get("id").toString())).query(Boolean.class).single());planner.refresh();var after=planner.read("alice",UUID.fromString(before.get("id").toString()));assertEquals("TRANSFER",s.json.valueToTree(after.get("tasks")).get(0).path("content").path("type").asString());assertFalse((Boolean)after.get("refreshPending"));assertTrue(((Number)after.get("version")).longValue()>((Number)before.get("version")).longValue());
  }
 
 }
