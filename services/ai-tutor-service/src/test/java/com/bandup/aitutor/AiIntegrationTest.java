@@ -1,11 +1,18 @@
 package com.bandup.aitutor;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
@@ -13,89 +20,527 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-@SpringBootTest(properties={"AI_PROVIDER=fake","OPENAI_TEXT_MODEL=test-text-v1","bandup.ai.worker.enabled=false","bandup.security.issuer=https://identity.example","bandup.security.jwk-set-uri=https://identity.example/jwks"})
-@ActiveProfiles("test") @AutoConfigureMockMvc @Testcontainers
+
+@SpringBootTest(
+    properties = {
+      "AI_PROVIDER=fake",
+      "OPENAI_TEXT_MODEL=test-text-v1",
+      "bandup.ai.worker.enabled=false",
+      "bandup.security.issuer=https://identity.example",
+      "bandup.security.jwk-set-uri=https://identity.example/jwks"
+    })
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@Testcontainers
 class AiIntegrationTest {
- @Container @ServiceConnection static PostgreSQLContainer postgres=new PostgreSQLContainer("postgres:17.12-alpine");
- @Autowired AiStore s;@Autowired UsageLedger ledger;@Autowired AiEngine engine;@Autowired AiController controller;@org.springframework.test.context.bean.override.mockito.MockitoSpyBean LocalProvider provider;@Autowired MockMvc mvc;
- @MockitoBean ServiceHttp http;
- final UUID attempt=UUID.randomUUID(),content=UUID.randomUUID(),version=UUID.randomUUID(),chunk=UUID.randomUUID(),doc=UUID.randomUUID(),retrieval=UUID.randomUUID();
- Map<String,Object> snapshot;
- @BeforeEach void fixture(){
-  s.db.sql("TRUNCATE coach_message,coach_thread,ai_job,ai_command,ai_call_usage,ai_quota_reservation,embedding_call,admin_audit_event,ai_rate_card,ai_quota_policy CASCADE").update();
-  for(String[] scope:new String[][]{{"GLOBAL","*"},{"PLAN","DEFAULT"},{"PLAN","SYSTEM_INGEST"}})s.db.sql("INSERT INTO ai_quota_policy(id,scope,scope_key,enabled,max_requests,max_tokens,max_input_tokens,max_output_tokens,max_concurrent) VALUES(:id,:scope,:key,true,1000,10000000,100000,2048,5)").param("id",scope[0].equals("GLOBAL")?UUID.fromString("00000000-0000-0000-0000-000000000001"):UUID.randomUUID()).param("scope",scope[0]).param("key",scope[1]).update();
-  snapshot=new HashMap<>(Map.of("id",attempt.toString(),"ownerId","alice","revision",2,"state","SUBMITTED","contentId",content.toString(),"contentVersionId",version.toString(),"skillId","writing.task2","track","Academic","contentType","WRITING_TASK_2","mode","GUIDED"));snapshot.put("text","😀 Many student goes to university.");
-  when(http.get(contains("/internal/practice/attempts/"))).thenReturn(snapshot);
-  when(http.get(contains("/internal/content/items/"))).thenReturn(Map.of("versionId",version.toString(),"skillId","writing.task2","objective","Subject verb agreement","language","en","prompt","Synthetic owned writing task"));
-  when(http.call(eq("POST"),contains("/retrieval"),any())).thenReturn(Map.of("status","FOUND","retrievalId",retrieval.toString(),"hits",List.of(Map.of("chunkId",chunk.toString(),"documentVersionId",doc.toString(),"text","Plural subjects take matching verbs.","label","Synthetic agreement","attribution","Test-only source"))));
-  when(http.call(eq("POST"),contains("/retrieval/verify"),any())).thenReturn(Map.of("valid",true));
- }
- UUID enqueue(){UUID id=UUID.randomUUID();controller.enqueue(id,"alice",attempt,null,"ASSESSMENT",Map.of("submittedRevision",2,"rubricVersion","writing-task2-v1"));return id;}
- @Test void groundedFeedbackPersistsWithValidUtf16EvidenceAndNullUncalibratedScores(){
-  UUID id=enqueue();assertTrue(engine.runOne());var job=s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id",Map.of("id",id));assertEquals("COMPLETED",job.get("state"));var result=s.json.valueToTree(job.get("result"));assertTrue(result.get("scoreEstimate").isNull());assertEquals("SIMULATED",result.get("providerMode").asString());assertEquals("student goes",result.get("findings").get(0).get("quote").asString());assertEquals(8,result.get("findings").get(0).get("start").asInt());assertEquals(2L,s.db.sql("SELECT count(*) FROM ai_call_usage WHERE usage_quality='SIMULATED'").query(Long.class).single());verify(http).call(eq("POST"),contains("/retrieval/verify"),any());
- }
- @Test void noContextAndRevocationNeverBecomeSuccessfulFeedback(){
-  when(http.call(eq("POST"),endsWith("/retrieval"),any())).thenReturn(Map.of("status","NO_CONTEXT","hits",List.of()));UUID first=enqueue();engine.runOne();assertEquals("RAG_NO_CONTEXT",s.db.sql("SELECT error_code FROM ai_job WHERE id=:id").param("id",first).query(String.class).single());assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage WHERE feature='ASSESSMENT'").query(Long.class).single());
-  fixture();when(http.call(eq("POST"),endsWith("/retrieval/verify"),any())).thenThrow(AiStore.error(422,"RAG_CITATION_INVALID","Source revoked during response."));UUID next=enqueue();engine.runOne();assertEquals("REVIEW_NEEDED",s.db.sql("SELECT state FROM ai_job WHERE id=:id").param("id",next).query(String.class).single());assertEquals(2L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
- }
- @Test void exactEvidenceUnknownCriteriaInvalidBandsAndMissingCitationAreRejected(){
-  var input=Map.of("rubric",List.of("TASK_RESPONSE","COHERENCE_COHESION","LEXICAL_RESOURCE","GRAMMATICAL_RANGE_ACCURACY"),"essay",snapshot.get("text"),"skillId","writing.task2","hits",List.of(Map.of("chunkId",chunk,"documentVersionId",doc,"text","Rule")));
-  var body=provider.generate("",s.json(input),"test",2048).body();var hits=List.<Map<String,Object>>of(Map.of("chunkId",chunk.toString(),"documentVersionId",doc.toString(),"text","Rule","label","Rule"));var rubric=List.of("TASK_RESPONSE","COHERENCE_COHESION","LEXICAL_RESOURCE","GRAMMATICAL_RANGE_ACCURACY");
-  body.findings.getFirst().start=0;assertThrows(ProviderFailure.class,()->AiEngine.validate(body,snapshot,rubric,hits));body.findings.clear();body.criteria.getFirst().score=Optional.of(Double.NaN);assertThrows(ProviderFailure.class,()->AiEngine.validate(body,snapshot,rubric,hits));body.criteria.getFirst().score=Optional.empty();body.citations.getFirst().chunkId=UUID.randomUUID();assertThrows(ProviderFailure.class,()->AiEngine.validate(body,snapshot,rubric,hits));
- }
- @Test void concurrentAdmissionMostRestrictivePolicyAndUnknownUsageAreConservative()throws Exception{
-  s.db.sql("UPDATE ai_quota_policy SET max_requests=1,max_concurrent=1 WHERE scope='GLOBAL'").update();try(var pool=Executors.newFixedThreadPool(2)){var gate=new CountDownLatch(1);var a=pool.submit(()->reserveAfter(gate));var b=pool.submit(()->reserveAfter(gate));gate.countDown();assertEquals(1,a.get()+b.get());}
-  UUID id=s.db.sql("SELECT id FROM ai_quota_reservation").query(UUID.class).single();ledger.settle(id,null,"AI_CALL_OUTCOME_UNKNOWN",25);assertEquals("UNKNOWN",s.db.sql("SELECT state FROM ai_quota_reservation").query(String.class).single());assertNull(s.db.sql("SELECT input_tokens FROM ai_call_usage").query(Long.class).optional().orElse(null));
-  s.db.sql("UPDATE ai_quota_policy SET max_requests=100 WHERE scope='GLOBAL'").update();s.db.sql("UPDATE ai_quota_reservation SET day_utc=current_date-1").update();assertThrows(DomainProblem.class,()->ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",10,10,"TEXT"));
- }
- int reserveAfter(CountDownLatch gate)throws Exception{gate.await();try{ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",10,10,"TEXT");return 1;}catch(DomainProblem ex){assertEquals(429,ex.getStatusCode().value());return 0;}}
- @Test void usageSubsetsNotDoubleCountedAndNewFeaturePolicyCountsPriorCalls(){
-  var reservation=ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",100,100,"TEXT");ledger.settle(reservation.id(),new AiProvider.Usage(100L,50L,20L,10L,"test-response",false),"COMPLETED",12);ledger.settle(reservation.id(),new AiProvider.Usage(999L,999L,0L,0L,"test-duplicate",false),"COMPLETED",15);assertEquals(150L,s.db.sql("SELECT actual_tokens FROM ai_quota_reservation").query(Long.class).single());
-  s.db.sql("INSERT INTO ai_quota_policy(id,scope,scope_key,enabled,max_requests,max_tokens,max_input_tokens,max_output_tokens,max_concurrent) VALUES(:id,'FEATURE','COACH',true,1,1000000,10000,100,5)").param("id",UUID.randomUUID()).update();assertThrows(DomainProblem.class,()->ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",10,10,"TEXT"));
- }
- @Test void quotaAndPauseDenyBeforeAnyProviderCallAndCostStaysUnknownWithoutRateCard(){
-  s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();UUID job=enqueue();engine.runOne();assertEquals("AI_EMERGENCY_PAUSED",s.db.sql("SELECT error_code FROM ai_job WHERE id=:id").param("id",job).query(String.class).single());assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
-  s.db.sql("UPDATE ai_quota_policy SET enabled=true,spend_usd=1 WHERE scope='GLOBAL'").update();assertThrows(DomainProblem.class,()->ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",10,10,"TEXT"));assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
- }
- @Test void ownedHistoryAndFineAdminRolesDenyCrossAccountAndPrivilegeEscalation()throws Exception{
-  UUID thread=UUID.randomUUID();s.db.sql("INSERT INTO coach_thread(id,owner_id,attempt_id,kind) VALUES(:id,'alice',:attempt,'COACH')").param("id",thread).param("attempt",attempt).update();
-  mvc.perform(get("/api/v1/ai/coach/threads/"+thread)).andExpect(status().isUnauthorized());mvc.perform(get("/api/v1/ai/coach/threads/"+thread).with(jwt().jwt(j->j.subject("bob")).authorities(new SimpleGrantedAuthority("ROLE_LEARNER")))).andExpect(status().isNotFound());
-  mvc.perform(get("/api/v1/admin/ai/jobs").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_LEARNER")))).andExpect(status().isForbidden());
-  mvc.perform(post("/api/v1/admin/ai/emergency-pause").with(jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"))).header("Idempotency-Key",UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":0,\"reason\":\"Viewer cannot pause\"}")).andExpect(status().isForbidden());
-  mvc.perform(get("/api/v1/admin/ai/jobs").with(jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER")))).andExpect(status().isOk()).andExpect(content().string("[]"));
-  mvc.perform(post("/internal/ai/embeddings").with(jwt().jwt(j->j.claim("azp","bandup-bff")).authorities(new SimpleGrantedAuthority("PERM_EMBED_INGEST"))).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
- }
- @Test void queuedCancelIsIdempotentAndExpiredLeaseDoesNotRepeatProviderCall()throws Exception{
-  UUID id=enqueue(),key=UUID.randomUUID();String path="/api/v1/admin/ai/jobs/"+id+"/cancel";String body="{\"expectedVersion\":0,\"reason\":\"Test cancellation\"}";
-  for(int n=0;n<2;n++)mvc.perform(post(path).with(jwt().jwt(j->j.subject("operator")).authorities(new SimpleGrantedAuthority("PERM_AI_OPERATOR"))).header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("CANCELLED"));
-  assertFalse(engine.runOne());assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());UUID unknown=enqueue();s.db.sql("UPDATE ai_job SET state='RUNNING',lease_until=now()-interval '1 second' WHERE id=:id").param("id",unknown).update();assertFalse(engine.runOne());assertEquals("REVIEW_NEEDED",s.db.sql("SELECT state FROM ai_job WHERE id=:id").param("id",unknown).query(String.class).single());assertEquals(1L,s.db.sql("SELECT count(*) FROM admin_audit_event").query(Long.class).single());
- }
- @Test void usageSummaryTimeseriesAndLedgerAgreeWithNullableFilters()throws Exception{
-  var reservation=ledger.reserve(UUID.randomUUID(),"alice","COACH","test-text-v1",100,100,"TEXT");ledger.settle(reservation.id(),new AiProvider.Usage(100L,50L,20L,10L,"native-usage-fixture",false),"COMPLETED",12);
-  var viewer=jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"));
-  mvc.perform(get("/api/v1/admin/ai/usage/summary").with(viewer)).andExpect(status().isOk()).andExpect(jsonPath("$.requests").value(1)).andExpect(jsonPath("$.inputTokens").value(100)).andExpect(jsonPath("$.estimatedCostUsd").isEmpty());
-  mvc.perform(get("/api/v1/admin/ai/usage/timeseries").with(viewer)).andExpect(status().isOk()).andExpect(jsonPath("$[0].requests").value(1));
-  mvc.perform(get("/api/v1/admin/ai/usage/calls").with(viewer)).andExpect(status().isOk()).andExpect(jsonPath("$[0].input_tokens").value(100)).andExpect(jsonPath("$[0].owner_id").doesNotExist());
- }
+  @Container @ServiceConnection
+  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12-alpine");
 
- @Test void deniedEmbeddingCanResumeWithoutDoubleCallingAndFakeProviderRejectsProduction(){
-  String text="Synthetic reviewed chunk.";String fingerprint=AiStore.hash(AiStore.hash(text)+":curated-v1:text-embedding-3-small:1536");s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();assertThrows(DomainProblem.class,()->controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small")));assertEquals(0L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
-  s.db.sql("UPDATE ai_quota_policy SET enabled=true WHERE scope='GLOBAL'").update();var first=controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small"));var repeated=controller.embed(new AiController.Embedding(UUID.randomUUID(),fingerprint,text,"text-embedding-3-small"));assertEquals(first.get("callId").toString(),repeated.get("callId").toString());assertEquals(1L,s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
-  var environment=new org.springframework.mock.env.MockEnvironment();environment.setActiveProfiles("test","production");assertThrows(IllegalStateException.class,()->new LocalProvider(environment,s.json));
- }
+  @Autowired AiStore s;
+  @Autowired UsageLedger ledger;
+  @Autowired AiEngine engine;
+  @Autowired AiController controller;
+  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean LocalProvider provider;
+  @Autowired MockMvc mvc;
+  @MockitoBean ServiceHttp http;
+  final UUID attempt = UUID.randomUUID(),
+      content = UUID.randomUUID(),
+      version = UUID.randomUUID(),
+      chunk = UUID.randomUUID(),
+      doc = UUID.randomUUID(),
+      retrieval = UUID.randomUUID();
+  Map<String, Object> snapshot;
 
- @Test void ownerContextAddsOnlyTaxonomyToSharedQueryAndStaleContextDegradesExplicitly(){
-  UUID id=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenReturn(Map.of("jobId",id.toString(),"attemptId",attempt.toString(),"selectedSkillId","writing.task2","mistakes",List.of(Map.of("skillId","grammar.agreement","patternKey","agreement","state","REPAIRING")),"projection",Map.of("status","CURRENT_AS_OF","revision",2)));
-  controller.enqueue(id,"alice",attempt,null,"COACH",Map.of("question","Explain the agreement rule"));assertTrue(engine.runOne());var result=s.json.readTree(s.db.sql("SELECT result::text FROM ai_job WHERE id=:id").param("id",id).query(String.class).single());assertEquals("CURRENT_AS_OF",result.path("learnerContextNotice").asString());var query=org.mockito.ArgumentCaptor.forClass(String.class);verify(provider).embed(query.capture(),anyString());assertTrue(query.getValue().contains("grammar.agreement"));assertFalse(query.getValue().contains("alice"));assertFalse(query.getValue().contains("student goes"));
-  UUID stale=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenThrow(AiStore.error(503,"SERVICE_TEMPORARILY_UNAVAILABLE","Synthetic profile outage"));controller.enqueue(stale,"alice",attempt,null,"COACH",Map.of("question","Explain the agreement rule"));assertTrue(engine.runOne());assertEquals("PROFILE_CONTEXT_UNAVAILABLE",s.json.readTree(s.db.sql("SELECT result::text FROM ai_job WHERE id=:id").param("id",stale).query(String.class).single()).path("learnerContextNotice").asString());
- }
- @Test void mismatchedContextNeverCallsTextProvider(){
-  UUID id=UUID.randomUUID();when(http.get(contains("/internal/profile/learner-context"))).thenReturn(Map.of("jobId",UUID.randomUUID().toString(),"attemptId",attempt.toString(),"selectedSkillId","writing.task2"));controller.enqueue(id,"alice",attempt,null,"COACH",Map.of("question","Explain"));assertTrue(engine.runOne());assertEquals("ACCESS_DENIED",s.db.sql("SELECT error_code FROM ai_job WHERE id=:id").param("id",id).query(String.class).single());verify(provider,never()).generate(anyString(),anyString(),anyString(),anyInt());
- }
+  @BeforeEach
+  void fixture() {
+    s.db
+        .sql(
+            "TRUNCATE coach_message,coach_thread,ai_job,ai_command,ai_call_usage,ai_quota_reservation,embedding_call,admin_audit_event,ai_rate_card,ai_quota_policy CASCADE")
+        .update();
+    for (String[] scope :
+        new String[][] {{"GLOBAL", "*"}, {"PLAN", "DEFAULT"}, {"PLAN", "SYSTEM_INGEST"}})
+      s.db
+          .sql(
+              "INSERT INTO ai_quota_policy(id,scope,scope_key,enabled,max_requests,max_tokens,max_input_tokens,max_output_tokens,max_concurrent) VALUES(:id,:scope,:key,true,1000,10000000,100000,2048,5)")
+          .param(
+              "id",
+              scope[0].equals("GLOBAL")
+                  ? UUID.fromString("00000000-0000-0000-0000-000000000001")
+                  : UUID.randomUUID())
+          .param("scope", scope[0])
+          .param("key", scope[1])
+          .update();
+    snapshot =
+        new HashMap<>(
+            Map.of(
+                "id",
+                attempt.toString(),
+                "ownerId",
+                "alice",
+                "revision",
+                2,
+                "state",
+                "SUBMITTED",
+                "contentId",
+                content.toString(),
+                "contentVersionId",
+                version.toString(),
+                "skillId",
+                "writing.task2",
+                "track",
+                "Academic",
+                "contentType",
+                "WRITING_TASK_2",
+                "mode",
+                "GUIDED"));
+    snapshot.put("text", "😀 Many student goes to university.");
+    when(http.get(contains("/internal/practice/attempts/"))).thenReturn(snapshot);
+    when(http.get(contains("/internal/content/items/")))
+        .thenReturn(
+            Map.of(
+                "versionId",
+                version.toString(),
+                "skillId",
+                "writing.task2",
+                "objective",
+                "Subject verb agreement",
+                "language",
+                "en",
+                "prompt",
+                "Synthetic owned writing task"));
+    when(http.call(eq("POST"), contains("/retrieval"), any()))
+        .thenReturn(
+            Map.of(
+                "status",
+                "FOUND",
+                "retrievalId",
+                retrieval.toString(),
+                "hits",
+                List.of(
+                    Map.of(
+                        "chunkId",
+                        chunk.toString(),
+                        "documentVersionId",
+                        doc.toString(),
+                        "text",
+                        "Plural subjects take matching verbs.",
+                        "label",
+                        "Synthetic agreement",
+                        "attribution",
+                        "Test-only source"))));
+    when(http.call(eq("POST"), contains("/retrieval/verify"), any()))
+        .thenReturn(Map.of("valid", true));
+  }
 
+  UUID enqueue() {
+    UUID id = UUID.randomUUID();
+    controller.enqueue(
+        id,
+        "alice",
+        attempt,
+        null,
+        "ASSESSMENT",
+        Map.of("submittedRevision", 2, "rubricVersion", "writing-task2-v1"));
+    return id;
+  }
+
+  @Test
+  void groundedFeedbackPersistsWithValidUtf16EvidenceAndNullUncalibratedScores() {
+    UUID id = enqueue();
+    assertTrue(engine.runOne());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("COMPLETED", job.get("state"));
+    var result = s.json.valueToTree(job.get("result"));
+    assertTrue(result.get("scoreEstimate").isNull());
+    assertEquals("SIMULATED", result.get("providerMode").asString());
+    assertEquals("student goes", result.get("findings").get(0).get("quote").asString());
+    assertEquals(8, result.get("findings").get(0).get("start").asInt());
+    assertEquals(
+        2L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE usage_quality='SIMULATED'")
+            .query(Long.class)
+            .single());
+    verify(http).call(eq("POST"), contains("/retrieval/verify"), any());
+  }
+
+  @Test
+  void noContextAndRevocationNeverBecomeSuccessfulFeedback() {
+    when(http.call(eq("POST"), endsWith("/retrieval"), any()))
+        .thenReturn(Map.of("status", "NO_CONTEXT", "hits", List.of()));
+    UUID first = enqueue();
+    engine.runOne();
+    assertEquals(
+        "RAG_NO_CONTEXT",
+        s.db
+            .sql("SELECT error_code FROM ai_job WHERE id=:id")
+            .param("id", first)
+            .query(String.class)
+            .single());
+    assertEquals(
+        0L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE feature='ASSESSMENT'")
+            .query(Long.class)
+            .single());
+    fixture();
+    when(http.call(eq("POST"), endsWith("/retrieval/verify"), any()))
+        .thenThrow(AiStore.error(422, "RAG_CITATION_INVALID", "Source revoked during response."));
+    UUID next = enqueue();
+    engine.runOne();
+    assertEquals(
+        "REVIEW_NEEDED",
+        s.db
+            .sql("SELECT state FROM ai_job WHERE id=:id")
+            .param("id", next)
+            .query(String.class)
+            .single());
+    assertEquals(2L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+  }
+
+  @Test
+  void exactEvidenceUnknownCriteriaInvalidBandsAndMissingCitationAreRejected() {
+    var input =
+        Map.of(
+            "rubric",
+            List.of(
+                "TASK_RESPONSE",
+                "COHERENCE_COHESION",
+                "LEXICAL_RESOURCE",
+                "GRAMMATICAL_RANGE_ACCURACY"),
+            "essay",
+            snapshot.get("text"),
+            "skillId",
+            "writing.task2",
+            "hits",
+            List.of(Map.of("chunkId", chunk, "documentVersionId", doc, "text", "Rule")));
+    var body = provider.generate("", s.json(input), "test", 2048).body();
+    var hits =
+        List.<Map<String, Object>>of(
+            Map.of(
+                "chunkId",
+                chunk.toString(),
+                "documentVersionId",
+                doc.toString(),
+                "text",
+                "Rule",
+                "label",
+                "Rule"));
+    var rubric =
+        List.of(
+            "TASK_RESPONSE",
+            "COHERENCE_COHESION",
+            "LEXICAL_RESOURCE",
+            "GRAMMATICAL_RANGE_ACCURACY");
+    body.findings.getFirst().start = 0;
+    assertThrows(ProviderFailure.class, () -> AiEngine.validate(body, snapshot, rubric, hits));
+    body.findings.clear();
+    body.criteria.getFirst().score = Optional.of(Double.NaN);
+    assertThrows(ProviderFailure.class, () -> AiEngine.validate(body, snapshot, rubric, hits));
+    body.criteria.getFirst().score = Optional.empty();
+    body.citations.getFirst().chunkId = UUID.randomUUID();
+    assertThrows(ProviderFailure.class, () -> AiEngine.validate(body, snapshot, rubric, hits));
+  }
+
+  @Test
+  void concurrentAdmissionMostRestrictivePolicyAndUnknownUsageAreConservative() throws Exception {
+    s.db
+        .sql("UPDATE ai_quota_policy SET max_requests=1,max_concurrent=1 WHERE scope='GLOBAL'")
+        .update();
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var gate = new CountDownLatch(1);
+      var a = pool.submit(() -> reserveAfter(gate));
+      var b = pool.submit(() -> reserveAfter(gate));
+      gate.countDown();
+      assertEquals(1, a.get() + b.get());
+    }
+    UUID id = s.db.sql("SELECT id FROM ai_quota_reservation").query(UUID.class).single();
+    ledger.settle(id, null, "AI_CALL_OUTCOME_UNKNOWN", 25);
+    assertEquals(
+        "UNKNOWN", s.db.sql("SELECT state FROM ai_quota_reservation").query(String.class).single());
+    assertNull(
+        s.db
+            .sql("SELECT input_tokens FROM ai_call_usage")
+            .query(Long.class)
+            .optional()
+            .orElse(null));
+    s.db.sql("UPDATE ai_quota_policy SET max_requests=100 WHERE scope='GLOBAL'").update();
+    s.db.sql("UPDATE ai_quota_reservation SET day_utc=current_date-1").update();
+    assertThrows(
+        DomainProblem.class,
+        () -> ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 10, 10, "TEXT"));
+  }
+
+  int reserveAfter(CountDownLatch gate) throws Exception {
+    gate.await();
+    try {
+      ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 10, 10, "TEXT");
+      return 1;
+    } catch (DomainProblem ex) {
+      assertEquals(429, ex.getStatusCode().value());
+      return 0;
+    }
+  }
+
+  @Test
+  void usageSubsetsNotDoubleCountedAndNewFeaturePolicyCountsPriorCalls() {
+    var reservation =
+        ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 100, 100, "TEXT");
+    ledger.settle(
+        reservation.id(),
+        new AiProvider.Usage(100L, 50L, 20L, 10L, "test-response", false),
+        "COMPLETED",
+        12);
+    ledger.settle(
+        reservation.id(),
+        new AiProvider.Usage(999L, 999L, 0L, 0L, "test-duplicate", false),
+        "COMPLETED",
+        15);
+    assertEquals(
+        150L,
+        s.db.sql("SELECT actual_tokens FROM ai_quota_reservation").query(Long.class).single());
+    s.db
+        .sql(
+            "INSERT INTO ai_quota_policy(id,scope,scope_key,enabled,max_requests,max_tokens,max_input_tokens,max_output_tokens,max_concurrent) VALUES(:id,'FEATURE','COACH',true,1,1000000,10000,100,5)")
+        .param("id", UUID.randomUUID())
+        .update();
+    assertThrows(
+        DomainProblem.class,
+        () -> ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 10, 10, "TEXT"));
+  }
+
+  @Test
+  void quotaAndPauseDenyBeforeAnyProviderCallAndCostStaysUnknownWithoutRateCard() {
+    s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();
+    UUID job = enqueue();
+    engine.runOne();
+    assertEquals(
+        "AI_EMERGENCY_PAUSED",
+        s.db
+            .sql("SELECT error_code FROM ai_job WHERE id=:id")
+            .param("id", job)
+            .query(String.class)
+            .single());
+    assertEquals(0L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+    s.db.sql("UPDATE ai_quota_policy SET enabled=true,spend_usd=1 WHERE scope='GLOBAL'").update();
+    assertThrows(
+        DomainProblem.class,
+        () -> ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 10, 10, "TEXT"));
+    assertEquals(0L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+  }
+
+  @Test
+  void ownedHistoryAndFineAdminRolesDenyCrossAccountAndPrivilegeEscalation() throws Exception {
+    UUID thread = UUID.randomUUID();
+    s.db
+        .sql(
+            "INSERT INTO coach_thread(id,owner_id,attempt_id,kind) VALUES(:id,'alice',:attempt,'COACH')")
+        .param("id", thread)
+        .param("attempt", attempt)
+        .update();
+    mvc.perform(get("/api/v1/ai/coach/threads/" + thread)).andExpect(status().isUnauthorized());
+    mvc.perform(
+            get("/api/v1/ai/coach/threads/" + thread)
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("bob"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_LEARNER"))))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            get("/api/v1/admin/ai/jobs")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_LEARNER"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/v1/admin/ai/emergency-pause")
+                .with(jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER")))
+                .header("Idempotency-Key", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":0,\"reason\":\"Viewer cannot pause\"}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            get("/api/v1/admin/ai/jobs")
+                .with(jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"))))
+        .andExpect(status().isOk())
+        .andExpect(content().string("[]"));
+    mvc.perform(
+            post("/internal/ai/embeddings")
+                .with(
+                    jwt()
+                        .jwt(j -> j.claim("azp", "bandup-bff"))
+                        .authorities(new SimpleGrantedAuthority("PERM_EMBED_INGEST")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void queuedCancelIsIdempotentAndExpiredLeaseDoesNotRepeatProviderCall() throws Exception {
+    UUID id = enqueue(), key = UUID.randomUUID();
+    String path = "/api/v1/admin/ai/jobs/" + id + "/cancel";
+    String body = "{\"expectedVersion\":0,\"reason\":\"Test cancellation\"}";
+    for (int n = 0; n < 2; n++)
+      mvc.perform(
+              post(path)
+                  .with(
+                      jwt()
+                          .jwt(j -> j.subject("operator"))
+                          .authorities(new SimpleGrantedAuthority("PERM_AI_OPERATOR")))
+                  .header("Idempotency-Key", key)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(body))
+          .andExpect(status().isAccepted())
+          .andExpect(jsonPath("$.state").value("CANCELLED"));
+    assertFalse(engine.runOne());
+    assertEquals(0L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+    UUID unknown = enqueue();
+    s.db
+        .sql("UPDATE ai_job SET state='RUNNING',lease_until=now()-interval '1 second' WHERE id=:id")
+        .param("id", unknown)
+        .update();
+    assertFalse(engine.runOne());
+    assertEquals(
+        "REVIEW_NEEDED",
+        s.db
+            .sql("SELECT state FROM ai_job WHERE id=:id")
+            .param("id", unknown)
+            .query(String.class)
+            .single());
+    assertEquals(1L, s.db.sql("SELECT count(*) FROM admin_audit_event").query(Long.class).single());
+  }
+
+  @Test
+  void usageSummaryTimeseriesAndLedgerAgreeWithNullableFilters() throws Exception {
+    var reservation =
+        ledger.reserve(UUID.randomUUID(), "alice", "COACH", "test-text-v1", 100, 100, "TEXT");
+    ledger.settle(
+        reservation.id(),
+        new AiProvider.Usage(100L, 50L, 20L, 10L, "native-usage-fixture", false),
+        "COMPLETED",
+        12);
+    var viewer = jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"));
+    mvc.perform(get("/api/v1/admin/ai/usage/summary").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requests").value(1))
+        .andExpect(jsonPath("$.inputTokens").value(100))
+        .andExpect(jsonPath("$.estimatedCostUsd").isEmpty());
+    mvc.perform(get("/api/v1/admin/ai/usage/timeseries").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].requests").value(1));
+    mvc.perform(get("/api/v1/admin/ai/usage/calls").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].input_tokens").value(100))
+        .andExpect(jsonPath("$[0].owner_id").doesNotExist());
+  }
+
+  @Test
+  void deniedEmbeddingCanResumeWithoutDoubleCallingAndFakeProviderRejectsProduction() {
+    String text = "Synthetic reviewed chunk.";
+    String fingerprint =
+        AiStore.hash(AiStore.hash(text) + ":curated-v1:text-embedding-3-small:1536");
+    s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();
+    assertThrows(
+        DomainProblem.class,
+        () ->
+            controller.embed(
+                new AiController.Embedding(
+                    UUID.randomUUID(), fingerprint, text, "text-embedding-3-small")));
+    assertEquals(0L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+    s.db.sql("UPDATE ai_quota_policy SET enabled=true WHERE scope='GLOBAL'").update();
+    var first =
+        controller.embed(
+            new AiController.Embedding(
+                UUID.randomUUID(), fingerprint, text, "text-embedding-3-small"));
+    var repeated =
+        controller.embed(
+            new AiController.Embedding(
+                UUID.randomUUID(), fingerprint, text, "text-embedding-3-small"));
+    assertEquals(first.get("callId").toString(), repeated.get("callId").toString());
+    assertEquals(1L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
+    var environment = new org.springframework.mock.env.MockEnvironment();
+    environment.setActiveProfiles("test", "production");
+    assertThrows(IllegalStateException.class, () -> new LocalProvider(environment, s.json));
+  }
+
+  @Test
+  void ownerContextAddsOnlyTaxonomyToSharedQueryAndStaleContextDegradesExplicitly() {
+    UUID id = UUID.randomUUID();
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenReturn(
+            Map.of(
+                "jobId",
+                id.toString(),
+                "attemptId",
+                attempt.toString(),
+                "selectedSkillId",
+                "writing.task2",
+                "mistakes",
+                List.of(
+                    Map.of(
+                        "skillId",
+                        "grammar.agreement",
+                        "patternKey",
+                        "agreement",
+                        "state",
+                        "REPAIRING")),
+                "projection",
+                Map.of("status", "CURRENT_AS_OF", "revision", 2)));
+    controller.enqueue(
+        id, "alice", attempt, null, "COACH", Map.of("question", "Explain the agreement rule"));
+    assertTrue(engine.runOne());
+    var result =
+        s.json.readTree(
+            s.db
+                .sql("SELECT result::text FROM ai_job WHERE id=:id")
+                .param("id", id)
+                .query(String.class)
+                .single());
+    assertEquals("CURRENT_AS_OF", result.path("learnerContextNotice").asString());
+    var query = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider).embed(query.capture(), anyString());
+    assertTrue(query.getValue().contains("grammar.agreement"));
+    assertFalse(query.getValue().contains("alice"));
+    assertFalse(query.getValue().contains("student goes"));
+    UUID stale = UUID.randomUUID();
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    controller.enqueue(
+        stale, "alice", attempt, null, "COACH", Map.of("question", "Explain the agreement rule"));
+    assertTrue(engine.runOne());
+    assertEquals(
+        "PROFILE_CONTEXT_UNAVAILABLE",
+        s.json
+            .readTree(
+                s.db
+                    .sql("SELECT result::text FROM ai_job WHERE id=:id")
+                    .param("id", stale)
+                    .query(String.class)
+                    .single())
+            .path("learnerContextNotice")
+            .asString());
+  }
+
+  @Test
+  void mismatchedContextNeverCallsTextProvider() {
+    UUID id = UUID.randomUUID();
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenReturn(
+            Map.of(
+                "jobId",
+                UUID.randomUUID().toString(),
+                "attemptId",
+                attempt.toString(),
+                "selectedSkillId",
+                "writing.task2"));
+    controller.enqueue(id, "alice", attempt, null, "COACH", Map.of("question", "Explain"));
+    assertTrue(engine.runOne());
+    assertEquals(
+        "ACCESS_DENIED",
+        s.db
+            .sql("SELECT error_code FROM ai_job WHERE id=:id")
+            .param("id", id)
+            .query(String.class)
+            .single());
+    verify(provider, never()).generate(anyString(), anyString(), anyString(), anyInt());
+  }
 }

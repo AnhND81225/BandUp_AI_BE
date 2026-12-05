@@ -1,37 +1,99 @@
 package com.bandup.aitutor;
+
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
-import com.openai.models.responses.ResponseCreateParams;
 import com.openai.models.embeddings.EmbeddingCreateParams;
+import com.openai.models.responses.ResponseCreateParams;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-@Component @ConditionalOnProperty(name="AI_PROVIDER",havingValue="openai")
-class OpenAiProvider implements AiProvider,AutoCloseable {
- private final OpenAIClient client;
- @org.springframework.beans.factory.annotation.Autowired
- OpenAiProvider(@Value("${OPENAI_API_KEY:}") String key,@Value("${AI_PAID_CALLS_ENABLED:false}") boolean enabled,@Value("${AI_RELEASE_REVIEW_REF:}") String review){
-  if(!enabled||key.isBlank()||review.isBlank())throw new IllegalStateException("OpenAI runtime requires explicit paid-call approval, release review reference and secure key injection");
-  // No fromEnv/base-URL override: the application uses only the reviewed OpenAI endpoint.
-  client=OpenAIOkHttpClient.builder().apiKey(key).maxRetries(0).timeout(Duration.ofSeconds(25)).build();
- }
- OpenAiProvider(OpenAIClient client){this.client=client;}
- public Text generate(String instructions,String data,String model,int maxOutput){
-  var response=client.responses().create(ResponseCreateParams.builder().model(model).instructions(instructions).input(data).store(false).maxOutputTokens(maxOutput).text(Feedback.class).build());
-  var usage=response.usage().map(u->new Usage(u.inputTokens(),u.outputTokens(),u.inputTokensDetails().cachedTokens(),u.outputTokensDetails().reasoningTokens(),response.id(),false,response.model().toString())).orElse(new Usage(null,null,null,null,response.id(),false,response.model().toString()));
-  if(!response.status().map(s->s.toString().equalsIgnoreCase("completed")).orElse(false))throw new ProviderFailure("AI_OUTPUT_INCOMPLETE",usage);
-  var results=response.output().stream().flatMap(i->i.message().stream()).flatMap(m->m.content().stream()).flatMap(c->c.outputText().stream()).toList();
-  if(results.size()!=1)throw new ProviderFailure("AI_REFUSED",usage);return new Text(results.getFirst(),usage);
- }
- public Vector embed(String text,String model){
-  var response=client.embeddings().create(EmbeddingCreateParams.builder().model(model).input(text).dimensions(1536).build());
-  var usage=new Usage(response.usage().promptTokens(),0L,0L,0L,null,false,response.model().toString());
-  if(!model.equals(response.model().toString()))throw new ProviderFailure("AI_VECTOR_MODEL_MISMATCH",usage);
-  if(response.data().size()!=1)throw new ProviderFailure("AI_OUTPUT_INVALID",usage);
-  var vector=response.data().getFirst().embedding().stream().map(Float::doubleValue).toList();
-  return new Vector(vector,usage);
- }
- @Override public void close(){client.close();}
+
+@Component
+@ConditionalOnProperty(name = "AI_PROVIDER", havingValue = "openai")
+class OpenAiProvider implements AiProvider, AutoCloseable {
+  private final OpenAIClient client;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  OpenAiProvider(
+      @Value("${OPENAI_API_KEY:}") String key,
+      @Value("${AI_PAID_CALLS_ENABLED:false}") boolean enabled,
+      @Value("${AI_RELEASE_REVIEW_REF:}") String review) {
+    if (!enabled || key.isBlank() || review.isBlank())
+      throw new IllegalStateException(
+          "OpenAI runtime requires explicit paid-call approval, release review reference and secure key injection");
+    // No fromEnv/base-URL override: the application uses only the reviewed OpenAI endpoint.
+    client =
+        OpenAIOkHttpClient.builder()
+            .apiKey(key)
+            .maxRetries(0)
+            .timeout(Duration.ofSeconds(25))
+            .build();
+  }
+
+  OpenAiProvider(OpenAIClient client) {
+    this.client = client;
+  }
+
+  public Text generate(String instructions, String data, String model, int maxOutput) {
+    var response =
+        client
+            .responses()
+            .create(
+                ResponseCreateParams.builder()
+                    .model(model)
+                    .instructions(instructions)
+                    .input(data)
+                    .store(false)
+                    .maxOutputTokens(maxOutput)
+                    .text(Feedback.class)
+                    .build());
+    var usage =
+        response
+            .usage()
+            .map(u ->
+                new Usage(
+                    u.inputTokens(),
+                    u.outputTokens(),
+                    u.inputTokensDetails().cachedTokens(),
+                    u.outputTokensDetails().reasoningTokens(),
+                    response.id(),
+                    false,
+                    response.model().toString()))
+            .orElse(
+                new Usage(
+                    null, null, null, null, response.id(), false, response.model().toString()));
+    if (!response.status().map(s -> s.toString().equalsIgnoreCase("completed")).orElse(false))
+      throw new ProviderFailure("AI_OUTPUT_INCOMPLETE", usage);
+    var results =
+        response.output().stream()
+            .flatMap(i -> i.message().stream())
+            .flatMap(m -> m.content().stream())
+            .flatMap(c -> c.outputText().stream())
+            .toList();
+    if (results.size() != 1) throw new ProviderFailure("AI_REFUSED", usage);
+    return new Text(results.getFirst(), usage);
+  }
+
+  public Vector embed(String text, String model) {
+    var response =
+        client
+            .embeddings()
+            .create(
+                EmbeddingCreateParams.builder().model(model).input(text).dimensions(1536).build());
+    var usage =
+        new Usage(
+            response.usage().promptTokens(), 0L, 0L, 0L, null, false, response.model().toString());
+    if (!model.equals(response.model().toString()))
+      throw new ProviderFailure("AI_VECTOR_MODEL_MISMATCH", usage);
+    if (response.data().size() != 1) throw new ProviderFailure("AI_OUTPUT_INVALID", usage);
+    var vector = response.data().getFirst().embedding().stream().map(Float::doubleValue).toList();
+    return new Vector(vector, usage);
+  }
+
+  @Override
+  public void close() {
+    client.close();
+  }
 }
