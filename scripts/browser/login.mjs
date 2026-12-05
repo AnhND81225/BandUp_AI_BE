@@ -219,6 +219,13 @@ try {
   await profile(device);
   phase = "hosted password change";
   await devicePage.goto(`${origin}/oauth2/authorization/bandup?action=password`);
+  // Extended M7 UI checks can exceed Keycloak's action-authentication age.
+  // Complete the actual challenge with this disposable account; do not relax realm policy.
+  await devicePage.locator("#password-new, #password").first().waitFor();
+  if(await devicePage.locator("#password").isVisible()) {
+    await devicePage.locator("#password").fill(password);
+    await devicePage.locator("#kc-login").click();
+  }
   await devicePage.locator("#password-new").fill(password + "changed");
   await devicePage.locator("#password-confirm").fill(password + "changed");
   await devicePage.locator('#kc-passwd-update-form [name="login"]').click();

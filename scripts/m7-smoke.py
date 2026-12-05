@@ -4,6 +4,22 @@ import time
 import uuid
 
 
+def text_pdf_fixture():
+    # Original synthetic text PDF; byte offsets are calculated, no external file or library.
+    content=b'BT /F1 12 Tf 50 700 Td (Synthetic plural subjects take plural verbs.) Tj ET'
+    objects=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        b'<< /Length '+str(len(content)).encode()+b' >>\nstream\n'+content+b'\nendstream']
+    output=bytearray(b'%PDF-1.4\n');offsets=[]
+    for number,body in enumerate(objects,1):
+        offsets.append(len(output));output.extend(str(number).encode()+b' 0 obj\n'+body+b'\nendobj\n')
+    xref=len(output);output.extend(b'xref\n0 6\n0000000000 65535 f \n')
+    for offset in offsets:output.extend(f'{offset:010d} 00000 n \n'.encode())
+    output.extend(b'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+str(xref).encode()+b'\n%%EOF\n')
+    return bytes(output)
+
+
 def prepare(request, expect, gateway, author, reviewer, publisher, source, reviewer_id):
     def read(path, who=publisher):
         return expect(200, request('GET', gateway+'/api/v1'+path, token=who), 'M7 '+path.rsplit('/',1)[-1])
@@ -16,6 +32,9 @@ def prepare(request, expect, gateway, author, reviewer, publisher, source, revie
             time.sleep(1)
         raise RuntimeError('M7 timed out: '+label)
     metadata={'sourceId':source['id'],'skillId':'writing.task2','track':'Academic','language':'en','title':'Synthetic M7 reviewed concept','objective':'Explain plural subject agreement','reviewerId':reviewer_id}
+    pdf=command('/admin/content/knowledge/imports',{'metadata':dict(metadata,title='Synthetic packaged PDF draft'),'format':'pdf','base64':base64.b64encode(text_pdf_fixture()).decode()})
+    assert pdf['state']=='DRAFT' and pdf['chunkCount']==1
+    print('PASS M7 packaged PDF child VM parsing with bounded original synthetic fixture',flush=True)
     payload={'metadata':metadata,'format':'md','base64':base64.b64encode(b'# Rule\n\nPlural subjects take plural verbs.\n\nExample: many students go to university.').decode()}
     key=uuid.uuid4()
     doc=command('/admin/content/knowledge/imports',payload,key=key)
