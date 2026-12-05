@@ -55,7 +55,7 @@ class AiIntegrationTest {
   void fixture() {
     s.db
         .sql(
-            "TRUNCATE coach_message,coach_thread,ai_job,ai_command,ai_call_usage,ai_quota_reservation,embedding_call,admin_audit_event,ai_rate_card,ai_quota_policy CASCADE")
+            "TRUNCATE knowledge_generation_call,coach_message,coach_thread,ai_job,ai_command,ai_call_usage,ai_quota_reservation,embedding_call,admin_audit_event,ai_rate_card,ai_quota_policy CASCADE")
         .update();
     for (String[] scope :
         new String[][] {{"GLOBAL", "*"}, {"PLAN", "DEFAULT"}, {"PLAN", "SYSTEM_INGEST"}})
@@ -500,6 +500,14 @@ class AiIntegrationTest {
     assertTrue(query.getValue().contains("grammar.agreement"));
     assertFalse(query.getValue().contains("alice"));
     assertFalse(query.getValue().contains("student goes"));
+    var shared = org.mockito.ArgumentCaptor.forClass(Object.class);
+    verify(http).call(eq("POST"), endsWith("/internal/content/retrieval"), shared.capture());
+    var sharedQuery = s.json.valueToTree(shared.getValue()).path("queryText").asString();
+    assertTrue(sharedQuery.contains("grammar.agreement"));
+    assertFalse(sharedQuery.contains("alice"));
+    assertFalse(sharedQuery.contains("student goes"));
+    assertTrue(sharedQuery.length() <= 1000);
+
     UUID stale = UUID.randomUUID();
     when(http.get(contains("/internal/profile/learner-context")))
         .thenThrow(
@@ -542,5 +550,162 @@ class AiIntegrationTest {
             .query(String.class)
             .single());
     verify(provider, never()).generate(anyString(), anyString(), anyString(), anyInt());
+  }
+
+  @Autowired KnowledgeGenerationService knowledge;
+
+  KnowledgeGenerationService.Request knowledgeRequest(UUID id) {
+    return new KnowledgeGenerationService.Request(
+        id,
+        "grammar.agreement",
+        "Academic",
+        "Explain agreement",
+        List.of(
+            new KnowledgeGenerationService.Source(
+                chunk, doc, "Plural subjects take plural verbs.")));
+  }
+
+  @Test
+  void reusableGenerationIsMeteredIdempotentStructuredDraftOnly() throws Exception {
+    UUID id = UUID.randomUUID();
+    var request = knowledgeRequest(id);
+    var result = knowledge.generate(request);
+    assertEquals("SIMULATED", result.get("providerMode"));
+    assertEquals("REQUIRED", result.get("semanticReview"));
+    assertEquals(s.json.valueToTree(result), s.json.valueToTree(knowledge.generate(request)));
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE logical_job_id=:id")
+            .param("id", id)
+            .query(Long.class)
+            .single());
+    var call =
+        s.one(
+            "SELECT to_jsonb(c)::text FROM ai_call_usage c WHERE logical_job_id=:id",
+            Map.of("id", id));
+    assertEquals("CONTENT_GENERATION", call.get("feature"));
+    assertEquals("knowledge-draft-v1", call.get("prompt_version"));
+    assertEquals("system:content", call.get("owner_id"));
+    mvc.perform(
+            post("/internal/ai/knowledge-generations")
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("worker").claim("azp", "assessment-worker"))
+                        .authorities(new SimpleGrantedAuthority("PERM_KNOWLEDGE_GENERATE")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(request)))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/internal/ai/knowledge-generations")
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("worker").claim("azp", "content-indexer"))
+                        .authorities(new SimpleGrantedAuthority("PERM_KNOWLEDGE_GENERATE")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(request)))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void generationChecksQuotaBeforeProviderAndOnlyRetriesZeroCallFailures() {
+    UUID id = UUID.randomUUID();
+    var input = knowledgeRequest(id);
+    s.db.sql("UPDATE ai_quota_policy SET enabled=false WHERE scope='GLOBAL'").update();
+    assertEquals(
+        "AI_EMERGENCY_PAUSED",
+        assertThrows(DomainProblem.class, () -> knowledge.generate(input)).code);
+    verify(provider, never()).generateKnowledge(anyString(), anyString(), anyString(), anyInt());
+    s.db.sql("UPDATE ai_quota_policy SET enabled=true WHERE scope='GLOBAL'").update();
+    assertEquals("SIMULATED", knowledge.generate(input).get("providerMode"));
+    UUID timeout = UUID.randomUUID();
+    doThrow(new ProviderFailure("AI_PROVIDER_TIMEOUT", null))
+        .when(provider)
+        .generateKnowledge(anyString(), anyString(), anyString(), anyInt());
+    assertThrows(ProviderFailure.class, () -> knowledge.generate(knowledgeRequest(timeout)));
+    assertEquals(
+        "AI_CALL_OUTCOME_UNKNOWN",
+        assertThrows(DomainProblem.class, () -> knowledge.generate(knowledgeRequest(timeout)))
+            .code);
+    assertEquals(
+        "UNKNOWN",
+        s.db
+            .sql("SELECT state FROM ai_quota_reservation WHERE logical_job_id=:id")
+            .param("id", timeout)
+            .query(String.class)
+            .single());
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE logical_job_id=:id")
+            .param("id", timeout)
+            .query(Long.class)
+            .single());
+  }
+
+  @Test
+  void malformedUniqueAnswerOrFabricatedEvidenceCannotBecomeReusableDraft() {
+    var request = knowledgeRequest(UUID.randomUUID());
+    var good =
+        provider.generateKnowledge(
+            "", s.json(Map.of("sources", request.sources())), "test-text-v1", 2048);
+    good.body().answer = 2;
+    doReturn(good)
+        .when(provider)
+        .generateKnowledge(anyString(), anyString(), anyString(), anyInt());
+    assertEquals(
+        "CONTENT_GENERATION_INVALID",
+        assertThrows(DomainProblem.class, () -> knowledge.generate(request)).code);
+    assertEquals(
+        "FAILED",
+        s.db
+            .sql("SELECT state FROM knowledge_generation_call WHERE id=:id")
+            .param("id", request.id())
+            .query(String.class)
+            .single());
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE logical_job_id=:id")
+            .param("id", request.id())
+            .query(Long.class)
+            .single());
+    good.body().answer = 0;
+    good.body().sections.getFirst().quote = "Not present in any supplied source";
+    assertEquals(
+        "CONTENT_GENERATION_INVALID",
+        assertThrows(
+                DomainProblem.class,
+                () -> KnowledgeGenerationService.validate(good.body(), request.sources()))
+            .code);
+  }
+
+  @Test
+  void semanticAndSyntheticQueryEmbeddingTagsKeepSystemBudgetAndModelGuards() {
+    String text = "plural agreement", model = "text-embedding-3-small";
+    for (String chunker : List.of("semantic-v1", "query-preview-v1", "query-eval-v1")) {
+      var result =
+          controller.embed(
+              new AiController.Embedding(
+                  UUID.randomUUID(),
+                  AiStore.hash(AiStore.hash(text) + ":" + chunker + ":" + model + ":1536"),
+                  text,
+                  model,
+                  chunker));
+      assertEquals("SIMULATED", result.get("providerMode"));
+      assertNotNull(result.get("accounting"));
+    }
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE feature='RAG_PREVIEW_EMBEDDING'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE feature='RAG_EVAL_EMBEDDING'")
+            .query(Long.class)
+            .single());
   }
 }

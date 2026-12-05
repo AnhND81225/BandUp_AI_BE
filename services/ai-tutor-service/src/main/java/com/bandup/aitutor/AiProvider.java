@@ -24,6 +24,10 @@ interface AiProvider {
 
   record Text(Feedback body, Usage usage) {}
 
+  record Knowledge(KnowledgeOutput body, Usage usage) {}
+
+  Knowledge generateKnowledge(String instructions, String data, String model, int maxOutput);
+
   record Vector(List<Double> values, Usage usage) {}
 
   Text generate(String instructions, String data, String model, int maxOutput);

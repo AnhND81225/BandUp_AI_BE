@@ -768,6 +768,17 @@
                     "callId": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "providerMode": {
+                      "type": "string",
+                      "enum": [
+                        "SIMULATED",
+                        "OPENAI"
+                      ]
+                    },
+                    "accounting": {
+                      "type": "object",
+                      "additionalProperties": true
                     }
                   }
                 }
@@ -895,6 +906,16 @@
                   },
                   "model": {
                     "type": "string"
+                  },
+                  "chunkerVersion": {
+                    "type": "string",
+                    "enum": [
+                      "curated-v1",
+                      "semantic-v1",
+                      "query-preview-v1",
+                      "query-eval-v1"
+                    ],
+                    "default": "curated-v1"
                   }
                 }
               }
@@ -1286,6 +1307,14 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 6
+                  },
+                  "queryText": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 1000,
+                    "description": "Optional taxonomy-only search text. Absent/blank keeps exact M5. Never embed learner text or activate hybrid before independent quality gates."
                   }
                 }
               }
@@ -1868,6 +1897,187 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/ai/knowledge-generations": {
+      "post": {
+        "operationId": "generateReusableKnowledgeDraft",
+        "summary": "Generate schema/unique-answer/evidence-validated reusable draft under system quota; Content rechecks rights before persistence",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authoritative persisted result; async operations may still fail or require review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "draft sections, private quotation self-check, promptVersion, model, callId, providerMode, semanticReview REQUIRED. Never publish automatically. Only content-indexer + KNOWLEDGE_GENERATE."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient role/purpose/mode",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Absent or unowned resource",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict: read current state first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation/evidence/rights/context failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quota/concurrency/app limit; Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or explicit pause; saved work retained",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Dependency timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "skillId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "track": {
+                    "type": "string",
+                    "enum": [
+                      "Academic",
+                      "General Training"
+                    ]
+                  },
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "chunkId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "documentVersionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        }
+                      },
+                      "required": [
+                        "chunkId",
+                        "documentVersionId",
+                        "text"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "id",
+                  "skillId",
+                  "track",
+                  "objective",
+                  "sources"
+                ]
               }
             }
           }

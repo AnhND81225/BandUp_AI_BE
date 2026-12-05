@@ -49,6 +49,7 @@ class SecurityConfig {
                       "EVALUATE",
                       "CONTEXT_VERIFY",
                       "EMBED_INGEST",
+                      "KNOWLEDGE_GENERATE",
                       "AI_VIEWER",
                       "AI_OPERATOR",
                       "AI_BUDGET_MANAGER",
@@ -69,6 +70,13 @@ class SecurityConfig {
                                 .anyMatch(g -> g.getAuthority().equals("PERM_CONTEXT_VERIFY"))
                             && auth.get().getPrincipal() instanceof Jwt j
                             && "profile-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers("/internal/ai/knowledge-generations")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        auth.get().getAuthorities().stream()
+                                .anyMatch(g -> g.getAuthority().equals("PERM_KNOWLEDGE_GENERATE"))
+                            && auth.get().getPrincipal() instanceof Jwt j
+                            && "content-indexer".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/internal/ai/embeddings")
                 .access((auth, context) ->
                     new org.springframework.security.authorization.AuthorizationDecision(

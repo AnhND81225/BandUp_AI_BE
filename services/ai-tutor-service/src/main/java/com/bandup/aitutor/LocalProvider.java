@@ -70,6 +70,29 @@ class LocalProvider implements AiProvider {
     return new Text(result, new Usage((long) data.length(), 100L, 0L, 0L, null, true));
   }
 
+  public Knowledge generateKnowledge(
+      String instructions, String data, String model, int maxOutput) {
+    var input = json.readTree(data);
+    var source = input.path("sources").get(0);
+    var section = new KnowledgeOutput.Section();
+    section.section = "Reviewed concept";
+    section.text = "Synthetic paraphrase for pipeline testing. Human review is required.";
+    section.chunkId = UUID.fromString(source.path("chunkId").asString());
+    section.documentVersionId = UUID.fromString(source.path("documentVersionId").asString());
+    section.quote = source.path("text").asString();
+    var output = new KnowledgeOutput();
+    output.sections = List.of(section);
+    output.question = "Which excerpt appears exactly in the supplied source?";
+    output.choices =
+        List.of(
+            section.quote,
+            "Synthetic unsupported distractor A",
+            "Synthetic unsupported distractor B");
+    output.answer = 0;
+    output.explanation = "Select the exact source excerpt; this is not a calibrated assessment.";
+    return new Knowledge(output, new Usage((long) data.length(), 100L, 0L, 0L, null, true));
+  }
+
   public Vector embed(String text, String model) {
     // ponytail: deterministic hashed fixture vectors test plumbing only; never a retrieval quality
     // benchmark.

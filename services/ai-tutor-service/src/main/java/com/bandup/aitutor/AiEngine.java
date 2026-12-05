@@ -242,6 +242,11 @@ class AiEngine {
         query += " " + skill + " " + pattern;
     }
 
+    int queryEnd = Math.min(query.length(), 1000);
+    if (queryEnd < query.length()
+        && queryEnd > 0
+        && Character.isHighSurrogate(query.charAt(queryEnd - 1))) queryEnd--;
+    String queryText = query.substring(0, queryEnd);
     var vector = embedMetered(id, owner, "QUERY_EMBEDDING", query);
     var retrieval =
         http.call(
@@ -263,7 +268,9 @@ class AiEngine {
                 "mode",
                 snapshot.get("mode"),
                 "topK",
-                3));
+                3,
+                "queryText",
+                queryText));
     if (!"FOUND".equals(retrieval.get("status")))
       throw AiStore.error(
           422,

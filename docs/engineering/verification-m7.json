@@ -1,0 +1,67 @@
+{
+  "milestone": "M7",
+  "date": "2026-12-06",
+  "state": "VERIFYING",
+  "branch": "m7-rag",
+  "backendTests": {
+    "status": "PASS",
+    "tests": 116,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": "JAVA_HOME=<Java21> ./mvnw -B verify",
+    "evidence": "Maven reactor:8+27+35+14+10+22"
+  },
+  "frontendTests": {
+    "status": "PASS",
+    "tests": 37,
+    "api": 27,
+    "admin": 7,
+    "legacy": 3,
+    "lint": "PASS",
+    "build": "PASS"
+  },
+  "contracts": {
+    "status": "PASS",
+    "specs": 11,
+    "informationalWarnings": 21
+  },
+  "migrations": {
+    "baseline": 14,
+    "changed": 0,
+    "new": [
+      "Content V5",
+      "AI V2"
+    ],
+    "populatedUpgradeTests": "PASS"
+  },
+  "security": {
+    "backendCritical": 0,
+    "backendSecrets": 0,
+    "frontendCritical": 0,
+    "frontendSecrets": 0,
+    "npmProductionVulnerabilities": 0
+  },
+  "fullStack": {
+    "status": "RUNNING",
+    "providerMode": "SIMULATED",
+    "realProviderCalls": 0,
+    "realHumanGoldCases": 0,
+    "syntheticCasesInDisposableHarness": 2
+  },
+  "productionRelease": {
+    "enabled": false,
+    "requirements": [
+      "100 independently reviewed real cases",
+      "current real-provider report",
+      "independently approved owner thresholds",
+      "human licensing/calibration review",
+      "final key/runtime integration"
+    ]
+  },
+  "stopBefore": [
+    "merge",
+    "deployment",
+    "M8"
+  ]
+}

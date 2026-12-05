@@ -36,7 +36,21 @@ class OpenAiProvider implements AiProvider, AutoCloseable {
     this.client = client;
   }
 
+  private record Generated<T>(T body, Usage usage) {}
+
   public Text generate(String instructions, String data, String model, int maxOutput) {
+    var output = structured(instructions, data, model, maxOutput, Feedback.class);
+    return new Text(output.body(), output.usage());
+  }
+
+  public Knowledge generateKnowledge(
+      String instructions, String data, String model, int maxOutput) {
+    var output = structured(instructions, data, model, maxOutput, KnowledgeOutput.class);
+    return new Knowledge(output.body(), output.usage());
+  }
+
+  private <T> Generated<T> structured(
+      String instructions, String data, String model, int maxOutput, Class<T> type) {
     var response =
         client
             .responses()
@@ -47,7 +61,7 @@ class OpenAiProvider implements AiProvider, AutoCloseable {
                     .input(data)
                     .store(false)
                     .maxOutputTokens(maxOutput)
-                    .text(Feedback.class)
+                    .text(type)
                     .build());
     var usage =
         response
@@ -73,7 +87,7 @@ class OpenAiProvider implements AiProvider, AutoCloseable {
             .flatMap(c -> c.outputText().stream())
             .toList();
     if (results.size() != 1) throw new ProviderFailure("AI_REFUSED", usage);
-    return new Text(results.getFirst(), usage);
+    return new Generated<>(results.getFirst(), usage);
   }
 
   public Vector embed(String text, String model) {

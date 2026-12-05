@@ -89,6 +89,7 @@ class ProblemHandler {
   ResponseEntity<Map<String, Object>> unreadable(
       HttpMessageNotReadableException ex, HttpServletRequest request) {
     for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+      if (cause instanceof ImportRequestLimit.TooLarge) return standard(413, request);
       if (cause instanceof tools.jackson.databind.exc.UnrecognizedPropertyException
           || cause instanceof tools.jackson.databind.exc.InvalidFormatException) {
         return response(
@@ -164,12 +165,15 @@ class ProblemHandler {
           case 403 -> "ACCESS_DENIED";
           case 404 -> "RESOURCE_NOT_FOUND";
           case 405 -> "REQUEST_METHOD_NOT_ALLOWED";
+          case 413 -> "KNOWLEDGE_IMPORT_TOO_LARGE";
           case 503 -> "SERVICE_TEMPORARILY_UNAVAILABLE";
           default -> "UNEXPECTED_OPERATION_FAILURE";
         };
     String detail =
         switch (status) {
           case 400 -> "The request body could not be read. Check the JSON format and retry once.";
+          case 413 ->
+              "Import request exceeds 7100000 bytes. Keep the file within 5MB and metadata within field limits.";
           case 401 -> "Sign in again before accessing your learning data.";
           case 403 ->
               "You do not have permission to perform this action. Return to an authorized page.";

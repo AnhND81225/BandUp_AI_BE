@@ -55,12 +55,25 @@ class AiController {
       @NotNull UUID id,
       @NotBlank @Size(min = 64, max = 64) String fingerprint,
       @NotBlank @Size(max = 8000) String text,
-      @NotBlank @Size(max = 120) String model) {}
+      @NotBlank @Size(max = 120) String model,
+      @Pattern(regexp = "curated-v1|semantic-v1|query-preview-v1|query-eval-v1")
+          String chunkerVersion) {
+    Embedding(UUID id, String fingerprint, String text, String model) {
+      this(id, fingerprint, text, model, null);
+    }
+  }
 
   @PostMapping("/internal/ai/embeddings")
   Map<String, Object> embed(@Valid @RequestBody Embedding input) {
+    String chunker = input.chunkerVersion() == null ? "curated-v1" : input.chunkerVersion();
+    String feature =
+        switch (chunker) {
+          case "query-preview-v1" -> "RAG_PREVIEW_EMBEDDING";
+          case "query-eval-v1" -> "RAG_EVAL_EMBEDDING";
+          default -> "INGEST_EMBEDDING";
+        };
     String fingerprint =
-        AiStore.hash(AiStore.hash(input.text()) + ":curated-v1:" + embeddingModel + ":1536");
+        AiStore.hash(AiStore.hash(input.text()) + ":" + chunker + ":" + embeddingModel + ":1536");
     if (!embeddingModel.equals(input.model()) || !fingerprint.equals(input.fingerprint()))
       throw AiStore.error(
           422, "RAG_MODEL_MISMATCH", "Use the approved chunk fingerprint/model configuration.");
@@ -120,7 +133,7 @@ class AiController {
     }
     UUID callJob = effective;
     try {
-      var vector = engine.embedMetered(callJob, "system:content", "INGEST_EMBEDDING", input.text());
+      var vector = engine.embedMetered(callJob, "system:content", feature, input.text());
       var result =
           Map.<String, Object>of(
               "vector",
@@ -136,6 +149,13 @@ class AiController {
                   .param("id", callJob)
                   .query(UUID.class)
                   .single());
+      result = new LinkedHashMap<>(result);
+      result.put("providerMode", vector.usage().simulated() ? "SIMULATED" : "OPENAI");
+      var accounting =
+          s.one(
+              "SELECT jsonb_build_object('estimatedCostUsd',estimated_cost,'usageQuality',usage_quality)::text FROM ai_call_usage WHERE logical_job_id=:id ORDER BY started_at DESC LIMIT 1",
+              Map.of("id", callJob));
+      result.put("accounting", accounting);
       s.db
           .sql(
               "UPDATE embedding_call SET state='COMPLETED',result=CAST(:result AS jsonb),call_id=:call WHERE id=:id")

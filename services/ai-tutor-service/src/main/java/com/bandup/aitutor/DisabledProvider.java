@@ -10,6 +10,11 @@ class DisabledProvider implements AiProvider {
     throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
   }
 
+  public Knowledge generateKnowledge(
+      String instructions, String data, String model, int maxOutput) {
+    throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
+  }
+
   public Vector embed(String text, String model) {
     throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
   }

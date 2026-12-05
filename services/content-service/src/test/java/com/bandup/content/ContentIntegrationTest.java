@@ -22,7 +22,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     properties = {
       "bandup.security.issuer=https://identity.example/realms/bandup",
       "bandup.security.jwk-set-uri=https://identity.example/certs",
-      "bandup.ingest.enabled=false"
+      "bandup.ingest.enabled=false",
+      "bandup.generation.enabled=false",
+      "bandup.rag-evaluation.enabled=false"
     })
 @AutoConfigureMockMvc
 @Testcontainers
@@ -479,7 +481,7 @@ class ContentIntegrationTest {
           markdown.substring(
               ((Number) c.get("start_offset")).intValue(),
               ((Number) c.get("end_offset")).intValue()));
-      assertEquals(ContentController.hash(text), c.get("text_hash"));
+      assertEquals(ContentStore.hash(text), c.get("text_hash"));
     }
     postJson(
         path + "/publish",

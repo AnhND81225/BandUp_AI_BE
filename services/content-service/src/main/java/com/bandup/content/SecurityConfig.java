@@ -58,6 +58,13 @@ class SecurityConfig {
                         "GRADE_BANK")
                     .contains(r))
             .forEach(r -> grants.add(new SimpleGrantedAuthority("PERM_" + r)));
+      if (jwt.getClaim("resource_access") instanceof Map<?, ?> resources
+          && resources.get("bandup-admin") instanceof Map<?, ?> admin
+          && admin.get("roles") instanceof Collection<?> roles) {
+        roles.stream()
+            .filter(r -> Set.of("AI_VIEWER", "AI_OPERATOR", "AI_BUDGET_MANAGER").contains(r))
+            .forEach(r -> grants.add(new SimpleGrantedAuthority("PERM_" + r)));
+      }
       return grants;
     });
     return http.csrf(c -> c.disable())
@@ -95,13 +102,25 @@ class SecurityConfig {
                                 .anyMatch(g -> g.getAuthority().equals("PERM_RETRIEVE"))
                             && auth.get().getPrincipal() instanceof Jwt j
                             && "ai-tutor-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers("/api/v1/admin/content/rag/metrics")
+                .hasAnyAuthority(
+                    "PERM_KNOWLEDGE_PUBLISHER",
+                    "PERM_AI_VIEWER",
+                    "PERM_AI_OPERATOR",
+                    "PERM_AI_BUDGET_MANAGER")
+                .requestMatchers(
+                    "/api/v1/admin/content/knowledge/ingestion-jobs",
+                    "/api/v1/admin/content/knowledge/ingestion-jobs/*/retry")
+                .hasAnyAuthority("PERM_KNOWLEDGE_PUBLISHER", "PERM_AI_OPERATOR")
                 .requestMatchers("/api/v1/content/**")
                 .hasAnyRole("LEARNER", "CONTENT_AUTHOR", "CONTENT_REVIEWER", "ADMIN")
                 .requestMatchers(
                     org.springframework.http.HttpMethod.POST,
                     "/api/v1/admin/content/items/*/versions/*/review",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/review",
-                    "/api/v1/admin/content/knowledge/sources/*/review")
+                    "/api/v1/admin/content/knowledge/sources/*/review",
+                    "/api/v1/admin/content/rag/cases/*/review",
+                    "/api/v1/admin/content/rag/reports/*/review")
                 .hasAuthority("PERM_KNOWLEDGE_REVIEWER")
                 .requestMatchers(
                     org.springframework.http.HttpMethod.POST,
@@ -109,7 +128,13 @@ class SecurityConfig {
                     "/api/v1/admin/content/items/*/versions/*/retire",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/index",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/publish",
-                    "/api/v1/admin/content/knowledge/sources/*/revoke")
+                    "/api/v1/admin/content/knowledge/sources/*/revoke",
+                    "/api/v1/admin/content/knowledge/documents/*/versions/*/reindex",
+                    "/api/v1/admin/content/rag/preview",
+                    "/api/v1/admin/content/rag/indexes/**",
+                    "/api/v1/admin/content/rag/policies/**",
+                    "/api/v1/admin/content/rag/reports",
+                    "/api/v1/admin/content/rag/gates/**")
                 .hasAuthority("PERM_KNOWLEDGE_PUBLISHER")
                 .requestMatchers(
                     org.springframework.http.HttpMethod.POST, "/api/v1/admin/content/**")

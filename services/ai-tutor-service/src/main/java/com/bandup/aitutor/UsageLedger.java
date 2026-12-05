@@ -124,13 +124,18 @@ class UsageLedger {
           .update();
       s.db
           .sql(
-              "INSERT INTO ai_call_usage(call_id,logical_job_id,owner_id,feature,model,provider,prompt_version,status,usage_quality,rate_card_id) VALUES(:id,:job,:owner,:feature,:model,:provider,'grounded-writing-v1','STARTED','UNKNOWN',:rate)")
+              "INSERT INTO ai_call_usage(call_id,logical_job_id,owner_id,feature,model,provider,prompt_version,status,usage_quality,rate_card_id) VALUES(:id,:job,:owner,:feature,:model,:provider,:prompt,'STARTED','UNKNOWN',:rate)")
           .param("id", id)
           .param("job", job)
           .param("owner", owner)
           .param("feature", feature)
           .param("model", model)
           .param("provider", provider)
+          .param(
+              "prompt",
+              feature.equals("CONTENT_GENERATION")
+                  ? "knowledge-draft-v1"
+                  : kind.equals("EMBEDDING") ? "embedding-v1" : "grounded-writing-v1")
           .param("rate", rateId)
           .update();
       return new Reservation(id, maxOutput);

@@ -7,6 +7,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class ContentApplication {
   public static void main(String[] args) {
+    if (args.length == 3 && args[0].equals("--pdf-extract")) {
+      PdfTextExtractor.extract(args[1], args[2]);
+      return;
+    }
     SpringApplication.run(ContentApplication.class, args);
   }
 }

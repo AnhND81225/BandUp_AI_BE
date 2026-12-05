@@ -584,3 +584,17 @@ Reuse ACCESS_DENIED for insufficient role, RESOURCE_NOT_FOUND for unowned/hidden
 
 ## M2 technical abuse error extension (02/12/2026)
 `REQUEST_RATE_LIMITED` (429), action `WAIT_AND_RETRY`, Retry-After seconds: authenticated app request cap reached before dispatch; no domain mutation was forwarded. Read retryable=true, mutation retryable=false (manual retry only, no automatic writes). Separate from AI quota errors and budgets. Existing error code meanings are preserved.
+
+### M7 operational errors
+
+| Code | HTTP | Recovery |
+|---|---|---|
+| KNOWLEDGE_IMPORT_INVALID |422| Use supported UTF-8/text PDF and semantic size limits; no remote fetch. |
+| KNOWLEDGE_IMPORT_TOO_LARGE |413| Keep file <=5MB and JSON body <=7100000 bytes, including streamed requests. |
+| UPLOAD_BUSY |429| At most two bounded PDF parses; retry later without duplicating a saved draft. |
+| CONTENT_GENERATION_INVALID |422| Generated schema/unique source answer/exact evidence/provenance failed; retain job and request independent review. |
+| RAG_QUALITY_GATE_BLOCKED |409| Keep exact policy/current index; provide genuinely reviewed current real-provider report and approved thresholds. |
+| RAG_CORPUS_CHANGED |409| Re-review immutable labels against current corpus and run a new report. |
+| RAG_ROLLBACK_BLOCKED |409| Select a previously active, still-authorized complete revision under the running model. |
+
+M7 implementation/evidence mapping: [M7-HANDOFF](../engineering/M7-HANDOFF.md). No synthetic label or retrieval metric certifies human corpus quality or IELTS calibration.

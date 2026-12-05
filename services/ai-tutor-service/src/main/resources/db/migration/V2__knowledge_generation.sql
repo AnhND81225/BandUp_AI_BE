@@ -1,0 +1,1 @@
+CREATE TABLE knowledge_generation_call(id uuid PRIMARY KEY,fingerprint varchar(64) NOT NULL,state varchar(20) NOT NULL CHECK(state IN ('RUNNING','COMPLETED','FAILED')),result jsonb,error_code varchar(100),created_at timestamptz NOT NULL DEFAULT now());
