@@ -1,11 +1,36 @@
 package com.bandup.aitutor;
+
 import java.util.*;
+
 interface AiProvider {
- record Usage(Long input,Long output,Long cached,Long reasoning,String responseId,boolean simulated,String resolvedModel){
-  Usage(Long input,Long output,Long cached,Long reasoning,String responseId,boolean simulated){this(input,output,cached,reasoning,responseId,simulated,null);}
- }
- record Text(Feedback body,Usage usage){}
- record Vector(List<Double> values,Usage usage){}
- Text generate(String instructions,String data,String model,int maxOutput);
- Vector embed(String text,String model);
+  record Usage(
+      Long input,
+      Long output,
+      Long cached,
+      Long reasoning,
+      String responseId,
+      boolean simulated,
+      String resolvedModel) {
+    Usage(
+        Long input,
+        Long output,
+        Long cached,
+        Long reasoning,
+        String responseId,
+        boolean simulated) {
+      this(input, output, cached, reasoning, responseId, simulated, null);
+    }
+  }
+
+  record Text(Feedback body, Usage usage) {}
+
+  record Knowledge(KnowledgeOutput body, Usage usage) {}
+
+  Knowledge generateKnowledge(String instructions, String data, String model, int maxOutput);
+
+  record Vector(List<Double> values, Usage usage) {}
+
+  Text generate(String instructions, String data, String model, int maxOutput);
+
+  Vector embed(String text, String model);
 }

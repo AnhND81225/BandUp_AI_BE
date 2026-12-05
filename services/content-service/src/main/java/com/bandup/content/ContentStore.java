@@ -1,0 +1,191 @@
+package com.bandup.content;
+
+import jakarta.validation.constraints.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.jwt.Jwt;
+import tools.jackson.databind.ObjectMapper;
+
+@org.springframework.stereotype.Service
+class ContentStore {
+  private final JdbcClient db;
+  private final ObjectMapper mapper;
+
+  ContentStore(JdbcClient db, ObjectMapper mapper) {
+    this.db = db;
+    this.mapper = mapper;
+  }
+
+  Map<String, Object> lockedContent(UUID item, UUID id) {
+    return one(
+        "SELECT to_jsonb(v)::text FROM content_version v WHERE id=:id AND item_id=:item FOR UPDATE",
+        Map.of("id", id, "item", item));
+  }
+
+  Map<String, Object> lockedKnowledge(UUID doc, UUID id) {
+    return one(
+        "SELECT (to_jsonb(v)||jsonb_build_object('source_id',d.source_id))::text FROM knowledge_document_version v JOIN knowledge_document d ON d.id=v.document_id WHERE v.id=:id AND d.id=:doc FOR UPDATE OF v",
+        Map.of("id", id, "doc", doc));
+  }
+
+  void rights(UUID id, String use) {
+    var source =
+        one("SELECT to_jsonb(s)::text FROM source s WHERE id=:id FOR UPDATE", Map.of("id", id));
+    if (!"VERIFIED".equals(source.get("rights_status"))
+        || source.get("checked_at") == null
+        || source.get("expires_at") != null
+            && !Instant.parse(source.get("expires_at").toString()).isAfter(Instant.now())
+        || !(source.get("allowed_uses") instanceof List<?> uses)
+        || !uses.contains(use))
+      throw problem(
+          422,
+          "CONTENT_RIGHTS_NOT_VERIFIED",
+          "Independent permission verification for this use is required before publication/review.");
+  }
+
+  void sourceExists(UUID id) {
+    one("SELECT to_jsonb(s)::text FROM source s WHERE id=:id", Map.of("id", id));
+  }
+
+  void checkSkill(String id) {
+    if (db.sql("SELECT count(*) FROM skill WHERE id=:id").param("id", id).query(Long.class).single()
+        != 1) throw problem(422, "VALIDATION_FAILED", "Choose a registered skill ID.");
+  }
+
+  void independent(Jwt jwt, String reviewer) {
+    if (jwt.getSubject().equals(reviewer))
+      throw problem(
+          403,
+          "ACCESS_DENIED",
+          "Choose an independent reviewer; authors cannot approve their own revision.");
+  }
+
+  void assignedReviewer(Jwt jwt, Map<String, Object> row) {
+    if (!jwt.getSubject().equals(row.get("reviewer_id"))
+        || jwt.getSubject().equals(row.get("author_id")))
+      throw problem(403, "ACCESS_DENIED", "Only the assigned independent reviewer can decide.");
+  }
+
+  boolean publisher(Jwt jwt) {
+    return jwt.getClaim("resource_access") instanceof Map<?, ?> resources
+        && resources.get("bandup-content") instanceof Map<?, ?> c
+        && c.get("roles") instanceof Collection<?> roles
+        && roles.contains("KNOWLEDGE_PUBLISHER");
+  }
+
+  void access(Jwt jwt, Map<String, Object> row) {
+    if (!jwt.getSubject().equals(row.get("author_id"))
+        && !jwt.getSubject().equals(row.get("reviewer_id"))
+        && !(publisher(jwt)
+            && Set.of("APPROVED", "PUBLISHED", "RETIRED").contains(row.get("state"))))
+      throw problem(404, "RESOURCE_NOT_FOUND", "Revision unavailable.");
+  }
+
+  void version(Map<String, Object> row, String field, long expected) {
+    if (((Number) row.get(field)).longValue() != expected)
+      throw problem(
+          409,
+          "CONTENT_REVISION_CONFLICT",
+          "Content changed; reload its current version before retrying.");
+  }
+
+  void state(Map<String, Object> row, String expected) {
+    if (!expected.equals(row.get("state")))
+      throw problem(
+          409,
+          "CONTENT_STATE_CONFLICT",
+          "This transition is not available from the current state.");
+  }
+
+  void recordReview(Jwt jwt, UUID id, String kind, ContentService.Decision input, String hash) {
+    db.sql(
+            "INSERT INTO review(id,target_id,kind,reviewer_id,decision,evidence,content_hash) VALUES(:id,:target,:kind,:actor,:decision,:evidence,:hash)")
+        .param("id", UUID.randomUUID())
+        .param("target", id)
+        .param("kind", kind)
+        .param("actor", jwt.getSubject())
+        .param("decision", input.approved() ? "APPROVED" : "REJECTED")
+        .param("evidence", input.evidence())
+        .param("hash", hash)
+        .update();
+  }
+
+  void audit(Jwt jwt, String operation, UUID id, String reason) {
+    db.sql(
+            "INSERT INTO content_audit(id,actor_id,operation,target_id,reason) VALUES(:id,:actor,:operation,:target,:reason)")
+        .param("id", UUID.randomUUID())
+        .param("actor", jwt.getSubject())
+        .param("operation", operation)
+        .param("target", id)
+        .param("reason", reason)
+        .update();
+  }
+
+  Map<String, Object> command(
+      Jwt jwt, UUID key, String operation, Object body, Supplier<Map<String, Object>> work) {
+    String fingerprint = hash(operation + ":" + json(body));
+    db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))")
+        .param("key", jwt.getSubject() + ":" + key)
+        .query(Object.class)
+        .single();
+    var old =
+        rows(
+            "SELECT to_jsonb(c)::text FROM content_command c WHERE actor_id=:actor AND command_key=:key",
+            Map.of("actor", jwt.getSubject(), "key", key));
+    if (!old.isEmpty()) {
+      if (!fingerprint.equals(old.getFirst().get("fingerprint")))
+        throw problem(
+            409,
+            "IDEMPOTENCY_CONFLICT",
+            "This command key was used with different content. Check its result before submitting another command.");
+      return parse(json(old.getFirst().get("result")));
+    }
+    var result = work.get();
+    db.sql(
+            "INSERT INTO content_command(actor_id,command_key,fingerprint,result) VALUES(:actor,:key,:hash,CAST(:result AS jsonb))")
+        .param("actor", jwt.getSubject())
+        .param("key", key)
+        .param("hash", fingerprint)
+        .param("result", json(result))
+        .update();
+    return result;
+  }
+
+  List<Map<String, Object>> rows(String sql, Map<String, ?> params) {
+    return db.sql(sql).params(params).query(String.class).list().stream().map(this::parse).toList();
+  }
+
+  Map<String, Object> one(String sql, Map<String, ?> params) {
+    var found = rows(sql, params);
+    if (found.isEmpty()) throw problem(404, "RESOURCE_NOT_FOUND", "Content unavailable.");
+    return found.getFirst();
+  }
+
+  Map<String, Object> parse(String value) {
+    return mapper.readValue(
+        value, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+  }
+
+  String json(Object value) {
+    return mapper.writeValueAsString(value);
+  }
+
+  static String hash(String value) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  static ContentProblem problem(int status, String code, String detail) {
+    return new ContentProblem(HttpStatus.valueOf(status), code, detail, null);
+  }
+}

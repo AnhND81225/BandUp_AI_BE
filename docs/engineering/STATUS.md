@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 04/12/2026. Current scope: M6 only; stop before merge/deploy/M7. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 06/12/2026. Current scope: M7 only, including code clarity; stop before merge/deploy/M8. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -10,8 +10,8 @@ Updated 04/12/2026. Current scope: M6 only; stop before merge/deploy/M7. This tr
 | M3 | Engineering accepted and merged; corpus review pending | BE PR6 merge878b2aa and FE PR6 merge d91d772 verified on main. Correct-head CI PASS.20 seed candidates still need real independent rights/content review; no auto-publication. |
 | M4 | Engineering accepted and merged | Paired PR7 merged BE f083a64 / FE9854675, correct-head CI green.39 BE +24 FE and full local browser acceptance. |
 | M5 | Engineering accepted and merged; live/quality gates pending | BE PR8 merge250acf64 / FE PR8 merge83c95519 verified on main, exact-head CI green.66 BE +28 FE and full local acceptance at M5. Owner now defers keys/live checks to final integration. Numeric scores remain disabled; corpus review/calibration gates retained. |
-| M6 | IN_REVIEW — owner checkpoint | New m6-adaptive branches; BE PR10 / FE PR9.90 BE +32 FE tests, real Chrome/Keycloak/PG/vector/Kafka acceptance and source Critical/secrets0 locally;10 existing migrations unchanged. See M6-HANDOFF.md and verification-m6.json; current exact-head CI and final full-stack receipts are attached to paired PRs/owner handoff. Production corpus/writing calibration/live keys remain release gates. Stop before merge/deploy/M7. |
-| M7 | TODO | Advanced ingestion, hybrid retrieval, reindex/evaluation and controlled generation. |
+| M6 | MERGED | BE PR10 / main7b18927; FE PR9 / main4c3fda3. Exact approved M6 heads green. Existing adaptive-v1, corpus/calibration gates and90 BE +32 FE baseline retained. |
+| M7 | IN_REVIEW — owner checkpoint | BE PR12 / FE PR11 on m7-rag.116 BE +37 FE tests,11 OpenAPI contracts valid (21 informational warnings), Critical/secrets0, npm production vulnerabilities0; complete native Chrome/Keycloak/PG/vector/Kafka acceptance PASS. Reviewed file ingestion/generation, hybrid candidate, shadow reindex, evaluation/guarded rollback, live Knowledge Hub and Admin RAG UI; format-only commits separated from domain changes. See M7-HANDOFF.md / verification-m7.json. Production100-case independent review and live-provider quality gates remain blocked; no M8. |
 | M8 | TODO | Complete learning-screen integration and cutover. |
 | M9 | TODO | Actual staging, SMTP/provider configuration, registry/image scans, monitoring, restore and release rehearsal. |
 | M10a–e | TODO | Deepgram STT/audio, Reading, Listening, Exam, SRS/roleplay/reminders. |
@@ -46,3 +46,6 @@ M4 PR7 is merged in both repos. Owner authorized M5 and selected local real-prov
 
 
 Latest owner authorization (04/12/2026): M5 paired PR8 is merged (BE250acf64 / FE83c95519). Implement M6 only on new m6-adaptive branches; stop with tests and PR evidence before merge/deploy/M7. Owner approved adaptive-v1 after discussion: recurrence2 independent attempts; resolution2 fresh independent successes on2 local dates spanning at least24h; mastery3 distinct fresh independent tasks on2 dates spanning24h, calibrated micro-skill accuracy>=0.8 and no unresolved critical pattern. These are experimental product parameters, not IELTS equivalence. All provider keys/live checks deferred by owner to final integration; no key prompt or secret-env access. Prior milestone-only/paid-smoke preferences are historical. Preserve independent corpus/calibration gates. See M6-TASK.md.
+
+## Latest owner checkpoint — M7 (06/12/2026)
+M6 merged on both mains. Owner authorized M7 and explicitly requested cleaner code. Preserve existing migrations, five services, volumes, env/security rules, reviewed-bank fallback and final-integration key deferral. Stop with paired PR and verification evidence before merge/deployment/M8. Prior milestone-only checkpoints above are historical.

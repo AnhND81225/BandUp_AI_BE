@@ -77,7 +77,19 @@ def smoke():
     import importlib.util
     spec = importlib.util.spec_from_file_location('content_smoke', ROOT/'scripts/content-smoke.py')
     content_smoke = importlib.util.module_from_spec(spec); spec.loader.exec_module(content_smoke)
-    published_content = content_smoke.prepare(request, expect, identity, gateway, token)
+    # Long M7 fixture preparation must not reuse the master's short access token.
+    # Renew before the operation; never replay an Admin mutation after a 401.
+    control_handle=token
+    def control_request(method,url,data=None,token=None,form=False,extra_headers=None):
+        if token==control_handle:
+            refreshed=expect(200,request('POST',identity+'/realms/master/protocol/openid-connect/token',
+                {'grant_type':'refresh_token','client_id':'admin-cli','refresh_token':admin['refresh_token']},form=True),'renew fixture control session')
+            admin.update(refreshed)
+            token=admin['access_token']
+        return request(method,url,data,token,form,extra_headers)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token)
+    token=admin['access_token']
+    admin_expires_at=(time.time()+admin['expires_in'])*1000
     expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
     password = secrets.token_urlsafe(24)
     expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',

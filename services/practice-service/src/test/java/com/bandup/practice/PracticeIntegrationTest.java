@@ -1,5 +1,10 @@
 package com.bandup.practice;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
@@ -7,167 +12,582 @@ import org.apache.kafka.clients.consumer.*;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties={"bandup.security.issuer=https://identity.example/realms/bandup","bandup.security.jwk-set-uri=https://identity.example/certs","bandup.outbox.enabled=false"})
-@AutoConfigureMockMvc @Testcontainers
+@SpringBootTest(
+    properties = {
+      "bandup.security.issuer=https://identity.example/realms/bandup",
+      "bandup.security.jwk-set-uri=https://identity.example/certs",
+      "bandup.outbox.enabled=false"
+    })
+@AutoConfigureMockMvc
+@Testcontainers
 class PracticeIntegrationTest {
-    @Container @ServiceConnection static PostgreSQLContainer postgres=new PostgreSQLContainer("postgres:17.12-alpine");
-    @Container static KafkaContainer kafka=new KafkaContainer("apache/kafka:4.1.2");
-    @DynamicPropertySource static void properties(DynamicPropertyRegistry registry){registry.add("KAFKA_BOOTSTRAP_SERVERS",kafka::getBootstrapServers);}
-    @Autowired MockMvc mvc;
-    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
-    @Autowired tools.jackson.databind.ObjectMapper mapper;
-    @Autowired OutboxRelay relay;
-    @MockitoBean ContentClient content;
-    final UUID contentId=UUID.randomUUID(),versionId=UUID.randomUUID();
-    private RequestPostProcessor learner(String subject){return jwt().jwt(j->j.subject(subject)).authorities(new SimpleGrantedAuthority("ROLE_LEARNER"));}
-    @BeforeEach void fixture(){
-        // Fresh, exclusively owned Testcontainers DB only. Never an existing deployment/volume.
-        db.sql("TRUNCATE outbox_event,idempotency_record,response,attempt,practice_session CASCADE").update();
-        org.mockito.Mockito.when(content.current(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(contentId),org.mockito.ArgumentMatchers.eq(versionId)))
-            .thenReturn(Map.of("id",contentId.toString(),"versionId",versionId.toString(),"revision",3,"skillId","writing.task2","track","Academic","type","WRITING_TASK_2","prompt","Synthetic reviewed practice question","title","Test question","minutes",40,"minWords",250));
-    }
-    private Map<String,Object> parse(String value){return mapper.readValue(value,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});}
-    private Map<String,Object> postJson(String path,Object body,String subject,int expected) throws Exception{
-        return parse(mvc.perform(post("/api/v1/practice"+path).with(learner(subject)).header("Idempotency-Key",UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString());
-    }
-    private Map<String,Object> start(String owner) throws Exception{
-        var session=postJson("/sessions",Map.of("mode","GUIDED","track","Academic"),owner,200);
-        return postJson("/attempts",Map.of("sessionId",session.get("id"),"contentId",contentId,"contentVersionId",versionId),owner,200);
-    }
-    private Map<String,Object> save(String id,String text,long revision,String owner,int status) throws Exception{
-        return parse(mvc.perform(patch("/api/v1/practice/attempts/"+id+"/draft").with(learner(owner)).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("text",text,"expectedRevision",revision)))).andExpect(status().is(status)).andReturn().getResponse().getContentAsString());
-    }
-    @Test void ownerAndRoleChecksAreIndependentAndInputsCannotChooseIdentity() throws Exception{
-        mvc.perform(get("/api/v1/practice/attempts/"+UUID.randomUUID())).andExpect(status().isUnauthorized());
-        for(String role:List.of("ADMIN","CONTENT_AUTHOR","CONTENT_REVIEWER"))mvc.perform(post("/api/v1/practice/sessions").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_"+role))).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
-        var attempt=start("alice");String id=attempt.get("id").toString();
-        mvc.perform(get("/api/v1/practice/attempts/"+id).with(learner("bob"))).andExpect(status().isNotFound());
-        save(id,"forged edit",0,"bob",404);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",0),"bob",404);
-        mvc.perform(get("/internal/attempts/"+id).with(learner("alice"))).andExpect(status().isForbidden());
-        postJson("/sessions",Map.of("mode","EXAM","track","Academic"),"alice",422);
-        postJson("/sessions",Map.of("mode","GUIDED","track","Academic","ownerId","bob"),"alice",422);
-        mvc.perform(get("/api/v1/practice/attempts/not-a-uuid").with(learner("alice"))).andExpect(status().isBadRequest());
-    }
-    @Test void savesAreVersionedRestorableAndSubmittedTextCannotBeRewritten() throws Exception{
-        var attempt=start("alice");String id=attempt.get("id").toString();save(id,"A saved response",0,"alice",200);
-        save(id,"Stale replacement",0,"alice",409);
-        mvc.perform(get("/api/v1/practice/attempts/"+id).with(learner("alice"))).andExpect(jsonPath("$.text").value("A saved response")).andExpect(jsonPath("$.revision").value(1));
-        postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);
-        save(id,"Cannot edit",2,"alice",409);
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.sql("UPDATE response SET text='illegal overwrite' WHERE attempt_id=:id").param("id",UUID.fromString(id)).update());
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.sql("UPDATE attempt SET revision=99 WHERE id=:id").param("id",UUID.fromString(id)).update());
-        mvc.perform(get("/api/v1/practice/attempts/"+id).with(learner("alice"))).andExpect(jsonPath("$.state").value("SUBMITTED")).andExpect(jsonPath("$.assessmentStatus").value("PENDING_ASSESSMENT"));
-    }
-    @Test void duplicateSubmitReturnsOriginal202AndOneLogicalEvent() throws Exception{
-        String id=start("alice").get("id").toString();save(id,"A private essay that must not enter Kafka",0,"alice",200);
-        UUID key=UUID.randomUUID();String body="{\"expectedRevision\":1}";
-        String first=mvc.perform(post("/api/v1/practice/attempts/"+id+"/submit").with(learner("alice")).header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/v1/practice/attempts/"+id+"/submit").with(learner("alice")).header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isAccepted()).andExpect(jsonPath("$.eventId").value(parse(first).get("eventId")));
-        mvc.perform(post("/api/v1/practice/attempts/"+id+"/submit").with(learner("alice")).header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content("{\"expectedRevision\":2}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRACTICE_IDEMPOTENCY_CONFLICT"));
-        assertEquals(1L,db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
-        String event=db.sql("SELECT envelope::text FROM outbox_event").query(String.class).single();assertFalse(event.contains("private essay"));assertFalse(event.contains("prompt"));assertFalse(event.contains("text"));
-        var envelope=mapper.readTree(event);
-        var schema=mapper.readTree(java.nio.file.Files.readString(java.nio.file.Path.of("../../contracts/events/attempt-submitted-v1.json")));
-        assertEquals(new HashSet<>(schema.get("properties").propertyNames()),new HashSet<>(envelope.propertyNames()));
-        assertEquals(new HashSet<>(schema.get("properties").get("payload").get("properties").propertyNames()),new HashSet<>(envelope.get("payload").propertyNames()));
-        assertEquals("attempt.submitted",envelope.get("type").asString());assertEquals(3,envelope.get("payload").get("contentVersion").asInt());
-    }
-    @Test void concurrentSaveAndSubmitHaveOneWinnerAndNoPartialMutation() throws Exception{
-        String id=start("alice").get("id").toString();save(id,"Original response",0,"alice",200);
-        try(var pool=Executors.newFixedThreadPool(2)){
-            var gate=new CountDownLatch(1);
-            var saving=pool.submit(()->{gate.await();return mvc.perform(patch("/api/v1/practice/attempts/"+id+"/draft").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"New response\",\"expectedRevision\":1}")).andReturn().getResponse().getStatus();});
-            var submitting=pool.submit(()->{gate.await();return mvc.perform(post("/api/v1/practice/attempts/"+id+"/submit").with(learner("alice")).header("Idempotency-Key",UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("{\"expectedRevision\":1}")).andReturn().getResponse().getStatus();});gate.countDown();
-            int s=saving.get(),t=submitting.get();assertTrue(s==200&&t==409||s==409&&t==202);
-            String state=db.sql("SELECT state FROM attempt WHERE id=:id").param("id",UUID.fromString(id)).query(String.class).single();
-            assertEquals(t==202?"SUBMITTED":"DRAFT",state);assertEquals(t==202?1L:0L,db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
-        }
-    }
-    @Test void failureBeforeSubmissionRollsBackAndPreservesOwnedDraft() throws Exception{
-        String id=start("alice").get("id").toString();postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",0),"alice",422);save(id,"Saved before rights failure",0,"alice",200);
-        org.mockito.Mockito.when(content.current(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(contentId),org.mockito.ArgumentMatchers.eq(versionId)))
-            .thenThrow(new PracticeProblem(org.springframework.http.HttpStatus.NOT_FOUND,"CONTENT_NOT_AVAILABLE","The source is unavailable.",null));
-        postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",404);
-        mvc.perform(get("/api/v1/practice/attempts/"+id).with(learner("alice"))).andExpect(jsonPath("$.text").value("Saved before rights failure")).andExpect(jsonPath("$.state").value("DRAFT"));
-        assertEquals(0L,db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
-    }
-    @Test void linkedReattemptPreservesOriginalAndCannotUseAnotherOwnerSession() throws Exception{
-        var original=start("alice");String id=original.get("id").toString();save(id,"Original",0,"alice",200);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);
-        var session=postJson("/sessions",Map.of("mode","INDEPENDENT","track","Academic"),"alice",200);
-        var next=postJson("/attempts",Map.of("sessionId",session.get("id"),"contentId",contentId,"contentVersionId",versionId,"previousAttemptId",id),"alice",200);
-        assertNotEquals(id,next.get("id"));assertEquals(id,next.get("previousAttemptId"));assertEquals("INDEPENDENT",next.get("mode"));assertEquals("",next.get("text"));
-        postJson("/attempts",Map.of("sessionId",session.get("id"),"contentId",contentId,"contentVersionId",versionId),"bob",404);
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.sql("UPDATE practice_session SET mode='GUIDED' WHERE id=:id").param("id",UUID.fromString(session.get("id").toString())).update());
-    }
-    @Test void realBrokerOutageRecoversWithStableEventIdAndDuplicateDeliveryIsDetectable() throws Exception{
-        String id=start("alice").get("id").toString();save(id,"Essay remains private",0,"alice",200);var accepted=postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);
-        kafka.getDockerClient().pauseContainerCmd(kafka.getContainerId()).exec();
-        try{assertTrue(relay.publishOne());assertEquals("PENDING",db.sql("SELECT state FROM outbox_event").query(String.class).single());assertEquals(1,db.sql("SELECT attempts FROM outbox_event").query(Integer.class).single());}
-        finally{kafka.getDockerClient().unpauseContainerCmd(kafka.getContainerId()).exec();}
-        db.sql("UPDATE outbox_event SET next_attempt_at=now()").update();assertTrue(relay.publishOne());assertEquals("DELIVERED",db.sql("SELECT state FROM outbox_event").query(String.class).single());
-        // Simulate crash after broker ACK but before DB mark: resend the same immutable envelope.
-        db.sql("UPDATE outbox_event SET state='PENDING',next_attempt_at=now(),delivered_at=NULL").update();assertTrue(relay.publishOne());
-        var config=new Properties();config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,kafka.getBootstrapServers());config.put(ConsumerConfig.GROUP_ID_CONFIG,"test-"+UUID.randomUUID());config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,"earliest");config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,false);
-        config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,StringDeserializer.class.getName());config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,StringDeserializer.class.getName());
-        try(var consumer=new KafkaConsumer<String,String>(config)){
-            consumer.subscribe(List.of(OutboxRelay.TOPIC));var ids=new HashSet<String>();int copies=0;long deadline=System.nanoTime()+Duration.ofSeconds(20).toNanos();
-            while(System.nanoTime()<deadline&&copies<2)for(var record:consumer.poll(Duration.ofMillis(500))){var event=mapper.readTree(record.value());if(event.get("aggregateId").asString().equals(id)){ids.add(event.get("eventId").asString());copies++;assertFalse(record.value().contains("Essay remains private"));}}
-            assertTrue(copies>=2);assertEquals(Set.of(accepted.get("eventId").toString()),ids);
-        }
-    }
-    @Test void stagingRejectsUnauthenticatedBrokerAndUnreviewedAcls(){
-        assertThrows(IllegalStateException.class,()->StagingSafety.validate("PLAINTEXT","",false));
-        assertThrows(IllegalStateException.class,()->StagingSafety.validate("SASL_SSL","test-only-placeholder",false));
-        assertDoesNotThrow(()->StagingSafety.validate("SASL_SSL","test-only-placeholder",true));
-    }
-    @Test void internalSnapshotRequiresServicePurposeOwnerAndExactSubmittedRevision()throws Exception{
-        String id=start("alice").get("id").toString(),path="/internal/practice/attempts/"+id;
-        var ai=jwt().jwt(j->j.subject("service-ai").claim("azp","ai-tutor-worker")).authorities(new SimpleGrantedAuthority("PERM_READ_SUBMISSION"));
-        mvc.perform(get(path).param("ownerId","alice").param("purpose","COACH").with(learner("alice"))).andExpect(status().isForbidden());
-        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").with(ai)).andExpect(status().isNotFound());
-        mvc.perform(get(path).param("ownerId","alice").param("purpose","COACH").with(ai)).andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").value("alice"));
-        mvc.perform(get(path).param("ownerId","bob").param("purpose","COACH").with(ai)).andExpect(status().isNotFound());
-        save(id,"Synthetic submission",0,"alice",200);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);
-        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").param("revision","2").with(ai)).andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Synthetic submission"));
-        mvc.perform(get(path).param("ownerId","alice").param("purpose","ASSESSMENT").param("revision","1").with(ai)).andExpect(status().isNotFound());
-    }
+  @Container @ServiceConnection
+  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12-alpine");
 
-    @Test void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce()throws Exception{
-        var bank=new LinkedHashMap<String,Object>();bank.putAll(Map.of("id",contentId.toString(),"versionId",versionId.toString(),"revision",1,"skillId","grammar.agreement","track","Academic","type","DIAGNOSTIC","prompt","Synthetic check","title","Synthetic diagnostic","minutes",5,"minWords",0));bank.put("questions",List.of(Map.of("id","q1","prompt","Synthetic question","choices",List.of("A","B"))));bank.put("writingTask",null);bank.put("contentHash","synthetic");org.mockito.Mockito.when(content.current(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq(contentId),org.mockito.ArgumentMatchers.eq(versionId))).thenReturn(bank);
-        var session=postJson("/sessions",Map.of("mode","INDEPENDENT","track","Academic"),"alice",200);var a=postJson("/attempts",Map.of("sessionId",session.get("id"),"contentId",contentId,"contentVersionId",versionId),"alice",200);String id=a.get("id").toString();assertEquals("",a.get("text"));
-        var body=Map.of("answers",Map.of("q1",0),"assisted",true,"writing","","expectedRevision",0);
-        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("bob")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isNotFound());
-        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
-        mvc.perform(patch("/api/v1/practice/attempts/"+id+"/answers").with(learner("alice")).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body))).andExpect(status().isConflict());
-        save(id,"forged JSON answer key",1,"alice",422);postJson("/attempts/"+id+"/submit",Map.of("expectedRevision",1),"alice",202);assertEquals(1L,db.sql("SELECT count(*) FROM diagnostic_answer").query(Long.class).single());assertTrue(db.sql("SELECT assisted FROM diagnostic_attempt").query(Boolean.class).single());
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.sql("UPDATE diagnostic_answer SET choice=1").update());assertFalse(db.sql("SELECT envelope::text FROM outbox_event").query(String.class).single().contains("answers"));
-        mvc.perform(get("/internal/practice/relationships/"+id).param("ownerId","alice").with(learner("alice"))).andExpect(status().isForbidden());
-        mvc.perform(get("/internal/practice/relationships/"+id).param("ownerId","bob").with(jwt().jwt(j->j.claim("azp","profile-worker")).authorities(new SimpleGrantedAuthority("PERM_READ_RELATIONSHIP")))).andExpect(status().isNotFound());
-    }
+  @Container static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.1.2");
 
-    @Test void forwardDiagnosticMigrationPreservesM5SubmittedText()throws Exception{
-        var config=org.flywaydb.core.Flyway.configure().dataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword()).schemas("m6_upgrade").defaultSchema("m6_upgrade");config.target("2").load().migrate();UUID session=UUID.randomUUID(),attempt=UUID.randomUUID();
-        try(var connection=java.sql.DriverManager.getConnection(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword());var sql=connection.createStatement()){
-            sql.execute("INSERT INTO m6_upgrade.practice_session(id,owner_id,mode,track) VALUES('"+session+"','existing','GUIDED','Academic')");sql.execute("INSERT INTO m6_upgrade.attempt(id,session_id,owner_id,content_id,content_version_id,content_version,skill_id,track,content_type,content_snapshot,state,revision,submitted_at) VALUES('"+attempt+"','"+session+"','existing','"+contentId+"','"+versionId+"',1,'writing.task2','Academic','WRITING_TASK_2','{}','SUBMITTED',2,now())");sql.execute("INSERT INTO m6_upgrade.response(attempt_id,text) VALUES('"+attempt+"','Existing immutable submission')");config.target(org.flywaydb.core.api.MigrationVersion.LATEST).load().migrate();try(var row=sql.executeQuery("SELECT a.state,r.text FROM m6_upgrade.attempt a JOIN m6_upgrade.response r ON r.attempt_id=a.id")){assertTrue(row.next());assertEquals("SUBMITTED",row.getString(1));assertEquals("Existing immutable submission",row.getString(2));}
+  @DynamicPropertySource
+  static void properties(DynamicPropertyRegistry registry) {
+    registry.add("KAFKA_BOOTSTRAP_SERVERS", kafka::getBootstrapServers);
+  }
+
+  @Autowired MockMvc mvc;
+  @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
+  @Autowired tools.jackson.databind.ObjectMapper mapper;
+  @Autowired OutboxRelay relay;
+  @MockitoBean ContentClient content;
+  final UUID contentId = UUID.randomUUID(), versionId = UUID.randomUUID();
+
+  private RequestPostProcessor learner(String subject) {
+    return jwt()
+        .jwt(j -> j.subject(subject))
+        .authorities(new SimpleGrantedAuthority("ROLE_LEARNER"));
+  }
+
+  @BeforeEach
+  void fixture() {
+    // Fresh, exclusively owned Testcontainers DB only. Never an existing deployment/volume.
+    db.sql("TRUNCATE outbox_event,idempotency_record,response,attempt,practice_session CASCADE")
+        .update();
+    org.mockito.Mockito.when(
+            content.current(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(contentId),
+                org.mockito.ArgumentMatchers.eq(versionId)))
+        .thenReturn(
+            Map.of(
+                "id",
+                contentId.toString(),
+                "versionId",
+                versionId.toString(),
+                "revision",
+                3,
+                "skillId",
+                "writing.task2",
+                "track",
+                "Academic",
+                "type",
+                "WRITING_TASK_2",
+                "prompt",
+                "Synthetic reviewed practice question",
+                "title",
+                "Test question",
+                "minutes",
+                40,
+                "minWords",
+                250));
+  }
+
+  private Map<String, Object> parse(String value) {
+    return mapper.readValue(
+        value, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+  }
+
+  private Map<String, Object> postJson(String path, Object body, String subject, int expected)
+      throws Exception {
+    return parse(
+        mvc.perform(
+                post("/api/v1/practice" + path)
+                    .with(learner(subject))
+                    .header("Idempotency-Key", UUID.randomUUID())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(body)))
+            .andExpect(status().is(expected))
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  private Map<String, Object> start(String owner) throws Exception {
+    var session = postJson("/sessions", Map.of("mode", "GUIDED", "track", "Academic"), owner, 200);
+    return postJson(
+        "/attempts",
+        Map.of(
+            "sessionId", session.get("id"), "contentId", contentId, "contentVersionId", versionId),
+        owner,
+        200);
+  }
+
+  private Map<String, Object> save(String id, String text, long revision, String owner, int status)
+      throws Exception {
+    return parse(
+        mvc.perform(
+                patch("/api/v1/practice/attempts/" + id + "/draft")
+                    .with(learner(owner))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        mapper.writeValueAsString(
+                            Map.of("text", text, "expectedRevision", revision))))
+            .andExpect(status().is(status))
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  @Test
+  void ownerAndRoleChecksAreIndependentAndInputsCannotChooseIdentity() throws Exception {
+    mvc.perform(get("/api/v1/practice/attempts/" + UUID.randomUUID()))
+        .andExpect(status().isUnauthorized());
+    for (String role : List.of("ADMIN", "CONTENT_AUTHOR", "CONTENT_REVIEWER"))
+      mvc.perform(
+              post("/api/v1/practice/sessions")
+                  .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{}"))
+          .andExpect(status().isForbidden());
+    var attempt = start("alice");
+    String id = attempt.get("id").toString();
+    mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("bob")))
+        .andExpect(status().isNotFound());
+    save(id, "forged edit", 0, "bob", 404);
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 0), "bob", 404);
+    mvc.perform(get("/internal/attempts/" + id).with(learner("alice")))
+        .andExpect(status().isForbidden());
+    postJson("/sessions", Map.of("mode", "EXAM", "track", "Academic"), "alice", 422);
+    postJson(
+        "/sessions", Map.of("mode", "GUIDED", "track", "Academic", "ownerId", "bob"), "alice", 422);
+    mvc.perform(get("/api/v1/practice/attempts/not-a-uuid").with(learner("alice")))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void savesAreVersionedRestorableAndSubmittedTextCannotBeRewritten() throws Exception {
+    var attempt = start("alice");
+    String id = attempt.get("id").toString();
+    save(id, "A saved response", 0, "alice", 200);
+    save(id, "Stale replacement", 0, "alice", 409);
+    mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("alice")))
+        .andExpect(jsonPath("$.text").value("A saved response"))
+        .andExpect(jsonPath("$.revision").value(1));
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    save(id, "Cannot edit", 2, "alice", 409);
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () ->
+            db.sql("UPDATE response SET text='illegal overwrite' WHERE attempt_id=:id")
+                .param("id", UUID.fromString(id))
+                .update());
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () ->
+            db.sql("UPDATE attempt SET revision=99 WHERE id=:id")
+                .param("id", UUID.fromString(id))
+                .update());
+    mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("alice")))
+        .andExpect(jsonPath("$.state").value("SUBMITTED"))
+        .andExpect(jsonPath("$.assessmentStatus").value("PENDING_ASSESSMENT"));
+  }
+
+  @Test
+  void duplicateSubmitReturnsOriginal202AndOneLogicalEvent() throws Exception {
+    String id = start("alice").get("id").toString();
+    save(id, "A private essay that must not enter Kafka", 0, "alice", 200);
+    UUID key = UUID.randomUUID();
+    String body = "{\"expectedRevision\":1}";
+    String first =
+        mvc.perform(
+                post("/api/v1/practice/attempts/" + id + "/submit")
+                    .with(learner("alice"))
+                    .header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isAccepted())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    mvc.perform(
+            post("/api/v1/practice/attempts/" + id + "/submit")
+                .with(learner("alice"))
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.eventId").value(parse(first).get("eventId")));
+    mvc.perform(
+            post("/api/v1/practice/attempts/" + id + "/submit")
+                .with(learner("alice"))
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedRevision\":2}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PRACTICE_IDEMPOTENCY_CONFLICT"));
+    assertEquals(1L, db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
+    String event = db.sql("SELECT envelope::text FROM outbox_event").query(String.class).single();
+    assertFalse(event.contains("private essay"));
+    assertFalse(event.contains("prompt"));
+    assertFalse(event.contains("text"));
+    var envelope = mapper.readTree(event);
+    var schema =
+        mapper.readTree(
+            java.nio.file.Files.readString(
+                java.nio.file.Path.of("../../contracts/events/attempt-submitted-v1.json")));
+    assertEquals(
+        new HashSet<>(schema.get("properties").propertyNames()),
+        new HashSet<>(envelope.propertyNames()));
+    assertEquals(
+        new HashSet<>(schema.get("properties").get("payload").get("properties").propertyNames()),
+        new HashSet<>(envelope.get("payload").propertyNames()));
+    assertEquals("attempt.submitted", envelope.get("type").asString());
+    assertEquals(3, envelope.get("payload").get("contentVersion").asInt());
+  }
+
+  @Test
+  void concurrentSaveAndSubmitHaveOneWinnerAndNoPartialMutation() throws Exception {
+    String id = start("alice").get("id").toString();
+    save(id, "Original response", 0, "alice", 200);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var gate = new CountDownLatch(1);
+      var saving =
+          pool.submit(() -> {
+            gate.await();
+            return mvc.perform(
+                    patch("/api/v1/practice/attempts/" + id + "/draft")
+                        .with(learner("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"New response\",\"expectedRevision\":1}"))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+          });
+      var submitting =
+          pool.submit(() -> {
+            gate.await();
+            return mvc.perform(
+                    post("/api/v1/practice/attempts/" + id + "/submit")
+                        .with(learner("alice"))
+                        .header("Idempotency-Key", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedRevision\":1}"))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+          });
+      gate.countDown();
+      int s = saving.get(), t = submitting.get();
+      assertTrue(s == 200 && t == 409 || s == 409 && t == 202);
+      String state =
+          db.sql("SELECT state FROM attempt WHERE id=:id")
+              .param("id", UUID.fromString(id))
+              .query(String.class)
+              .single();
+      assertEquals(t == 202 ? "SUBMITTED" : "DRAFT", state);
+      assertEquals(
+          t == 202 ? 1L : 0L,
+          db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
+    }
+  }
+
+  @Test
+  void failureBeforeSubmissionRollsBackAndPreservesOwnedDraft() throws Exception {
+    String id = start("alice").get("id").toString();
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 0), "alice", 422);
+    save(id, "Saved before rights failure", 0, "alice", 200);
+    org.mockito.Mockito.when(
+            content.current(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(contentId),
+                org.mockito.ArgumentMatchers.eq(versionId)))
+        .thenThrow(
+            new PracticeProblem(
+                org.springframework.http.HttpStatus.NOT_FOUND,
+                "CONTENT_NOT_AVAILABLE",
+                "The source is unavailable.",
+                null));
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 404);
+    mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("alice")))
+        .andExpect(jsonPath("$.text").value("Saved before rights failure"))
+        .andExpect(jsonPath("$.state").value("DRAFT"));
+    assertEquals(0L, db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
+  }
+
+  @Test
+  void linkedReattemptPreservesOriginalAndCannotUseAnotherOwnerSession() throws Exception {
+    var original = start("alice");
+    String id = original.get("id").toString();
+    save(id, "Original", 0, "alice", 200);
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    var session =
+        postJson("/sessions", Map.of("mode", "INDEPENDENT", "track", "Academic"), "alice", 200);
+    var next =
+        postJson(
+            "/attempts",
+            Map.of(
+                "sessionId",
+                session.get("id"),
+                "contentId",
+                contentId,
+                "contentVersionId",
+                versionId,
+                "previousAttemptId",
+                id),
+            "alice",
+            200);
+    assertNotEquals(id, next.get("id"));
+    assertEquals(id, next.get("previousAttemptId"));
+    assertEquals("INDEPENDENT", next.get("mode"));
+    assertEquals("", next.get("text"));
+    postJson(
+        "/attempts",
+        Map.of(
+            "sessionId", session.get("id"), "contentId", contentId, "contentVersionId", versionId),
+        "bob",
+        404);
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () ->
+            db.sql("UPDATE practice_session SET mode='GUIDED' WHERE id=:id")
+                .param("id", UUID.fromString(session.get("id").toString()))
+                .update());
+  }
+
+  @Test
+  void realBrokerOutageRecoversWithStableEventIdAndDuplicateDeliveryIsDetectable()
+      throws Exception {
+    String id = start("alice").get("id").toString();
+    save(id, "Essay remains private", 0, "alice", 200);
+    var accepted =
+        postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    kafka.getDockerClient().pauseContainerCmd(kafka.getContainerId()).exec();
+    try {
+      assertTrue(relay.publishOne());
+      assertEquals(
+          "PENDING", db.sql("SELECT state FROM outbox_event").query(String.class).single());
+      assertEquals(1, db.sql("SELECT attempts FROM outbox_event").query(Integer.class).single());
+    } finally {
+      kafka.getDockerClient().unpauseContainerCmd(kafka.getContainerId()).exec();
+    }
+    db.sql("UPDATE outbox_event SET next_attempt_at=now()").update();
+    assertTrue(relay.publishOne());
+    assertEquals(
+        "DELIVERED", db.sql("SELECT state FROM outbox_event").query(String.class).single());
+    // Simulate crash after broker ACK but before DB mark: resend the same immutable envelope.
+    db.sql("UPDATE outbox_event SET state='PENDING',next_attempt_at=now(),delivered_at=NULL")
+        .update();
+    assertTrue(relay.publishOne());
+    var config = new Properties();
+    config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+    config.put(ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID());
+    config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+    config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+    config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+    config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+    try (var consumer = new KafkaConsumer<String, String>(config)) {
+      consumer.subscribe(List.of(OutboxRelay.TOPIC));
+      var ids = new HashSet<String>();
+      int copies = 0;
+      long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+      while (System.nanoTime() < deadline && copies < 2)
+        for (var record : consumer.poll(Duration.ofMillis(500))) {
+          var event = mapper.readTree(record.value());
+          if (event.get("aggregateId").asString().equals(id)) {
+            ids.add(event.get("eventId").asString());
+            copies++;
+            assertFalse(record.value().contains("Essay remains private"));
+          }
         }
+      assertTrue(copies >= 2);
+      assertEquals(Set.of(accepted.get("eventId").toString()), ids);
     }
+  }
 
+  @Test
+  void stagingRejectsUnauthenticatedBrokerAndUnreviewedAcls() {
+    assertThrows(IllegalStateException.class, () -> StagingSafety.validate("PLAINTEXT", "", false));
+    assertThrows(
+        IllegalStateException.class,
+        () -> StagingSafety.validate("SASL_SSL", "test-only-placeholder", false));
+    assertDoesNotThrow(() -> StagingSafety.validate("SASL_SSL", "test-only-placeholder", true));
+  }
+
+  @Test
+  void internalSnapshotRequiresServicePurposeOwnerAndExactSubmittedRevision() throws Exception {
+    String id = start("alice").get("id").toString(), path = "/internal/practice/attempts/" + id;
+    var ai =
+        jwt()
+            .jwt(j -> j.subject("service-ai").claim("azp", "ai-tutor-worker"))
+            .authorities(new SimpleGrantedAuthority("PERM_READ_SUBMISSION"));
+    mvc.perform(
+            get(path).param("ownerId", "alice").param("purpose", "COACH").with(learner("alice")))
+        .andExpect(status().isForbidden());
+    mvc.perform(get(path).param("ownerId", "alice").param("purpose", "ASSESSMENT").with(ai))
+        .andExpect(status().isNotFound());
+    mvc.perform(get(path).param("ownerId", "alice").param("purpose", "COACH").with(ai))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ownerId").value("alice"));
+    mvc.perform(get(path).param("ownerId", "bob").param("purpose", "COACH").with(ai))
+        .andExpect(status().isNotFound());
+    save(id, "Synthetic submission", 0, "alice", 200);
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    mvc.perform(
+            get(path)
+                .param("ownerId", "alice")
+                .param("purpose", "ASSESSMENT")
+                .param("revision", "2")
+                .with(ai))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.text").value("Synthetic submission"));
+    mvc.perform(
+            get(path)
+                .param("ownerId", "alice")
+                .param("purpose", "ASSESSMENT")
+                .param("revision", "1")
+                .with(ai))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce() throws Exception {
+    var bank = new LinkedHashMap<String, Object>();
+    bank.putAll(
+        Map.of(
+            "id",
+            contentId.toString(),
+            "versionId",
+            versionId.toString(),
+            "revision",
+            1,
+            "skillId",
+            "grammar.agreement",
+            "track",
+            "Academic",
+            "type",
+            "DIAGNOSTIC",
+            "prompt",
+            "Synthetic check",
+            "title",
+            "Synthetic diagnostic",
+            "minutes",
+            5,
+            "minWords",
+            0));
+    bank.put(
+        "questions",
+        List.of(Map.of("id", "q1", "prompt", "Synthetic question", "choices", List.of("A", "B"))));
+    bank.put("writingTask", null);
+    bank.put("contentHash", "synthetic");
+    org.mockito.Mockito.when(
+            content.current(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(contentId),
+                org.mockito.ArgumentMatchers.eq(versionId)))
+        .thenReturn(bank);
+    var session =
+        postJson("/sessions", Map.of("mode", "INDEPENDENT", "track", "Academic"), "alice", 200);
+    var a =
+        postJson(
+            "/attempts",
+            Map.of(
+                "sessionId",
+                session.get("id"),
+                "contentId",
+                contentId,
+                "contentVersionId",
+                versionId),
+            "alice",
+            200);
+    String id = a.get("id").toString();
+    assertEquals("", a.get("text"));
+    var body =
+        Map.of("answers", Map.of("q1", 0), "assisted", true, "writing", "", "expectedRevision", 0);
+    mvc.perform(
+            patch("/api/v1/practice/attempts/" + id + "/answers")
+                .with(learner("bob"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            patch("/api/v1/practice/attempts/" + id + "/answers")
+                .with(learner("alice"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.revision").value(1));
+    mvc.perform(
+            patch("/api/v1/practice/attempts/" + id + "/answers")
+                .with(learner("alice"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)))
+        .andExpect(status().isConflict());
+    save(id, "forged JSON answer key", 1, "alice", 422);
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    assertEquals(1L, db.sql("SELECT count(*) FROM diagnostic_answer").query(Long.class).single());
+    assertTrue(db.sql("SELECT assisted FROM diagnostic_attempt").query(Boolean.class).single());
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () -> db.sql("UPDATE diagnostic_answer SET choice=1").update());
+    assertFalse(
+        db.sql("SELECT envelope::text FROM outbox_event")
+            .query(String.class)
+            .single()
+            .contains("answers"));
+    mvc.perform(
+            get("/internal/practice/relationships/" + id)
+                .param("ownerId", "alice")
+                .with(learner("alice")))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            get("/internal/practice/relationships/" + id)
+                .param("ownerId", "bob")
+                .with(
+                    jwt()
+                        .jwt(j -> j.claim("azp", "profile-worker"))
+                        .authorities(new SimpleGrantedAuthority("PERM_READ_RELATIONSHIP"))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void forwardDiagnosticMigrationPreservesM5SubmittedText() throws Exception {
+    var config =
+        org.flywaydb.core.Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas("m6_upgrade")
+            .defaultSchema("m6_upgrade");
+    config.target("2").load().migrate();
+    UUID session = UUID.randomUUID(), attempt = UUID.randomUUID();
+    try (var connection =
+            java.sql.DriverManager.getConnection(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        var sql = connection.createStatement()) {
+      sql.execute(
+          "INSERT INTO m6_upgrade.practice_session(id,owner_id,mode,track) VALUES('"
+              + session
+              + "','existing','GUIDED','Academic')");
+      sql.execute(
+          "INSERT INTO m6_upgrade.attempt(id,session_id,owner_id,content_id,content_version_id,content_version,skill_id,track,content_type,content_snapshot,state,revision,submitted_at) VALUES('"
+              + attempt
+              + "','"
+              + session
+              + "','existing','"
+              + contentId
+              + "','"
+              + versionId
+              + "',1,'writing.task2','Academic','WRITING_TASK_2','{}','SUBMITTED',2,now())");
+      sql.execute(
+          "INSERT INTO m6_upgrade.response(attempt_id,text) VALUES('"
+              + attempt
+              + "','Existing immutable submission')");
+      config.target(org.flywaydb.core.api.MigrationVersion.LATEST).load().migrate();
+      try (var row =
+          sql.executeQuery(
+              "SELECT a.state,r.text FROM m6_upgrade.attempt a JOIN m6_upgrade.response r ON r.attempt_id=a.id")) {
+        assertTrue(row.next());
+        assertEquals("SUBMITTED", row.getString(1));
+        assertEquals("Existing immutable submission", row.getString(2));
+      }
+    }
+  }
 }

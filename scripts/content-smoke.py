@@ -28,7 +28,7 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None):
     def command(path,body,token,status=200,key=None):
         return expect(status,request('POST',gateway+'/api/v1'+path,body,token,extra_headers={'Idempotency-Key':str(key or uuid.uuid4())}),'Content '+path.rsplit('/',1)[-1])
     src=command('/admin/content/knowledge/sources',{'uri':'urn:bandup:test-only:content','title':'Synthetic test-only rights','author':'Synthetic test fixture',
-        'allowedUses':['DISPLAY','EMBED','TEACH'],'license':'Synthetic fixture only','terms':'Disposable testing use only, not production corpus authorization','permissionRef':'Disposable test fixture, not real corpus permission','attribution':'Synthetic acceptance content','reviewerId':reviewer_id},author)
+        'allowedUses':['DISPLAY','EMBED','TEACH','GENERATE'],'license':'Synthetic fixture only','terms':'Disposable testing use only, not production corpus authorization','permissionRef':'Disposable test fixture, not real corpus permission','attribution':'Synthetic acceptance content','reviewerId':reviewer_id},author)
     command('/admin/content/knowledge/sources/'+src['id']+'/review',{'expectedVersion':0,'approved':True,'evidence':'Synthetic independent test identity, not an expert attestation'},reviewer)
     item=command('/admin/content/items',{'sourceId':src['id'],'skillId':'writing.task2','track':'Academic','type':'WRITING_TASK_2','language':'en',
         'title':'Synthetic published transport practice','objective':'Support a position with reasons','difficulty':'test-only','prompt':'A fictional town can improve buses or widen roads. Discuss the options and give reasons for your position.',
@@ -62,5 +62,9 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None):
         spec=importlib.util.spec_from_file_location('m6_prepare',__file__.replace('content-smoke.py','m6-smoke.py'))
         m6=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6)
         item['m6Banks']=m6.prepare(command,author,reviewer,publisher,src,reviewer_id,item)
+    if m5_quota is None:
+        spec=importlib.util.spec_from_file_location('m7_prepare',__file__.replace('content-smoke.py','m7-smoke.py'))
+        m7=importlib.util.module_from_spec(spec);spec.loader.exec_module(m7)
+        item['m7Knowledge']=m7.prepare(request,expect,gateway,author,reviewer,publisher,src,reviewer_id)
     item.update(sourceId=src['id'],reviewerId=reviewer_id)
     return item

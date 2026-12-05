@@ -1,0 +1,141 @@
+{
+  "milestone": "M7",
+  "date": "2026-12-06",
+  "state": "IN_REVIEW",
+  "branch": "m7-rag",
+  "backendTests": {
+    "status": "PASS",
+    "tests": 116,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": "JAVA_HOME=<Java21> ./mvnw -B verify",
+    "evidence": "Maven reactor:8+27+35+14+10+22"
+  },
+  "frontendTests": {
+    "status": "PASS",
+    "tests": 37,
+    "api": 27,
+    "admin": 7,
+    "legacy": 3,
+    "lint": "PASS",
+    "build": "PASS"
+  },
+  "contracts": {
+    "status": "PASS",
+    "specs": 11,
+    "informationalWarnings": 21
+  },
+  "migrations": {
+    "baseline": 14,
+    "changed": 0,
+    "new": [
+      "Content V5",
+      "AI V2"
+    ],
+    "populatedUpgradeTests": "PASS"
+  },
+  "security": {
+    "backendCritical": 0,
+    "backendSecrets": 0,
+    "frontendCritical": 0,
+    "frontendSecrets": 0,
+    "npmProductionVulnerabilities": 0
+  },
+  "fullStack": {
+    "status": "PASS",
+    "providerMode": "SIMULATED",
+    "realProviderCalls": 0,
+    "realHumanGoldCases": 0,
+    "syntheticCasesInDisposableHarness": 2,
+    "command": "python3 scripts/local-check.py --frontend",
+    "realBrowser": "Chrome + native Keycloak",
+    "coverage": [
+      "M1-M6 regression",
+      "M7 TXT/MD and packaged PDF child parsing",
+      "import dedup and immutable draft",
+      "narrow signed worker generation and quota ledger",
+      "hybrid preview and shadow pointer retention",
+      "two-case SIMULATED measurement and activation denial",
+      "live Knowledge Hub search/detail/empty state",
+      "Admin author file upload and mobile width",
+      "provider outcome/rights failure invariants",
+      "database outage and restart recovery"
+    ]
+  },
+  "productionRelease": {
+    "enabled": false,
+    "requirements": [
+      "100 independently reviewed real cases",
+      "current real-provider report",
+      "independently approved owner thresholds",
+      "human licensing/calibration review",
+      "final key/runtime integration"
+    ]
+  },
+  "stopBefore": [
+    "merge",
+    "deployment",
+    "M8"
+  ],
+  "pullRequests": {
+    "backend": "https://github.com/AnhND81225/BandUp_AI_BE/pull/12",
+    "frontend": "https://github.com/AnhND81225/BandUp_AI_FE/pull/11"
+  },
+  "ci": {
+    "initialBackend": {
+      "head": "5cd0ba04cf40e3a38728fe13b7207a22cb27b51d",
+      "run": 47553125118,
+      "checks": [
+        "verify",
+        "contracts",
+        "compose-smoke",
+        "security"
+      ],
+      "status": "PASS",
+      "tests": 116,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "frontend": {
+      "head": "7df21b49e75ede1208d48d017e3b943349a4c0d0",
+      "status": "PASS"
+    },
+    "finalBackend": "Final evidence/harness-only follow-up exact-head receipts are attached to paired PR / owner handoff; verify current check rollup."
+  },
+  "syntheticRetrievalSample": {
+    "model": "text-embedding-3-small",
+    "state": "COMPLETED",
+    "notice": "Two synthetic cases in disposable engineering harness; not 100 reviewed gold cases, production latency, real-provider quality or invoice evidence",
+    "metrics": {
+      "costNotice": "Linked ledger estimates, possibly reused embeddings; not incremental billing or invoice totals.",
+      "sampleSize": 2,
+      "skillCount": 2,
+      "hybridP95Ms": 4,
+      "baselineP95Ms": 6,
+      "categoryCount": 2,
+      "hybridRecall5": 1.0,
+      "latencyNotice": "Retrieval-only, sequential local workload; embedding excluded. Production load benchmark remains required.",
+      "baselineRecall5": 1.0,
+      "unknownCostCalls": 2,
+      "uniqueLinkedCalls": 2,
+      "baselineComparable": true,
+      "hybridAbstentionRecall": 1.0,
+      "baselineAbstentionRecall": 1.0,
+      "hybridAbstentionPrecision": 1.0,
+      "baselineAbstentionPrecision": 1.0,
+      "linkedEmbeddingEstimatedCostUsd": 0
+    },
+    "corpusHash": "55efbe8f43cb851b1398db85b0e2c0bc3611e6cf4586f7796e875d04727163cf",
+    "groundedness": null,
+    "providerMode": "SIMULATED",
+    "citationValidity": null
+  },
+  "harnessRepairs": [
+    "Select has explicit accessible source name",
+    "File/select controls bounded to mobile width",
+    "Test-only master control token renewed before fixture API; no Admin mutation replay",
+    "Complete real Keycloak password reauthentication challenge after extended UI checks; no policy weakening"
+  ]
+}

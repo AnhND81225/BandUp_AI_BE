@@ -1,0 +1,14 @@
+# M7 — advanced knowledge pipeline and code clarity
+
+Issues: BE11 / FE10. Owner authorized06/12/2026. New m7-rag branches from verified M6 merges (BE7b18927 / FE4c3fda3). M6 exact heads had green CI,90 BE +32 FE. No M6 rebuild.
+
+## Scope
+BR-CNT01–13, RAG01–18 (M7 portions15–18), AI quota/usage and AUTH/ERR contracts. Source metadata/review stays authoritative. Add bounded UTF-8 TXT/Markdown/PDF parsing into immutable reviewed drafts; no remote fetch, scanned/encrypted/active PDF unsupported, no durable public binary store. Content owns hybrid PostgreSQL FTS+exact-vector RRF retrieval, versioned shadow indexes, reviewed evaluation cases/results and guarded activation/rollback. AI Tutor owns every embedding/generation call and usage reservation. Admin generation creates validated drafts only, never auto-publishes. Knowledge Hub uses licensed published data and Admin exposes ingestion/index/evaluation/generation operations.
+
+Preserve exact M5 retrieval when queryText absent and as the default active policy until real reviewed quality evidence passes owner-approved gates. RRF60/branch20 are versioned technical experiment defaults, not a claim of retrieval quality. No HNSW/reranker/cache layer without measured need. Production100 reviewed cases, real Recall@5/citation/groundedness/p95/cost and scoring calibration remain human quality gates; synthetic fixtures are labeled and cannot certify them. Without explicit automated single-session validation approval, retain reviewed-bank fallback; implement Admin-reviewed generation only.
+
+## Clean code acceptance
+First separate formatting-only changes (Java Spotless/Google Java Format, TS/TSX Prettier; no SQL migration rewrite) with CI checks. Then remove controller-to-controller dependencies from Content RAG, give use cases named services/methods, use typed new contracts and bound SQL, keep security/transaction/lease invariants. No generic cross-service base classes/factories, unnecessary interface layers or new domain service.
+
+## Verification/backout
+Regression Maven verify, formatter gates, FE lint/build/tests, contract lint, real PG/vector/Kafka tests and isolated Chrome/Keycloak acceptance with fake providers only; source Critical/secrets scans. Test rights in both hybrid branches, wrong model, shadow activation without report, rollback to revoked revision, revocation race, no-context/injection, malformed/generated answer/schema, provider outage, ingest dedup/parser limits and ownership/grants. Existing migrations byte-identical, forward upgrade and rollback rehearsal preserve data. Keep previous active index/retrieval policy until promotion; backout application images while retaining new tables/versions/volumes. No secret env read/write, live paid calls, merge/deploy or M8. Sync final BE to Downloads/java preserving owner files.

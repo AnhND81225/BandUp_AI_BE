@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { m7, m7Import } from "./m7.mjs";
 import { m6 } from "./m6.mjs";
 import { createInterface } from "node:readline";
 
@@ -200,6 +201,7 @@ try {
     console.log("PASS M5 owned coach and text-only speaking restore saved turns without fabricated audio scores");
     phase="M6 adaptive learning";
     await m6({page:devicePage,context:device,origin,content});
+    await m7({page:devicePage,context:device,origin,content});
 
   }
 
@@ -217,6 +219,13 @@ try {
   await profile(device);
   phase = "hosted password change";
   await devicePage.goto(`${origin}/oauth2/authorization/bandup?action=password`);
+  // Extended M7 UI checks can exceed Keycloak's action-authentication age.
+  // Complete the actual challenge with this disposable account; do not relax realm policy.
+  await devicePage.locator("#password-new, #password").first().waitFor();
+  if(await devicePage.locator("#password").isVisible()) {
+    await devicePage.locator("#password").fill(password);
+    await devicePage.locator("#kc-login").click();
+  }
   await devicePage.locator("#password-new").fill(password + "changed");
   await devicePage.locator("#password-confirm").fill(password + "changed");
   await devicePage.locator('#kc-passwd-update-form [name="login"]').click();
@@ -356,6 +365,7 @@ try {
     await operatorPage.getByRole("heading", {name:"Verified access",exact:true}).waitFor();
     await operatorPage.getByRole("button", {name:"Content",exact:true}).click();
     await operatorPage.getByRole("heading", {name:"Content governance",exact:true}).waitFor();
+    await m7Import({page:operatorPage,content});
     const sourceResponse=await operator.request.get(`${origin}/api/v1/admin/content/knowledge/sources`);
     assert.equal(sourceResponse.status(),200,"Content source list must be authorized");
     assert.ok((await sourceResponse.json()).some(source=>source.id===content.sourceId),"Published fixture source must be listed");
@@ -405,7 +415,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/m6\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {

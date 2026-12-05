@@ -78,6 +78,9 @@
           "name": "CONTEXT_VERIFY",
           "composite": false,
           "clientRole": true
+        },
+        {
+          "name": "KNOWLEDGE_GENERATE"
         }
       ],
       "bandup-practice": [
@@ -692,7 +695,8 @@
       {
         "client": "content-indexer",
         "roles": [
-          "EMBED_INGEST"
+          "EMBED_INGEST",
+          "KNOWLEDGE_GENERATE"
         ]
       },
       {
@@ -801,7 +805,8 @@
       "realmRoles": [],
       "clientRoles": {
         "bandup-ai-tutor": [
-          "EMBED_INGEST"
+          "EMBED_INGEST",
+          "KNOWLEDGE_GENERATE"
         ]
       }
     },
