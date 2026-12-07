@@ -1,6 +1,6 @@
 # Java package refactor handoff
 
-08/12/2026. [Issue17](https://github.com/AnhND81225/BandUp_AI_BE/issues/17), branch `refactor-service-packages`, base merged M9 main `c78107030ef385c9f031cc73d8441d489738ce6f` (PR16). Its tree equals verified M9 head `10b4c0498e049ba54535ad0bc7d7aca85e06221e`; the scoped refactor PR targets `main`. No milestone merge, deployment or M10 implementation is included.
+08/12/2026. [PR18](https://github.com/AnhND81225/BandUp_AI_BE/pull/18), [Issue17](https://github.com/AnhND81225/BandUp_AI_BE/issues/17), branch `refactor-service-packages`, base merged M9 main `c78107030ef385c9f031cc73d8441d489738ce6f` (PR16). Its tree equals verified M9 head `10b4c0498e049ba54535ad0bc7d7aca85e06221e`; the scoped refactor PR targets `main`. No milestone merge, deployment or M10 implementation is included.
 
 ## Result
 
@@ -21,12 +21,13 @@ Changes beyond package/import/accessibility are limited to moving existing Conte
 | `python3 scripts/check-secret-boundaries.py` | PASS; no secret env tracked |
 | `npm run contracts` in scripts/browser | PASS:12 descriptions;22 existing warnings retained, no schema changes |
 | Trivy source + packaged JAR dependencies | 0 Critical vulnerabilities; separate all-severity secret scan0 |
+| Native Docker + Chrome `--frontend --operations` | PASS: full learner/Admin/RAG/PDF/recovery/monitoring/encrypted restore/controlled erasure acceptance, exit0 |
 | Compatibility against base | All28 migration contents/SHA-256 checksums unchanged; runtime resources, POMs, infra, API/events and workflow definitions unchanged |
 | Java token audit | 122/142 original source/test bodies identical ignoring package/import/public; remaining20 only documented contract/helper moves and qualified references |
 
 [verification-package-refactor.json](verification-package-refactor.json) records module counts and migration checksums. No old test assertion was disabled or removed. The architecture check rejects import cycles, direct cross-service Java references, flat root classes and source/package path mismatch. Existing CI discovers it without a workflow change.
 
-Native packaged validation uses `python3 scripts/local-check.py --frontend --operations` locally and the PR's required `compose-smoke` check. Consult the PR's **current exact-head** checks/handoff comment for this execution result; this document does not substitute a unit-test pass for native acceptance. The harness runs synthetic identities/providers in its own disposable Compose project, covers PDF fat-JAR extraction, Spring discovery/security, browser learner/Admin flows, rights/revocation, DB/service recovery, monitoring, encrypted restore and controlled privacy operations. It never reads an owner env or runs paid AI. It deletes only its own disposable test volumes.
+Native packaged validation passed locally using `python3 scripts/local-check.py --frontend --operations` (exit0). The PR's required `compose-smoke` check provides separate CI evidence: consult its **current exact-head** status. A unit-test pass does not substitute for native acceptance. The harness runs synthetic identities/providers in its own disposable Compose project, covers PDF fat-JAR extraction, Spring discovery/security, browser learner/Admin flows, rights/revocation, DB/service recovery, monitoring, encrypted restore and controlled privacy operations. It never reads an owner env or runs paid AI. It deletes only its own disposable test volumes.
 
 ## Review and backout
 

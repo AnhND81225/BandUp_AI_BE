@@ -202,7 +202,9 @@
   "native_acceptance": {
     "local_command": "python3 scripts/local-check.py --frontend --operations",
     "required_ci_check": "compose-smoke",
-    "result_source": "PR exact-head checks and handoff comment; no paid provider or real staging claim"
+    "result_source": "Local full FE/BE operations run passed; PR exact-head compose-smoke status is separate CI evidence",
+    "local_result": "PASS",
+    "local_exit_code": 0
   },
   "remaining_risks": [
     "Existing SQL-heavy controllers are not all thin; see ARCHITECTURE.md",
@@ -213,5 +215,6 @@
   "paid_calls": false,
   "secret_env_access": false,
   "branch_base": "c78107030ef385c9f031cc73d8441d489738ce6f",
-  "baseline_tree_identical_to_merged_m9": true
+  "baseline_tree_identical_to_merged_m9": true,
+  "pr": "https://github.com/AnhND81225/BandUp_AI_BE/pull/18"
 }
