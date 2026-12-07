@@ -1,5 +1,7 @@
 # Frontend audit reconciliation, legacy API migration and screen contracts
 
+Current M8 implementation and cutover: [18-route matrix](../engineering/M8-ROUTES.md). The original inventory below is historical source evidence, not current runtime behavior.
+
 M0 source verification: [18-route traceability](../engineering/M0-TRACEABILITY.md) and [baseline evidence](../engineering/BASELINE.md) supersede historical audit claims where they differ. Source now includes Writing Task 1 and Admin Console; Reading/Listening answers start empty, and Full Mock is already unavailable. Proposed contracts are draft files under contracts/openapi; no backend runtime is implemented in the M0 branch. User scope stops after M0.
 
 Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.

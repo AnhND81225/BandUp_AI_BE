@@ -1,5 +1,7 @@
 # M0 source traceability — 18 routes
 
+Current M8 implementation and cutover: [18-route matrix](../engineering/M8-ROUTES.md). The original inventory below is historical source evidence, not current runtime behavior.
+
 Verified against FE commit 494f16c3376daa949ee7f148e36067460782295a. Target routes below are proposed under /api/v1, not implemented backend endpoints. Keep existing views/design; each migration must supply loading, empty, denied, conflict and unavailable states as relevant.
 
 | Hash route / source | Actual data/action | Target owner and API | Fields / state / milestone |

@@ -176,6 +176,9 @@ def smoke():
     spec=importlib.util.spec_from_file_location('m6_smoke',ROOT/'scripts/m6-smoke.py')
     m6_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6_smoke)
     m6_plan=m6_smoke.run(request,expect,compose,gateway,learner,other,practice_attempt)
+    spec=importlib.util.spec_from_file_location('m8_smoke',ROOT/'scripts/m8-smoke.py')
+    m8_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m8_smoke)
+    m8_smoke.run(request,expect,gateway,learner,other,practice_attempt,published_content,m6_plan)
     profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
     traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,

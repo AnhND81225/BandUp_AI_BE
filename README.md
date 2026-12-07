@@ -6,7 +6,7 @@ Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the 
 
 Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives in the paired AnhND81225/BandUp_AI_FE repository.
 
-Content/Practice are merged through M4. M5 adds Assessment, AI Tutor, basic pgvector RAG and essential metered operations on m5-assessment review branches. Adaptive learning/audio remain later milestones. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
+M1–M7 are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile and reviewed knowledge/RAG operations. M8 review branches integrate the durable FE core, owner-scoped recent Writing and recovery. Audio and wider skill workflows remain M10. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
 
 ## Verify
 
@@ -45,8 +45,8 @@ Staging inputs: VPS/SSH access, app/identity DNS names, TLS, SMTP, private regis
 
 ## Contracts, migrations and handoff
 
-- Implemented contract: `contracts/openapi/profile-v1.json`.
-- Planned first writing slice: `contracts/openapi/writing-v1.draft.json` (not implemented).
+- Executable contracts: `contracts/openapi/*-v1.json`; files marked `.draft` are historical design references.
+- Current 18-route/API and rollout matrix: [M8-ROUTES.md](docs/engineering/M8-ROUTES.md).
 - Navigation: [docs/MASTER.md](docs/MASTER.md).
 - Evidence and remaining work: [docs/engineering/STATUS.md](docs/engineering/STATUS.md).
 - Development/security boundaries: [AGENTS.md](AGENTS.md) and [ADL + ponytail](docs/engineering/AGENT-WORKFLOW.md).

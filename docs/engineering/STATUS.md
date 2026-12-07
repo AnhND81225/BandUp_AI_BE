@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 06/12/2026. Current scope: M7 only, including code clarity; stop before merge/deploy/M8. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 07/12/2026. Current scope: M8 only; stop before merge/deploy/M9. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -11,8 +11,8 @@ Updated 06/12/2026. Current scope: M7 only, including code clarity; stop before 
 | M4 | Engineering accepted and merged | Paired PR7 merged BE f083a64 / FE9854675, correct-head CI green.39 BE +24 FE and full local browser acceptance. |
 | M5 | Engineering accepted and merged; live/quality gates pending | BE PR8 merge250acf64 / FE PR8 merge83c95519 verified on main, exact-head CI green.66 BE +28 FE and full local acceptance at M5. Owner now defers keys/live checks to final integration. Numeric scores remain disabled; corpus review/calibration gates retained. |
 | M6 | MERGED | BE PR10 / main7b18927; FE PR9 / main4c3fda3. Exact approved M6 heads green. Existing adaptive-v1, corpus/calibration gates and90 BE +32 FE baseline retained. |
-| M7 | IN_REVIEW — owner checkpoint | BE PR12 / FE PR11 on m7-rag.116 BE +37 FE tests,11 OpenAPI contracts valid (21 informational warnings), Critical/secrets0, npm production vulnerabilities0; complete native Chrome/Keycloak/PG/vector/Kafka acceptance PASS. Reviewed file ingestion/generation, hybrid candidate, shadow reindex, evaluation/guarded rollback, live Knowledge Hub and Admin RAG UI; format-only commits separated from domain changes. See M7-HANDOFF.md / verification-m7.json. Production100-case independent review and live-provider quality gates remain blocked; no M8. |
-| M8 | TODO | Complete learning-screen integration and cutover. |
+| M7 | MERGED — production quality gates pending | BE PR12 / main dc4d58f8dbecd1bfe16d35593aae1985459b3be5; FE PR11 / main dba1f0e32168fb921f19092de29f947059b93b96. Approved heads5374773 /7df21b4 green.116 BE +37 FE baseline, complete native acceptance. Independent corpus/calibration/live-provider gates retained. |
+| M8 | IN_PROGRESS — verification | New m8-integration branches, BE issue13 / FE issue12. Durable core cutover,18-route matrix, recent owned Writing and deep links, bounded read retry/offline/recovery.117 BE +46 FE pass locally; full native acceptance and paired exact-head PR CI pending. See M8-TASK.md / M8-ROUTES.md. |
 | M9 | TODO | Actual staging, SMTP/provider configuration, registry/image scans, monitoring, restore and release rehearsal. |
 | M10a–e | TODO | Deepgram STT/audio, Reading, Listening, Exam, SRS/roleplay/reminders. |
 
@@ -22,7 +22,7 @@ M1 evidence remains in [M1-HANDOFF.md](M1-HANDOFF.md). M2 local results are reco
 
 ## Deployment boundary
 
-M1 has been merged. No staging/production deployment or real-user grading has occurred. Real VPS/DNS/SSH/SMTP/backup and provider configuration remain release prerequisites; existing OpenAI credentials will be supplied separately by the owner at staging. No provider key or secret-bearing env file is read/edited, and no paid AI call is made in these checks. Learning screens outside Auth/Profile remain explicitly labeled previews; legacy AI routes remain disabled (410).
+M1 has been merged. No staging/production deployment or real-user grading has occurred. Real VPS/DNS/SSH/SMTP/backup and provider configuration remain release prerequisites; existing OpenAI credentials will be supplied separately by the owner at staging. No provider key or secret-bearing env file is read/edited, and no paid AI call is made in these checks. Core Writing/adaptive/reviewed-library screens use durable APIs, with route-specific partial/unavailable states; legacy AI routes remain disabled (410).
 
 V3 is an additive Profile migration; V1/V2 checksums remain unchanged. Use a new forward migration for schema corrections; do not drop user data or deployment volumes. Existing Keycloak realms need the new BFF audience mapper applied through reviewed realm configuration before this gateway rollout; fresh-realm imports do not update existing realms automatically.
 
@@ -49,3 +49,6 @@ Latest owner authorization (04/12/2026): M5 paired PR8 is merged (BE250acf64 / F
 
 ## Latest owner checkpoint — M7 (06/12/2026)
 M6 merged on both mains. Owner authorized M7 and explicitly requested cleaner code. Preserve existing migrations, five services, volumes, env/security rules, reviewed-bank fallback and final-integration key deferral. Stop with paired PR and verification evidence before merge/deployment/M8. Prior milestone-only checkpoints above are historical.
+
+## Latest owner checkpoint — M8 (07/12/2026)
+M7 paired PRs are merged on both mains. Owner authorized M8 only on new branches. Preserve all16 SQL migrations, volumes, five domain services, security/env rules, design and final-integration key deferral. Stop with paired PR/test evidence for approval before merge, deployment or M9. Historical M7-only checkpoints above no longer limit authorized M8 work.
