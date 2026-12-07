@@ -1,0 +1,29 @@
+{
+  "format": "bandup-staging-v1",
+  "privacyErasureCompatible": true,
+  "images": {
+    "gateway": "REPLACE_REGISTRY/gateway@sha256:REPLACE_REVIEWED_DIGEST",
+    "learning-profile-service": "REPLACE_REGISTRY/learning-profile-service@sha256:REPLACE_REVIEWED_DIGEST",
+    "content-service": "REPLACE_REGISTRY/content-service@sha256:REPLACE_REVIEWED_DIGEST",
+    "practice-service": "REPLACE_REGISTRY/practice-service@sha256:REPLACE_REVIEWED_DIGEST",
+    "assessment-service": "REPLACE_REGISTRY/assessment-service@sha256:REPLACE_REVIEWED_DIGEST",
+    "ai-tutor-service": "REPLACE_REGISTRY/ai-tutor-service@sha256:REPLACE_REVIEWED_DIGEST",
+    "frontend": "REPLACE_REGISTRY/frontend@sha256:REPLACE_REVIEWED_DIGEST",
+    "postgres": "REPLACE_REGISTRY/postgres@sha256:REPLACE_REVIEWED_DIGEST",
+    "redis": "REPLACE_REGISTRY/redis@sha256:REPLACE_REVIEWED_DIGEST",
+    "keycloak": "REPLACE_REGISTRY/keycloak@sha256:REPLACE_REVIEWED_DIGEST",
+    "prometheus": "REPLACE_REGISTRY/prometheus@sha256:REPLACE_REVIEWED_DIGEST",
+    "alertmanager": "REPLACE_REGISTRY/alertmanager@sha256:REPLACE_REVIEWED_DIGEST",
+    "grafana": "REPLACE_REGISTRY/grafana@sha256:REPLACE_REVIEWED_DIGEST",
+    "alert-receiver": "REPLACE_REGISTRY/alert-receiver@sha256:REPLACE_REVIEWED_DIGEST"
+  },
+  "evidence": {
+    "tls": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "identity-role-upgrade": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "database-provisioning": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "kafka-acl": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "backup-restore": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "rollback-compatibility": "REPLACE_WITH_REVIEWED_RECEIPT",
+    "owner-release-review": "REPLACE_WITH_REVIEWED_RECEIPT"
+  }
+}

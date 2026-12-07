@@ -2,7 +2,7 @@ name: bandup
 services:
   postgres:
     build: {context: ./postgres-vector}
-    image: bandup/postgres-vector:17.12-vector0.8.7
+    image: bandup/postgres-vector:17.12-vector0.8.7-ops1
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Provide POSTGRES_ADMIN_PASSWORD}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
@@ -53,6 +53,7 @@ services:
       AI_TUTOR_SERVICE_CLIENT_SECRET: ${AI_TUTOR_SERVICE_CLIENT_SECRET:?Provide AI_TUTOR_SERVICE_CLIENT_SECRET}
       CONTENT_INDEXER_CLIENT_SECRET: ${CONTENT_INDEXER_CLIENT_SECRET:?Provide CONTENT_INDEXER_CLIENT_SECRET}
       PROFILE_SERVICE_CLIENT_SECRET: ${PROFILE_SERVICE_CLIENT_SECRET:?Provide PROFILE_SERVICE_CLIENT_SECRET}
+      OPS_MONITOR_CLIENT_SECRET: ${OPS_MONITOR_CLIENT_SECRET:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
     ports: ["127.0.0.1:8081:8080"]
     volumes: [./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro]

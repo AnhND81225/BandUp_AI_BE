@@ -1,0 +1,17 @@
+global:
+  resolve_timeout: 5m
+route:
+  receiver: bandup
+  group_by: [service, version, error_code]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 30m
+receivers:
+  - name: bandup
+    webhook_configs:
+      - url: http://alert-receiver:8080/alerts
+        send_resolved: false
+        max_alerts: 20
+        http_config:
+          authorization:
+            credentials_file: /run/secrets/ops-webhook-token

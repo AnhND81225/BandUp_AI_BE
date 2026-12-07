@@ -38,8 +38,10 @@ class AiMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(1, upgrade.migrate().migrationsExecuted);
+    assertEquals(3, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
+    assertEquals(
+        0L, db.sql("SELECT count(*) FROM operational_incident").query(Long.class).single());
     assertEquals(
         before,
         db.sql("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id")

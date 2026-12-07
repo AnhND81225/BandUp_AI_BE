@@ -1,0 +1,28 @@
+groups:
+  - name: bandup-operations
+    rules:
+      - alert: BandUpServiceUnavailable
+        expr: up{job="bandup"} == 0
+        for: 1m
+        labels: {severity: CRITICAL, error_code: SERVICE_UNAVAILABLE, version: unversioned}
+        annotations: {summary: "Private service telemetry is unavailable; follow the service runbook."}
+      - alert: BandUpOperationalSnapshotUnavailable
+        expr: bandup_operational_snapshot_up == 0
+        for: 1m
+        labels: {severity: WARNING, error_code: SERVICE_UNAVAILABLE, version: unversioned}
+        annotations: {summary: "Queue telemetry is unknown; inspect database readiness before retrying work."}
+      - alert: BandUpQueueStalled
+        expr: bandup_queue_oldest_seconds{state=~"PENDING|QUEUED|RUNNING|BUILDING|CANCEL_REQUESTED"} > 300
+        for: 2m
+        labels: {severity: WARNING, error_code: QUEUE_STALLED, version: unversioned}
+        annotations: {summary: "A durable queue needs operator investigation; never resubmit learner work."}
+      - alert: BandUpHttpFailures
+        expr: sum by(application,service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum by(application,service) (rate(http_server_requests_seconds_count[5m])),0.001) > 0.05
+        for: 5m
+        labels: {severity: WARNING, error_code: HIGH_ERROR_RATE, version: unversioned}
+        annotations: {summary: "Investigate service error rate with redacted correlation references."}
+      - alert: BandUpUnknownProviderUsage
+        expr: bandup_ai_24h_unknown_usage_calls > 0
+        for: 1m
+        labels: {severity: WARNING, error_code: AI_USAGE_UNKNOWN, version: unversioned}
+        annotations: {summary: "Usage remains unknown; reconcile the saved call instead of replaying paid work."}

@@ -17,11 +17,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = 'bandup-check-' + secrets.token_hex(4)
 ENV = {k: v for k, v in os.environ.items() if k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'TMPDIR')}
-for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'ASSESSMENT_DB_PASSWORD', 'AI_DB_PASSWORD', 'ASSESSMENT_SERVICE_CLIENT_SECRET', 'AI_TUTOR_SERVICE_CLIENT_SECRET', 'CONTENT_INDEXER_CLIENT_SECRET', 'PROFILE_SERVICE_CLIENT_SECRET', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET'):
+for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSWORD', 'CONTENT_DB_PASSWORD', 'PRACTICE_DB_PASSWORD', 'ASSESSMENT_DB_PASSWORD', 'AI_DB_PASSWORD', 'ASSESSMENT_SERVICE_CLIENT_SECRET', 'AI_TUTOR_SERVICE_CLIENT_SECRET', 'CONTENT_INDEXER_CLIENT_SECRET', 'PROFILE_SERVICE_CLIENT_SECRET', 'REDIS_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'BFF_CLIENT_SECRET', 'OPS_MONITOR_CLIENT_SECRET', 'GRAFANA_ADMIN_PASSWORD'):
     ENV[key] = secrets.token_urlsafe(32)
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
 COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '--profile', 'messaging', '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
+WITH_OPERATIONS = '--operations' in sys.argv
+OPERATIONS_TEMP = None
+if WITH_OPERATIONS:
+    import tempfile
+    OPERATIONS_TEMP = tempfile.TemporaryDirectory(prefix='bandup-ops-check-')
+    secret_path = Path(OPERATIONS_TEMP.name)/'webhook-token'
+    secret_path.write_text(secrets.token_urlsafe(32)); secret_path.chmod(0o644)
+    ENV['OPS_WEBHOOK_SECRET_FILE'] = str(secret_path)
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1',0)); ENV['GRAFANA_PORT'] = str(probe.getsockname()[1])
+    COMPOSE += ['-f',str(ROOT/'infra/compose.observability.yaml'),'--profile','observability']
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
@@ -109,9 +120,19 @@ def smoke():
                 compose('restart','gateway',capture=True)
                 for _ in range(60):
                     try:
-                        if request('GET',gateway+'/actuator/health/readiness')[0] == 200: break
+                        if request('GET',gateway+('/readyz' if WITH_OPERATIONS else '/actuator/health/readiness'))[0] == 200: break
                     except OSError: pass
                     time.sleep(1)
+                browser.stdin.write('continue\n'); browser.stdin.flush()
+            elif line.strip() == 'READY M9 incident':
+                issued=expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',{'grant_type':'client_credentials','client_id':'ops-monitor','client_secret':ENV['OPS_MONITOR_CLIENT_SECRET']},form=True),'issue scoped operational signal identity')
+                import base64,uuid
+                claims=json.loads(base64.urlsafe_b64decode(issued['access_token'].split('.')[1]+'=='))
+                assert claims.get('azp')=='ops-monitor' and 'LEARNER' not in claims.get('realm_access',{}).get('roles',[])
+                signal={'eventId':str(uuid.uuid4()),'service':'gateway','version':'local','code':'BACKUP_FAILED','severity':'WARNING'}
+                for _ in range(2):
+                    result=compose('exec','-T','ai-tutor-service','curl','--fail','--silent','--max-time','10','-H','Authorization: Bearer '+issued['access_token'],'-H','Content-Type: application/json','--data',json.dumps(signal),'http://localhost:8086/internal/ai/incidents',capture=True)
+                    assert json.loads(result.stdout)['occurrences']==1
                 browser.stdin.write('continue\n'); browser.stdin.flush()
             elif line.startswith(('PASS ', 'FAIL ')): print(line,end='',flush=True)
         browser.wait(timeout=30)
@@ -190,14 +211,17 @@ def smoke():
     expect(403, fixture_request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
     rate_token = client('local-smoke-rate','LEARNER')
     def capped_read(_):
+        started=time.monotonic()
         req = urllib.request.Request(gateway+'/api/v1/profile/me', headers={'Authorization':'Bearer '+rate_token})
         try:
-            with urllib.request.urlopen(req,timeout=15) as response: return response.status, None
-        except urllib.error.HTTPError as error: return error.code, error.headers.get('Retry-After')
+            with urllib.request.urlopen(req,timeout=15) as response: return response.status, None, time.monotonic()-started
+        except urllib.error.HTTPError as error: return error.code, error.headers.get('Retry-After'), time.monotonic()-started
     with ThreadPoolExecutor(max_workers=12) as executor:
         caps = list(executor.map(capped_read, range(125)))
-    assert sum(status==200 for status,_ in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
-    assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait in caps)
+    assert sum(status==200 for status,_,latency in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
+    assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait,latency in caps)
+    admitted=sorted(latency*1000 for status,wait,latency in caps if status==200)
+    print('MEASURE local authenticated HTTP '+json.dumps({'requests':len(caps),'admitted':len(admitted),'rejected429':len(caps)-len(admitted),'p50Ms':round(admitted[len(admitted)//2],2),'p95Ms':round(admitted[int(len(admitted)*.95)-1],2),'workers':12,'providerCalls':0,'productionSloClaim':False}),flush=True)
     print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
     original_owner = expect(200, fixture_request('GET', gateway+'/api/v1/profile/me', token=learner), 'fixture owner before renewal')['ownerId']
     # Exercise proactive renewal without weakening TTL or waiting for a rejected mutation.
@@ -260,7 +284,7 @@ def smoke():
     assert time.monotonic()-started < 8, 'Dependency failure was not bounded'
     for probe, expected in [('readiness','503'),('liveness','200')]:
         result = compose('exec','-T','learning-profile-service','curl','--silent','--max-time','8',
-            '--output','/dev/null','--write-out','%{http_code}',f'http://localhost:8085/actuator/health/{probe}',capture=True)
+            '--output','/dev/null','--write-out','%{http_code}',f'http://localhost:{9090 if WITH_OPERATIONS else 8085}/actuator/health/{probe}',capture=True)
         assert result.stdout.decode() == expected, f'Unexpected {probe} status during database outage'
     print('PASS readiness reflects DB outage while process liveness stays healthy',flush=True)
     compose('restart','learning-profile-service','postgres',capture=True)
@@ -292,6 +316,9 @@ if __name__ == '__main__':
         print('PASS M6 Profile broker/client configuration and service credential boundaries',flush=True)
         compose('up','-d','--build','--wait','--wait-timeout','300')
         smoke()
+        if WITH_OPERATIONS:
+            import m9_smoke
+            m9_smoke.run(COMPOSE, ENV, compose)
         print('PASS isolated foundation acceptance; no env files or paid providers used',flush=True)
     except Exception:
         diagnostic = compose('logs','--tail','80',check=False,capture=True)
@@ -305,3 +332,4 @@ if __name__ == '__main__':
             FRONTEND_PROCESS.terminate(); FRONTEND_PROCESS.wait(timeout=10)
         # Only this randomly named disposable test project's volumes are deleted.
         compose('down','--volumes','--remove-orphans',check=False,capture=True)
+        if OPERATIONS_TEMP: OPERATIONS_TEMP.cleanup()

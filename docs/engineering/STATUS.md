@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 07/12/2026. Current scope: M8 only; stop before merge/deploy/M9. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 08/12/2026. Current scope: M9 local operations only; stop before merge/deploy/M10. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -12,8 +12,8 @@ Updated 07/12/2026. Current scope: M8 only; stop before merge/deploy/M9. This tr
 | M5 | Engineering accepted and merged; live/quality gates pending | BE PR8 merge250acf64 / FE PR8 merge83c95519 verified on main, exact-head CI green.66 BE +28 FE and full local acceptance at M5. Owner now defers keys/live checks to final integration. Numeric scores remain disabled; corpus review/calibration gates retained. |
 | M6 | MERGED | BE PR10 / main7b18927; FE PR9 / main4c3fda3. Exact approved M6 heads green. Existing adaptive-v1, corpus/calibration gates and90 BE +32 FE baseline retained. |
 | M7 | MERGED — production quality gates pending | BE PR12 / main dc4d58f8dbecd1bfe16d35593aae1985459b3be5; FE PR11 / main dba1f0e32168fb921f19092de29f947059b93b96. Approved heads5374773 /7df21b4 green.116 BE +37 FE baseline, complete native acceptance. Independent corpus/calibration/live-provider gates retained. |
-| M8 | IN_REVIEW — engineering checkpoint | [BE PR14](https://github.com/AnhND81225/BandUp_AI_BE/pull/14) / [FE PR13](https://github.com/AnhND81225/BandUp_AI_FE/pull/13), new m8-integration branches.117 BE +47 FE pass locally; native browser M1–M8 resilience pass. Full captured HTTP/outage acceptance and exact-head CI are required gates recorded on paired PRs. See M8-HANDOFF.md / verification-m8.json / M8-ROUTES.md. Stop before merge/deploy/M9. |
-| M9 | TODO | Actual staging, SMTP/provider configuration, registry/image scans, monitoring, restore and release rehearsal. |
+| M8 | MERGED — engineering accepted | BE PR14/main89ec038450556608f4e8088a04a7c1d3965903f6; FE PR13 + fixes PR15/17/main8c2affda408cee6797541f23753ab74f83362960. Exact heads green. Prior M8-HANDOFF remains historical evidence. |
+| M9 | IN_PROGRESS — local engineering and rehearsal | Owner has no VPS/domains. Confirmed export/delete and controlled review approved, no scheduled age-based purge. New m9-operations branches; see M9-TASK / M9-OPERATIONS. Real staging/TLS/SMTP/provider/SLO/human pilot and hosting of centralized telemetry remain release gates. |
 | M10a–e | TODO | Deepgram STT/audio, Reading, Listening, Exam, SRS/roleplay/reminders. |
 
 ## Current verification
@@ -52,3 +52,7 @@ M6 merged on both mains. Owner authorized M7 and explicitly requested cleaner co
 
 ## Latest owner checkpoint — M8 (07/12/2026)
 M7 paired PRs are merged on both mains. Owner authorized M8 only on new branches. Preserve all16 SQL migrations, volumes, five domain services, security/env rules, design and final-integration key deferral. Stop with paired PR/test evidence for approval before merge, deployment or M9. Historical M7-only checkpoints above no longer limit authorized M8 work.
+
+## Latest owner checkpoint — M9 (07–08/12/2026)
+
+M8 paired PRs and FE follow-up fixes are merged on both mains; all previous milestone PRs remain ancestors. Owner authorized M9 local preparation/rehearsal, explicitly approved controlled export/delete with retention exceptions and declined automatic deletion by age. Existing16 migrations/volumes, five domain boundaries, design/lazy routes and secret-env rules remain. Stop with paired PR/evidence before M9 merge/deploy/M10. Prior scope-only checkpoint notices are historical.

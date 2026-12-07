@@ -47,6 +47,7 @@ class SecurityConfig {
             for (Object role : roles)
               if (Set.of(
                       "EVALUATE",
+                      "PRIVACY_EXPORT",
                       "READ_PROJECTION",
                       "READ_FINDING",
                       "EMBED_INGEST",
@@ -61,7 +62,19 @@ class SecurityConfig {
     return http.csrf(c -> c.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(a ->
-            a.requestMatchers("/actuator/health/liveness", "/actuator/health/readiness")
+            a.requestMatchers("/actuator/prometheus")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        context.getRequest().getLocalPort() == 9090))
+                .requestMatchers("/internal/assessments/privacy/export")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        auth.get().getAuthorities().stream()
+                                .anyMatch(g -> g.getAuthority().equals("PERM_PRIVACY_EXPORT"))
+                            && auth.get().getPrincipal() instanceof Jwt j
+                            && "profile-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers(
+                    "/actuator/health/liveness", "/actuator/health/readiness", "/readyz", "/livez")
                 .permitAll()
                 .requestMatchers("/internal/assessments/*/projection")
                 .access((auth, context) ->

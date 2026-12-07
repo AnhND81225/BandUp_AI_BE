@@ -708,4 +708,129 @@ class AiIntegrationTest {
             .query(Long.class)
             .single());
   }
+
+  @Test
+  void incidentsDeduplicateAuthorizeAndRequireSavedVersionWithoutPrivatePayload() throws Exception {
+    s.db.sql("TRUNCATE incident_signal,operational_incident").update();
+    UUID event = UUID.randomUUID();
+    var input =
+        new IncidentService.Signal(event, "practice-service", "local", "QUEUE_STALLED", "WARNING");
+    var monitor =
+        jwt()
+            .jwt(j -> j.subject("monitor").claim("azp", "ops-monitor"))
+            .authorities(new SimpleGrantedAuthority("PERM_INCIDENT_WRITE"));
+    var operator =
+        jwt()
+            .jwt(j -> j.subject("operator"))
+            .authorities(new SimpleGrantedAuthority("PERM_AI_OPERATOR"));
+    var viewer =
+        jwt()
+            .jwt(j -> j.subject("viewer"))
+            .authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"));
+    mvc.perform(
+            post("/internal/ai/incidents")
+                .with(
+                    jwt()
+                        .jwt(j -> j.claim("azp", "assessment-worker"))
+                        .authorities(new SimpleGrantedAuthority("PERM_INCIDENT_WRITE")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(input)))
+        .andExpect(status().isForbidden());
+    String result =
+        mvc.perform(
+                post("/internal/ai/incidents")
+                    .with(monitor)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(s.json(input)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var item = s.parse(result);
+    String id = item.get("id").toString();
+    mvc.perform(
+            post("/internal/ai/incidents")
+                .with(monitor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(input)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.occurrences").value(1));
+    mvc.perform(
+            post("/internal/ai/incidents")
+                .with(monitor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    s.json(
+                        new IncidentService.Signal(
+                            UUID.randomUUID(),
+                            "practice-service",
+                            "local",
+                            "QUEUE_STALLED",
+                            "CRITICAL"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.occurrences").value(2))
+        .andExpect(jsonPath("$.severity").value("CRITICAL"));
+    mvc.perform(
+            get("/api/v1/admin/incidents")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_LEARNER"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/v1/admin/incidents").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1));
+    String key = UUID.randomUUID().toString(),
+        body = "{\"expectedVersion\":1,\"reason\":\"Operator investigated the synthetic queue\"}";
+    mvc.perform(
+            post("/api/v1/admin/incidents/" + id + "/acknowledge")
+                .with(viewer)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isForbidden());
+    for (int n = 0; n < 2; n++)
+      mvc.perform(
+              post("/api/v1/admin/incidents/" + id + "/acknowledge")
+                  .with(operator)
+                  .header("Idempotency-Key", key)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(body))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.state").value("ACKNOWLEDGED"))
+          .andExpect(jsonPath("$.version").value(2));
+    mvc.perform(
+            post("/api/v1/admin/incidents/" + id + "/resolve")
+                .with(operator)
+                .header("Idempotency-Key", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isConflict());
+    mvc.perform(
+            post("/api/v1/admin/incidents/" + id + "/resolve")
+                .with(operator)
+                .header("Idempotency-Key", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace(":1", ":2")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("RESOLVED"));
+    assertFalse(result.contains("owner"));
+    assertFalse(result.contains("payload"));
+    assertEquals(
+        2,
+        s.db
+            .sql("SELECT count(*) FROM admin_audit_event WHERE action LIKE 'INCIDENT_%'")
+            .query(Integer.class)
+            .single());
+    mvc.perform(
+            post("/internal/ai/incidents")
+                .with(monitor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    s.json(
+                        new IncidentService.Signal(
+                            UUID.randomUUID(),
+                            "practice-service",
+                            "local",
+                            "PRIVATE_ESSAY_TEXT",
+                            "WARNING"))))
+        .andExpect(status().isUnprocessableContent());
+  }
 }

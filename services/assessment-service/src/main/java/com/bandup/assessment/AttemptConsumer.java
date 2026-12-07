@@ -13,6 +13,7 @@ class AttemptConsumer implements AutoCloseable {
   private final AssessmentStore s;
   private final Consumer<String, String> consumer;
   private final boolean enabled;
+  private final io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics metrics;
 
   AttemptConsumer(
       AssessmentStore s,
@@ -20,7 +21,8 @@ class AttemptConsumer implements AutoCloseable {
       @Value("${bandup.consumer.enabled:true}") boolean enabled,
       @Value("${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}") String protocol,
       @Value("${KAFKA_SASL_MECHANISM:SCRAM-SHA-512}") String mechanism,
-      @Value("${KAFKA_SASL_JAAS_CONFIG:}") String jaas) {
+      @Value("${KAFKA_SASL_JAAS_CONFIG:}") String jaas,
+      io.micrometer.core.instrument.MeterRegistry registry) {
     this.s = s;
     this.enabled = enabled;
     var p = new Properties();
@@ -39,6 +41,8 @@ class AttemptConsumer implements AutoCloseable {
       p.put("sasl.jaas.config", jaas);
     }
     consumer = new KafkaConsumer<>(p);
+    metrics = new io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics(consumer);
+    metrics.bindTo(registry);
     consumer.subscribe(List.of("bandup.practice.events.v1", "bandup.practice.events.v2"));
   }
 
@@ -146,6 +150,7 @@ class AttemptConsumer implements AutoCloseable {
           .update();
       return false;
     }
+    if (PrivacyGuard.erased(s.db, owner)) return false;
     return Boolean.TRUE.equals(
         s.tx.execute(status -> {
           if (s.db
@@ -188,6 +193,7 @@ class AttemptConsumer implements AutoCloseable {
 
   @Override
   public synchronized void close() {
+    metrics.close();
     consumer.close();
   }
 }
