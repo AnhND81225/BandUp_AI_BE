@@ -12,6 +12,11 @@ services:
   learning-profile-service:
     environment:
       SPRING_PROFILES_ACTIVE: staging
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Provide authenticated Kafka endpoints}
+      KAFKA_SECURITY_PROTOCOL: SASL_SSL
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-512}
+      KAFKA_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:?Provide runtime Kafka authentication}
+      KAFKA_ACL_REVIEWED: ${KAFKA_ACL_REVIEWED:?Review Profile consumer ACLs}
   content-service:
     environment:
       SPRING_PROFILES_ACTIVE: staging

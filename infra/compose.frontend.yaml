@@ -1,0 +1,13 @@
+# Same-origin static FE container; publish loopback only behind the trusted TLS edge.
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:?Supply reviewed frontend image by digest}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-3000}:8080"]
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      gateway: {condition: service_healthy}

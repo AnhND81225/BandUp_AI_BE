@@ -65,6 +65,9 @@
           "name": "GRADE_BANK",
           "composite": false,
           "clientRole": true
+        },
+        {
+          "name": "PRIVACY_EXPORT"
         }
       ],
       "bandup-ai-tutor": [
@@ -81,6 +84,12 @@
         },
         {
           "name": "KNOWLEDGE_GENERATE"
+        },
+        {
+          "name": "INCIDENT_WRITE"
+        },
+        {
+          "name": "PRIVACY_EXPORT"
         }
       ],
       "bandup-practice": [
@@ -96,6 +105,9 @@
           "name": "READ_CORRECTION",
           "composite": false,
           "clientRole": true
+        },
+        {
+          "name": "PRIVACY_EXPORT"
         }
       ],
       "bandup-assessment": [
@@ -106,6 +118,9 @@
           "name": "READ_PROJECTION",
           "composite": false,
           "clientRole": true
+        },
+        {
+          "name": "PRIVACY_EXPORT"
         }
       ],
       "bandup-profile": [
@@ -118,6 +133,9 @@
           "name": "PROJECTION_STATUS",
           "composite": false,
           "clientRole": true
+        },
+        {
+          "name": "PRIVACY_EXPORT"
         }
       ]
     }
@@ -659,6 +677,54 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "bandup-profile-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-profile",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-profile-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "bandup-profile",
+            "claim.name": "resource_access.bandup-profile.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ops-monitor",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${OPS_MONITOR_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ai-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "bandup-ai-tutor",
+            "access.token.claim": "true"
+          }
         }
       ]
     }
@@ -681,7 +747,8 @@
         "client": "profile-worker",
         "roles": [
           "READ_RELATIONSHIP",
-          "READ_CORRECTION"
+          "READ_CORRECTION",
+          "PRIVACY_EXPORT"
         ]
       }
     ],
@@ -702,7 +769,14 @@
       {
         "client": "profile-worker",
         "roles": [
-          "CONTEXT_VERIFY"
+          "CONTEXT_VERIFY",
+          "PRIVACY_EXPORT"
+        ]
+      },
+      {
+        "client": "ops-monitor",
+        "roles": [
+          "INCIDENT_WRITE"
         ]
       }
     ],
@@ -717,7 +791,8 @@
       {
         "client": "profile-worker",
         "roles": [
-          "PLAN_READ"
+          "PLAN_READ",
+          "PRIVACY_EXPORT"
         ]
       },
       {
@@ -737,7 +812,8 @@
       {
         "client": "profile-worker",
         "roles": [
-          "READ_PROJECTION"
+          "READ_PROJECTION",
+          "PRIVACY_EXPORT"
         ]
       }
     ],
@@ -752,6 +828,12 @@
         "client": "ai-tutor-worker",
         "roles": [
           "LEARNER_CONTEXT"
+        ]
+      },
+      {
+        "client": "profile-worker",
+        "roles": [
+          "PRIVACY_EXPORT"
         ]
       }
     ]
@@ -817,17 +899,35 @@
       "realmRoles": [],
       "clientRoles": {
         "bandup-content": [
-          "PLAN_READ"
+          "PLAN_READ",
+          "PRIVACY_EXPORT"
         ],
         "bandup-practice": [
           "READ_RELATIONSHIP",
-          "READ_CORRECTION"
+          "READ_CORRECTION",
+          "PRIVACY_EXPORT"
         ],
         "bandup-assessment": [
-          "READ_PROJECTION"
+          "READ_PROJECTION",
+          "PRIVACY_EXPORT"
         ],
         "bandup-ai-tutor": [
-          "CONTEXT_VERIFY"
+          "CONTEXT_VERIFY",
+          "PRIVACY_EXPORT"
+        ],
+        "bandup-profile": [
+          "PRIVACY_EXPORT"
+        ]
+      }
+    },
+    {
+      "username": "service-account-ops-monitor",
+      "enabled": true,
+      "serviceAccountClientId": "ops-monitor",
+      "realmRoles": [],
+      "clientRoles": {
+        "bandup-ai-tutor": [
+          "INCIDENT_WRITE"
         ]
       }
     }

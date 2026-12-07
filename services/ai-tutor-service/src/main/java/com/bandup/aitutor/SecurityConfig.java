@@ -47,7 +47,9 @@ class SecurityConfig {
             for (Object role : roles)
               if (Set.of(
                       "EVALUATE",
+                      "PRIVACY_EXPORT",
                       "CONTEXT_VERIFY",
+                      "INCIDENT_WRITE",
                       "EMBED_INGEST",
                       "KNOWLEDGE_GENERATE",
                       "AI_VIEWER",
@@ -61,8 +63,27 @@ class SecurityConfig {
     return http.csrf(c -> c.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(a ->
-            a.requestMatchers("/actuator/health/liveness", "/actuator/health/readiness")
+            a.requestMatchers("/actuator/prometheus")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        context.getRequest().getLocalPort() == 9090))
+                .requestMatchers("/internal/ai/privacy/export")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        auth.get().getAuthorities().stream()
+                                .anyMatch(g -> g.getAuthority().equals("PERM_PRIVACY_EXPORT"))
+                            && auth.get().getPrincipal() instanceof Jwt j
+                            && "profile-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers(
+                    "/actuator/health/liveness", "/actuator/health/readiness", "/readyz", "/livez")
                 .permitAll()
+                .requestMatchers("/internal/ai/incidents")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        auth.get().getAuthorities().stream()
+                                .anyMatch(g -> g.getAuthority().equals("PERM_INCIDENT_WRITE"))
+                            && auth.get().getPrincipal() instanceof Jwt j
+                            && "ops-monitor".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/internal/ai/jobs/*/context-binding")
                 .access((auth, context) ->
                     new org.springframework.security.authorization.AuthorizationDecision(

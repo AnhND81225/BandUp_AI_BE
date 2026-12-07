@@ -1,6 +1,6 @@
 # M9 — Production readiness
 
-Status: TODO unless evidence in [tracker](../engineering/STATUS.md).
+Status: local engineering ready for owner review; full production exit remains open. See [tracker](../engineering/STATUS.md), [M9 handoff](../engineering/M9-HANDOFF.md) and [operations runbook](../engineering/M9-OPERATIONS.md). Owner has no VPS/domains and approved controlled request-based privacy, no scheduled age-based deletion. Local synthetic receipts do not satisfy the human pilot/real staging exit.
 
 ## Required context (read before coding)
 

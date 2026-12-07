@@ -1,0 +1,245 @@
+{
+  "milestone": "M9 local engineering checkpoint",
+  "date": "2026-12-08",
+  "backendPr": "https://github.com/AnhND81225/BandUp_AI_BE/pull/16",
+  "frontendPr": "https://github.com/AnhND81225/BandUp_AI_FE/pull/19",
+  "revisionPolicy": "The paired PR current head and exact-head CI receipts are authoritative; this file records local executed checks.",
+  "backend": {
+    "tests": 122,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "frontend": {
+    "api": 38,
+    "admin": 7,
+    "legacy": 4,
+    "total": 49,
+    "failures": 0
+  },
+  "operatorUnitChecks": 3,
+  "contracts": {
+    "documents": 12,
+    "informationalWarnings": 22,
+    "capturedBodies": 17,
+    "capturedSpecifications": 8,
+    "malformedDtoNegativeControl": "PASS"
+  },
+  "nativeUi": {
+    "result": "PASS browser and M1-M8 HTTP/outage phases",
+    "provider": "SIMULATED",
+    "fullCommandLastAttempt": "Browser and HTTP phases passed; operator fixture assertion was corrected and independently rehearsed with --operations-only. Exact-head CI runs the full non-FE stack."
+  },
+  "operatorDrill": {
+    "result": "PASS",
+    "command": "python3 scripts/local-check.py --operations-only",
+    "grafanaAuthenticatedBoundary": "PASS",
+    "privateMetricsAll6": "PASS",
+    "alertDeliveryAndDedup": "PASS",
+    "encryptedRestore6Databases": "PASS",
+    "allPublicTableFingerprints": "PASS",
+    "actualVector": "PASS",
+    "roleIsolationAndOwnership": "PASS",
+    "migrationChecksums": "PASS",
+    "cipherTamperAndOverwriteRefusal": "PASS",
+    "controlledActiveErasure5Services": "PASS",
+    "otherOwnerPreservation": "PASS",
+    "pseudonymousFinancialLedgerRetention": "PASS",
+    "fullAccountErasureClaim": false,
+    "retainedScopesComplete": false,
+    "timing": {
+      "databases": 6,
+      "backupSeconds": 31.466,
+      "restoreSeconds": 4.577,
+      "quarantineOnly": true,
+      "productionRpoRtoClaim": false
+    }
+  },
+  "localHttpMeasurement": {
+    "requests": 125,
+    "admitted": 120,
+    "rejected429": 5,
+    "p50Ms": 97.32,
+    "p95Ms": 245.02,
+    "workers": 12,
+    "providerCalls": 0,
+    "productionSloClaim": false
+  },
+  "privacyLookupPlan": {
+    "result": "PASS",
+    "before": "PK entries filtered through owner_hash::text",
+    "after": "Index Only Scan with a matching Index Cond using char(64) RHS",
+    "forwardMigrationCorrection": true,
+    "productionLatencyClaim": false
+  },
+  "baselineMigrations": {
+    "count": 16,
+    "byteIdentical": true,
+    "currentTotal": 28
+  },
+  "sourceSecurity": [
+    {
+      "target": "final-source-vulns",
+      "critical": 0,
+      "secrets": 0
+    },
+    {
+      "target": "final-source-secrets",
+      "critical": 0,
+      "secrets": 0
+    },
+    {
+      "target": "fe-vulns",
+      "critical": 0,
+      "secrets": 0
+    },
+    {
+      "target": "fe-secrets",
+      "critical": 0,
+      "secrets": 0
+    }
+  ],
+  "runtimeImages": [
+    {
+      "image": "bandup/gateway:local",
+      "imageId": "sha256:070680e2a70db365c5d092520384f44391d9926e47c2b86adc0c402049c6b440",
+      "critical": 0
+    },
+    {
+      "image": "bandup/learning-profile-service:local",
+      "imageId": "sha256:56cfa44b8f96472e4b8a8552b3e4edce3e986cc3ced99c0e830f3f164921589e",
+      "critical": 0
+    },
+    {
+      "image": "bandup/content-service:local",
+      "imageId": "sha256:383ef7718b34b07e7b07051f855c4d3dbe6698f8362e1234d1e301941a63085e",
+      "critical": 0
+    },
+    {
+      "image": "bandup/practice-service:local",
+      "imageId": "sha256:f8a6f04ab915dfcaf8ab39e9a46f1bc366bff40e7c8a02e3373af43d0e26eada",
+      "critical": 0
+    },
+    {
+      "image": "bandup/assessment-service:local",
+      "imageId": "sha256:c5165b34a9415f4a736fceb520ffa2224e21b5ef6484eb57a8fefb577b6b2b44",
+      "critical": 0
+    },
+    {
+      "image": "bandup/ai-tutor-service:local",
+      "imageId": "sha256:21cb2a0e3b76b1e6533365c9cf8873022686782ea6ab92e2f4901bd575387031",
+      "critical": 0
+    },
+    {
+      "image": "bandup/frontend:m9-local",
+      "imageId": "sha256:79f2f44aadd83b5fbb9b27ffc23117f17a05e708f9f37cf408daf6b911a265f4",
+      "critical": 0
+    },
+    {
+      "image": "bandup/postgres-vector:17.12-vector0.8.7-ops2",
+      "imageId": "sha256:cc5b87f2d53e87a7ad8fc35c824d5a7f264587080e86e4b05aaa8da073b831e0",
+      "critical": 0
+    },
+    {
+      "image": "redis:7.4.12-alpine",
+      "imageId": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "critical": 0
+    },
+    {
+      "image": "quay.io/keycloak/keycloak:26.8.2",
+      "imageId": "sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3",
+      "critical": 0
+    },
+    {
+      "image": "prom/prometheus:v3.16.0",
+      "imageId": "sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
+      "critical": 0
+    },
+    {
+      "image": "prom/alertmanager:v0.35.1",
+      "imageId": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+      "critical": 0
+    },
+    {
+      "image": "grafana/grafana:13.3.2",
+      "imageId": "sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101",
+      "critical": 0
+    },
+    {
+      "image": "bandup/alert-receiver:local",
+      "imageId": "sha256:33da5d86e9b7050bc540b17be93f927e642b5e1a88856e4d399920e1372c2b36",
+      "critical": 0
+    }
+  ],
+  "npmAuditVulnerabilities": 0,
+  "secretEnvAccess": false,
+  "paidProviderCalls": 0,
+  "externalReleaseGates": [
+    "real staging/trusted TLS/SMTP/runtime secrets",
+    "central telemetry hosting",
+    "real-volume RPO/RTO and approved production SLO",
+    "provider/retention and retained-copy closure review",
+    "independent corpus/calibration review",
+    "consenting human pilot and owner release approval"
+  ],
+  "stopBefore": [
+    "merge",
+    "deployment",
+    "M10"
+  ],
+  "runtimeSecretScans": [
+    {
+      "image": "bandup/gateway:local",
+      "imageId": "sha256:070680e2a70db365c5d092520384f44391d9926e47c2b86adc0c402049c6b440",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/learning-profile-service:local",
+      "imageId": "sha256:56cfa44b8f96472e4b8a8552b3e4edce3e986cc3ced99c0e830f3f164921589e",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/content-service:local",
+      "imageId": "sha256:383ef7718b34b07e7b07051f855c4d3dbe6698f8362e1234d1e301941a63085e",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/practice-service:local",
+      "imageId": "sha256:f8a6f04ab915dfcaf8ab39e9a46f1bc366bff40e7c8a02e3373af43d0e26eada",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/assessment-service:local",
+      "imageId": "sha256:c5165b34a9415f4a736fceb520ffa2224e21b5ef6484eb57a8fefb577b6b2b44",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/ai-tutor-service:local",
+      "imageId": "sha256:21cb2a0e3b76b1e6533365c9cf8873022686782ea6ab92e2f4901bd575387031",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/frontend:m9-local",
+      "imageId": "sha256:79f2f44aadd83b5fbb9b27ffc23117f17a05e708f9f37cf408daf6b911a265f4",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/postgres-vector:17.12-vector0.8.7-ops2",
+      "imageId": "sha256:cc5b87f2d53e87a7ad8fc35c824d5a7f264587080e86e4b05aaa8da073b831e0",
+      "allSeveritySecrets": 0
+    },
+    {
+      "image": "bandup/alert-receiver:local",
+      "imageId": "sha256:33da5d86e9b7050bc540b17be93f927e642b5e1a88856e4d399920e1372c2b36",
+      "allSeveritySecrets": 0
+    }
+  ],
+  "transportAndAlertHardening": {
+    "prematureCloseGetPostClassification": "PASS",
+    "realHttpReceiverOverloadAndAuth": "PASS",
+    "idlePoolMaxSeconds": 10,
+    "idlePoolEvictionSeconds": 5,
+    "strictReadCapGateUnchanged": true,
+    "requiresLatestHeadCI": true
+  }
+}

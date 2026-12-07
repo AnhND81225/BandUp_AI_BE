@@ -20,8 +20,8 @@ Current implementation matrix; supersedes the historical M0 source inventory. Al
 | exam-center | PARTIAL | Assessment history; assessment-v1 | Real saved Writing history; full timed IELTS mock M10d |
 | learning-session | LIVE | Profile assigned plan task start/complete/skip; adaptive-v1; Practice attempt/step checks | Existing reviewed-bank path; no unapproved generated drills |
 | assessment | LIVE | Assessment by-attempt/id; assessment-v1; Practice correction/reattempt | Explicit pending/failure, immutable evidence, nullable calibrated scores |
-| settings | LIVE | Profile preferences; profile-v1; Keycloak account/logout | Export/delete and operational release M9 |
-| admin | PARTIAL | Auth permissions/profile-v1; scoped Content/RAG and AI/Assessment operations; content/knowledge/ai-tutor/assessment-v1 | No role simulator or private learner data; incidents/release M9 |
+| settings | LIVE | Profile preferences/profile-v1; confirmed privacy requests and complete learning-data export/operations-v1; hosted identity/logout | Controlled deletion with explicit retained-scope review; no age-based purge |
+| admin | PARTIAL | Scoped Content/RAG/AI/Assessment plus live incidents and SECURITY_ADMIN privacy approvals; operations-v1 | No role simulator or private learner payloads; real staging/quality/pilot gates remain |
 
 ## Data authority and compatibility
 
@@ -42,3 +42,7 @@ Offline/reconnect is announced; reconnect does not submit queued changes. Explic
 ## Rollout and backout
 
 Paired M8 PRs are the controlled cutover, owner approval before merge/deployment. Legacy paid Express paths remain410; no public compatibility scoring proxy is enabled. No secret files or provider keys change. There are no new or edited SQL migrations: all16 M7 files remain byte-identical. Retain current volumes and database backups. Roll forward BE first, then FE; on backout restore FE first, then BE. Back out paired FE/BE images/commits to M7 if needed; additive response fields are ignored by old FE, and old contentVersionId queries remain compatible. Do not drop schemas/volumes or delete recovery buffers. M7 production corpus, human calibration and current real-provider gates remain independent; M9 release rehearsal is required before a real pilot.
+
+## M9 operational delta (08/12/2026)
+
+The18-route structure is unchanged. Settings and Admin now include the operations-v1 contract above. The historical M8 backout paragraph describes the pre-erasure cutover only: **after M9 erasure, never resume M7/M8 images without tombstone enforcement**. Use the M9-compatible image/forward migration and quarantine restore procedure in [M9-OPERATIONS](M9-OPERATIONS.md). All16 baseline migrations remain byte-identical; M9 adds forward-only privacy/incident/indexed-guard migrations. No automatic retention-by-age or full-account/legal-erasure completion is inferred. See M9-HANDOFF and verification-m9.json for local receipts and external release gates.

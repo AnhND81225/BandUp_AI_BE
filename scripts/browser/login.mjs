@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { m7, m7Import } from "./m7.mjs";
 import { m6 } from "./m6.mjs";
 import { m8 } from "./m8.mjs";
+import { m9 } from "./m9.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
@@ -390,6 +391,8 @@ try {
   assert.equal((await operator.request.get(`${origin}/api/v1/admin/me/permissions`)).status(), 401);
   console.log("PASS Admin fixture renewal after original control token expiry");
   console.log("PASS Admin client grant, no implicit learner access, role revocation, denied navigation and production preview isolation");
+  phase = "M9 privacy and incident UI";
+  await m9({browser,origin,admin,login,password,ui,deleteTarget:{context:fresh,page:fresh.pages()[0],username,secret:password+"changed"},signalReady:async()=>{console.log("READY M9 incident");assert.equal((await lines.next()).value,"continue");}});
   phase = "disabled account";
   if (ui) { await resetPage.goto(`${origin}/#settings`); await resetPage.locator("#set-name").waitFor(); }
   await admin(`/users/${users[0].id}`, "PUT", { enabled: false });
@@ -413,12 +416,16 @@ try {
     console.log("PASS lazy route chunk failure offers reload recovery behind authentication");
     await recovery.close();
   }
+  const deletionOwner=(await admin('/users?username='+encodeURIComponent(username)))[0];
+  await admin('/users/'+deletionOwner.id,'PUT',{enabled:false});
+  await admin('/users/'+deletionOwner.id+'/logout','POST');
+  console.log('PASS approved synthetic deletion identity disabled and sessions revoked after regression checks');
 } catch (error) {
   const failedPage = browser.contexts().at(-1)?.pages().at(-1);
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {

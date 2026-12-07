@@ -17,7 +17,11 @@ class RealmPolicyTest {
     for (var client : realm.get("clients")) {
       boolean worker =
           java.util.Set.of(
-                  "assessment-worker", "ai-tutor-worker", "content-indexer", "profile-worker")
+                  "assessment-worker",
+                  "ai-tutor-worker",
+                  "content-indexer",
+                  "profile-worker",
+                  "ops-monitor")
               .contains(client.get("clientId").asString());
       assertEquals(worker, client.get("serviceAccountsEnabled").asBoolean());
       if (worker) {
@@ -40,7 +44,7 @@ class RealmPolicyTest {
     assertTrue(mapper.toString().contains("resource_access.bandup-admin.roles"));
     assertTrue(mapper.toString().contains("included.client.audience\":\"bandup-content"));
     assertTrue(mapper.toString().contains("bandup-ai-tutor"));
-    assertEquals(4, realm.get("users").size());
+    assertEquals(5, realm.get("users").size());
     for (var service : realm.get("users")) assertTrue(service.get("realmRoles").isEmpty());
   }
 }

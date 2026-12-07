@@ -65,3 +65,7 @@ Practice service8083/practice_db stores versioned drafts and immutable submissio
 
 ## M5 grounded assessment and AI Tutor
 See [M5 handoff](docs/engineering/M5-HANDOFF.md) for service ownership, policies, API contracts, additive rollout/backout and actual evidence. The ordinary acceptance script uses a clearly simulated provider. Owner-run optional local OpenAI check: `python3 scripts/local-paid-check.py`; hidden terminal key entry, bounded3-call synthetic test, no automatic paid retry. Never pass a key as a CLI argument or send it to chat. Paid execution and expert grading are separate from engineering CI. Stop before M5 merge/deploy/M6.
+
+## M9 local operations checkpoint
+
+Read [M9-OPERATIONS](docs/engineering/M9-OPERATIONS.md) for the opt-in private metrics/alerts stack, confirmed data requests, controlled erasure, encrypted all6-DB backup/quarantine restore and digest-pinned staging preflight. `python3 scripts/local-check.py --frontend --operations` uses only generated synthetic credentials/data and simulated providers. No actual staging, paid provider, production SLO, human pilot or legal retention completion is implied. No automatic age-based deletion. Stop for owner review before merge/deploy/M10.

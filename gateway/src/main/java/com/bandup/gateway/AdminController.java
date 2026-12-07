@@ -18,7 +18,13 @@ class AdminController {
 
   static final Map<String, Set<String>> GRANTS =
       Map.of(
-          "AI_VIEWER", Set.of("admin:access", "ai:usage:read", "ai:jobs:read", "audit:own:read"),
+          "AI_VIEWER",
+              Set.of(
+                  "admin:access",
+                  "ai:usage:read",
+                  "ai:jobs:read",
+                  "incidents:read",
+                  "audit:own:read"),
           "AI_OPERATOR",
               Set.of(
                   "admin:access",
@@ -26,6 +32,7 @@ class AdminController {
                   "ai:jobs:read",
                   "ai:jobs:operate",
                   "incidents:operate",
+                  "incidents:read",
                   "audit:own:read"),
           "AI_BUDGET_MANAGER",
               Set.of(
@@ -34,7 +41,12 @@ class AdminController {
                   "ai:jobs:read",
                   "ai:budget:manage",
                   "audit:own:read"),
-          "SECURITY_ADMIN", Set.of("admin:access", "audit:security:read", "identity:roles:manage"));
+          "SECURITY_ADMIN",
+              Set.of(
+                  "admin:access",
+                  "audit:security:read",
+                  "identity:roles:manage",
+                  "privacy:manage"));
 
   static final Map<String, Set<String>> CONTENT_GRANTS =
       Map.of(

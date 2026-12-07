@@ -55,6 +55,7 @@ class SecurityConfig {
                         "RETRIEVE",
                         "RETRIEVAL_VERIFY",
                         "PLAN_READ",
+                        "PRIVACY_EXPORT",
                         "GRADE_BANK")
                     .contains(r))
             .forEach(r -> grants.add(new SimpleGrantedAuthority("PERM_" + r)));
@@ -70,7 +71,19 @@ class SecurityConfig {
     return http.csrf(c -> c.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(a ->
-            a.requestMatchers("/actuator/health/liveness", "/actuator/health/readiness")
+            a.requestMatchers("/actuator/prometheus")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        context.getRequest().getLocalPort() == 9090))
+                .requestMatchers("/internal/content/privacy/export")
+                .access((auth, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        auth.get().getAuthorities().stream()
+                                .anyMatch(g -> g.getAuthority().equals("PERM_PRIVACY_EXPORT"))
+                            && auth.get().getPrincipal() instanceof Jwt j
+                            && "profile-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers(
+                    "/actuator/health/liveness", "/actuator/health/readiness", "/readyz", "/livez")
                 .permitAll()
                 .requestMatchers("/internal/content/bank/*/key")
                 .access((auth, context) ->

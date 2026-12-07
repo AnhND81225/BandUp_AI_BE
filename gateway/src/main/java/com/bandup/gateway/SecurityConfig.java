@@ -68,6 +68,14 @@ class SecurityConfig {
       OAuth2AuthorizationRequestCustomizers.withPkce().accept(request);
       request.additionalParameters(parameters -> parameters.put("kc_action", "UPDATE_PASSWORD"));
     });
+    var privacyResolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
+    privacyResolver.setAuthorizationRequestCustomizer(request -> {
+      OAuth2AuthorizationRequestCustomizers.withPkce().accept(request);
+      request.additionalParameters(parameters -> {
+        parameters.put("prompt", "login");
+        parameters.put("max_age", "0");
+      });
+    });
     var actions =
         new org.springframework.security.oauth2.client.web.server
             .ServerOAuth2AuthorizationRequestResolver() {
@@ -78,14 +86,19 @@ class SecurityConfig {
           public reactor.core.publisher.Mono<
                   org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest>
               resolve(org.springframework.web.server.ServerWebExchange exchange) {
-            return (password(exchange) ? passwordResolver : resolver).resolve(exchange);
+            return ("privacy".equals(exchange.getRequest().getQueryParams().getFirst("action"))
+                    ? privacyResolver
+                    : password(exchange) ? passwordResolver : resolver)
+                .resolve(exchange);
           }
 
           public reactor.core.publisher.Mono<
                   org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest>
               resolve(
                   org.springframework.web.server.ServerWebExchange exchange, String registration) {
-            return (password(exchange) ? passwordResolver : resolver)
+            return ("privacy".equals(exchange.getRequest().getQueryParams().getFirst("action"))
+                    ? privacyResolver
+                    : password(exchange) ? passwordResolver : resolver)
                 .resolve(exchange, registration);
           }
         };
@@ -97,9 +110,18 @@ class SecurityConfig {
             c.csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
         .authorizeExchange(a ->
-            a.pathMatchers(
+            a.pathMatchers("/actuator/prometheus")
+                .access((auth, context) ->
+                    reactor.core.publisher.Mono.just(
+                        new org.springframework.security.authorization.AuthorizationDecision(
+                            context.getExchange().getRequest().getLocalAddress() != null
+                                && context.getExchange().getRequest().getLocalAddress().getPort()
+                                    == 9090)))
+                .pathMatchers(
                     "/actuator/health/liveness",
                     "/actuator/health/readiness",
+                    "/readyz",
+                    "/livez",
                     "/api/v1/auth/session",
                     "/api/v1/auth/csrf",
                     "/oauth2/**",
@@ -131,6 +153,11 @@ class SecurityConfig {
                     "/api/v1/admin/assessment/jobs/*/retry",
                     "/api/v1/admin/assessment/jobs/*/cancel",
                     "/api/v1/admin/audit-events",
+                    "/api/v1/admin/incidents",
+                    "/api/v1/admin/privacy/requests",
+                    "/api/v1/admin/privacy/requests/*/approve",
+                    "/api/v1/admin/incidents/*/acknowledge",
+                    "/api/v1/admin/incidents/*/resolve",
                     "/api/v1/profile/**",
                     "/api/v1/practice/**",
                     "/api/v1/content/**",

@@ -16,6 +16,7 @@ class AssessmentConsumer implements AutoCloseable {
   private final String assessment, practice;
   private final Consumer<String, String> consumer;
   private final boolean enabled;
+  private final io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics metrics;
   private Instant nextPoll = Instant.EPOCH;
   private int failures;
 
@@ -29,7 +30,8 @@ class AssessmentConsumer implements AutoCloseable {
       @Value("${bandup.consumer.enabled:true}") boolean enabled,
       @Value("${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}") String protocol,
       @Value("${KAFKA_SASL_MECHANISM:SCRAM-SHA-512}") String mechanism,
-      @Value("${KAFKA_SASL_JAAS_CONFIG:}") String jaas) {
+      @Value("${KAFKA_SASL_JAAS_CONFIG:}") String jaas,
+      io.micrometer.core.instrument.MeterRegistry registry) {
     this.s = s;
     this.projection = projection;
     this.http = http;
@@ -53,6 +55,8 @@ class AssessmentConsumer implements AutoCloseable {
       p.put("sasl.jaas.config", jaas);
     }
     consumer = new KafkaConsumer<>(p);
+    metrics = new io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics(consumer);
+    metrics.bindTo(registry);
     consumer.subscribe(List.of("bandup.assessment.events.v1", "bandup.practice.corrections.v1"));
   }
 
@@ -106,6 +110,7 @@ class AssessmentConsumer implements AutoCloseable {
       reject(body, "EVENT_SCHEMA_INVALID");
       return false;
     }
+    if (PrivacyGuard.erased(s.db, event.get("ownerId").toString())) return false;
     if (projection.applied(id)) return false;
     try {
       String owner = event.get("ownerId").toString();
@@ -221,6 +226,7 @@ class AssessmentConsumer implements AutoCloseable {
 
   @Override
   public synchronized void close() {
+    metrics.close();
     consumer.close();
   }
 }

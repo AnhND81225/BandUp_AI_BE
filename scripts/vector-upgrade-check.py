@@ -25,12 +25,12 @@ try:
     sql(old,'practice_db',f"INSERT INTO practice_session(id,owner_id,mode,track) VALUES('{session}','fixture','GUIDED','Academic'); INSERT INTO attempt(id,session_id,owner_id,content_id,content_version_id,content_version,skill_id,track,content_type,content_snapshot) VALUES('{attempt}','{session}','fixture','{uuid.uuid4()}','{uuid.uuid4()}',1,'writing.task2','Academic','WRITING_TASK_2','{{}}'); INSERT INTO response(attempt_id,text) VALUES('{attempt}','Synthetic immutable retained response'); UPDATE attempt SET state='SUBMITTED',submitted_at=now(),revision=1 WHERE id='{attempt}';")
     backups={db:run('docker','exec',old,'pg_dump','-U','postgres','--no-owner','--no-acl','-Fc',db).stdout for db in ('content_db','practice_db')}
     run('docker','rm','-f',old);containers.remove(old)
-    upgraded=name+'-upgraded';start(upgraded,'bandup/postgres-vector:17.12-vector0.8.7',volume)
+    upgraded=name+'-upgraded';start(upgraded,'bandup/postgres-vector:17.12-vector0.8.7-ops2',volume)
     assert sql(upgraded,'content_db','SELECT title FROM source').strip()==b'Retained original'
     assert sql(upgraded,'practice_db','SELECT text FROM response').strip()==b'Synthetic immutable retained response'
     sql(upgraded,'content_db','CREATE EXTENSION vector;');sql(upgraded,'content_db',(root/'services/content-service/src/main/resources/db/migration/V3__knowledge_vector_index.sql').read_text())
     assert b'17.12' in sql(upgraded,'postgres','SHOW server_version;')
-    restored=name+'-restored';start(restored,'bandup/postgres-vector:17.12-vector0.8.7',name+'-restore')
+    restored=name+'-restored';start(restored,'bandup/postgres-vector:17.12-vector0.8.7-ops2',name+'-restore')
     for db,dump in backups.items():
         sql(restored,'postgres','CREATE DATABASE '+db);run('docker','exec','-i',restored,'pg_restore','-U','postgres','--no-owner','--no-acl','--exit-on-error','-d',db,input=dump)
     assert sql(restored,'content_db','SELECT title FROM source').strip()==b'Retained original'

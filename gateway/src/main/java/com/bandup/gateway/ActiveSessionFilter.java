@@ -63,6 +63,8 @@ class ActiveSessionFilter implements GlobalFilter, Ordered {
         && !path.startsWith("/api/v1/admin/ai/")
         && !path.startsWith("/api/v1/admin/assessment/")
         && !path.equals("/api/v1/admin/audit-events")
+        && !path.startsWith("/api/v1/admin/incidents")
+        && !path.startsWith("/api/v1/admin/privacy/")
         && !path.startsWith("/api/v1/profile/")
         && !path.startsWith("/api/v1/practice/")
         && !path.startsWith("/api/v1/content/")

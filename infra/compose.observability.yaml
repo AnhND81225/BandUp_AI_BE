@@ -1,0 +1,98 @@
+# Optional private operations profile. No management, Prometheus or Alertmanager host ports.
+services:
+  gateway:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/readyz]
+  learning-profile-service:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8085/readyz]
+  content-service:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8082/readyz]
+  practice-service:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8083/readyz]
+  assessment-service:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8084/readyz]
+  ai-tutor-service:
+    environment: {SPRING_PROFILES_INCLUDE: ops}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8086/readyz]
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [observability]
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    profiles: [observability]
+    command: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/alertmanager]
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    secrets: [ops-webhook-token]
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+  alert-receiver:
+    build: {context: .., dockerfile: infra/alert-receiver/Dockerfile}
+    image: ${REGISTRY_PREFIX:-bandup}/alert-receiver:${IMAGE_TAG:-local}
+    profiles: [observability]
+    command: [python, -B, /app/alert_receiver.py]
+    user: "65534:65534"
+    environment:
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/bandup/protocol/openid-connect/token
+      OPS_MONITOR_CLIENT_SECRET: ${OPS_MONITOR_CLIENT_SECRET:?Supply scoped monitor secret at runtime}
+      AI_TUTOR_URL: http://ai-tutor-service:8086
+    secrets: [ops-webhook-token]
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+  grafana:
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:3000/api/health]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    image: grafana/grafana:13.3.2
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Supply Grafana runtime password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3030}:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [edge, data]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+secrets:
+  ops-webhook-token:
+    file: ${OPS_WEBHOOK_SECRET_FILE:?Supply operator-owned webhook token path outside repository}
+volumes:
+  prometheus-data: {}
+  alertmanager-data: {}
+  grafana-data: {}

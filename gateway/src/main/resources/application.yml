@@ -44,6 +44,9 @@ spring:
           httpclient:
             connect-timeout: 2000
             response-timeout: 5s
+            pool:
+              max-idle-time: 10s
+              eviction-interval: 5s
           default-filters:
             - TokenRelay=
             - RemoveRequestHeader=Cookie
@@ -55,7 +58,7 @@ spring:
             - id: ai-tutor
               uri: ${AI_TUTOR_URL:http://ai-tutor-service:8086}
               predicates:
-                - Path=/api/v1/ai/**,/api/v1/admin/ai/**,/api/v1/admin/audit-events
+                - Path=/api/v1/ai/**,/api/v1/admin/ai/**,/api/v1/admin/audit-events,/api/v1/admin/incidents/**
             - id: practice
               uri: ${PRACTICE_URL:http://practice-service:8083}
               predicates:
@@ -64,10 +67,16 @@ spring:
               uri: ${CONTENT_URL:http://content-service:8082}
               predicates:
                 - Path=/api/v1/content/**,/api/v1/admin/content/**
+            - id: privacy-download
+              uri: ${PROFILE_URL:http://learning-profile-service:8085}
+              predicates:
+                - Path=/api/v1/profile/privacy/requests/*/export
+              metadata:
+                response-timeout: 125000
             - id: profile
               uri: ${PROFILE_URL:http://learning-profile-service:8085}
               predicates:
-                - Path=/api/v1/profile/**
+                - Path=/api/v1/profile/**,/api/v1/admin/privacy/**
 bandup:
   public-origin: ${PUBLIC_ORIGIN}
   security:

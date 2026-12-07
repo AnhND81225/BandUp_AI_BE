@@ -6,4 +6,9 @@ RUN apk add --no-cache build-base clang21 llvm21-dev git \
  && cd /tmp/pgvector && git checkout "$VECTOR_COMMIT" \
  && make OPTFLAGS="" && make install DESTDIR=/extension
 FROM postgres:17.12-alpine
+# Preserve the official entrypoint interface while removing the vulnerable Go gosu binary.
+RUN apk add --no-cache su-exec \
+ && rm /usr/local/bin/gosu \
+ && sed -i 's/exec gosu /exec su-exec /g' /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
+ && su-exec postgres true
 COPY --from=extension /extension/ /
