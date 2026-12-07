@@ -220,7 +220,9 @@ def smoke():
     load_started=time.monotonic()
     with ThreadPoolExecutor(max_workers=12) as executor:
         caps = list(executor.map(capped_read, range(125)))
-    assert sum(status==200 for status,_,latency in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
+    from collections import Counter
+    status_counts=dict(Counter(status for status,_,latency in caps))
+    assert sum(status==200 for status,_,latency in caps)==120, 'Gateway rate/load outcome mismatch: '+json.dumps(status_counts)
     assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait,latency in caps)
     elapsed=time.monotonic()-load_started
     admitted=sorted(latency*1000 for status,wait,latency in caps if status==200)

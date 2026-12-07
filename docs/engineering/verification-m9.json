@@ -5,7 +5,7 @@
   "frontendPr": "https://github.com/AnhND81225/BandUp_AI_FE/pull/19",
   "revisionPolicy": "The paired PR current head and exact-head CI receipts are authoritative; this file records local executed checks.",
   "backend": {
-    "tests": 121,
+    "tests": 122,
     "failures": 0,
     "errors": 0,
     "skipped": 0
@@ -17,7 +17,7 @@
     "total": 49,
     "failures": 0
   },
-  "operatorUnitChecks": 2,
+  "operatorUnitChecks": 3,
   "contracts": {
     "documents": 12,
     "informationalWarnings": 22,
@@ -102,7 +102,7 @@
   "runtimeImages": [
     {
       "image": "bandup/gateway:local",
-      "imageId": "sha256:7484d463713efc3e2629d6c5436bb0fdf0604ceb71ab0e9e3c756dec732a7005",
+      "imageId": "sha256:070680e2a70db365c5d092520384f44391d9926e47c2b86adc0c402049c6b440",
       "critical": 0
     },
     {
@@ -167,7 +167,7 @@
     },
     {
       "image": "bandup/alert-receiver:local",
-      "imageId": "sha256:445a7e0de152e166801a2d618a9102e4d19fb7b50d37440fce2c2a299f85976e",
+      "imageId": "sha256:33da5d86e9b7050bc540b17be93f927e642b5e1a88856e4d399920e1372c2b36",
       "critical": 0
     }
   ],
@@ -190,7 +190,7 @@
   "runtimeSecretScans": [
     {
       "image": "bandup/gateway:local",
-      "imageId": "sha256:7484d463713efc3e2629d6c5436bb0fdf0604ceb71ab0e9e3c756dec732a7005",
+      "imageId": "sha256:070680e2a70db365c5d092520384f44391d9926e47c2b86adc0c402049c6b440",
       "allSeveritySecrets": 0
     },
     {
@@ -230,8 +230,16 @@
     },
     {
       "image": "bandup/alert-receiver:local",
-      "imageId": "sha256:445a7e0de152e166801a2d618a9102e4d19fb7b50d37440fce2c2a299f85976e",
+      "imageId": "sha256:33da5d86e9b7050bc540b17be93f927e642b5e1a88856e4d399920e1372c2b36",
       "allSeveritySecrets": 0
     }
-  ]
+  ],
+  "transportAndAlertHardening": {
+    "prematureCloseGetPostClassification": "PASS",
+    "realHttpReceiverOverloadAndAuth": "PASS",
+    "idlePoolMaxSeconds": 10,
+    "idlePoolEvictionSeconds": 5,
+    "strictReadCapGateUnchanged": true,
+    "requiresLatestHeadCI": true
+  }
 }

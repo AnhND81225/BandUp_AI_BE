@@ -85,9 +85,7 @@ class Forwarder:
                 response.read(65536)
 
 
-def serve():
-    forwarder = Forwarder()
-    token = Path('/run/secrets/ops-webhook-token').read_text().strip()
+def receiver(forwarder, token, address=('0.0.0.0', 8080)):
     if len(token) < 24:
         raise ValueError('A strong operator-managed webhook token is required')
     slots = threading.BoundedSemaphore(2)
@@ -115,7 +113,7 @@ def serve():
                 elif not 0 < int(self.headers.get('Content-Length', '0')) <= 65536:
                     status = 413
                 elif not slots.acquire(blocking=False):
-                    status = 429
+                    status = 503  # Alertmanager retries 5xx; its default webhook policy discards 429.
                 else:
                     acquired = True
                     items = signals(json.loads(self.rfile.read(int(self.headers['Content-Length']))),os.environ.get('BANDUP_RELEASE_VERSION'))
@@ -134,7 +132,13 @@ def serve():
                 self.send_header('Retry-After', '15')
             self.end_headers()
 
-    ThreadingHTTPServer(('0.0.0.0', 8080), Handler).serve_forever()
+    return ThreadingHTTPServer(address, Handler)
+
+
+def serve():
+    forwarder = Forwarder()
+    token = Path('/run/secrets/ops-webhook-token').read_text().strip()
+    receiver(forwarder, token).serve_forever()
 
 
 if __name__ == '__main__':

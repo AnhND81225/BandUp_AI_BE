@@ -44,6 +44,9 @@ spring:
           httpclient:
             connect-timeout: 2000
             response-timeout: 5s
+            pool:
+              max-idle-time: 10s
+              eviction-interval: 5s
           default-filters:
             - TokenRelay=
             - RemoveRequestHeader=Cookie

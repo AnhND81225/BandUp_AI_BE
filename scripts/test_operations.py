@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
-from alert_receiver import signals
+from alert_receiver import signals, receiver
 
 spec=importlib.util.spec_from_file_location('deployment',Path(__file__).with_name('deploy-staging.py'))
 deployment=importlib.util.module_from_spec(spec);spec.loader.exec_module(deployment)
@@ -23,6 +23,39 @@ class OperationsChecks(unittest.TestCase):
         with self.assertRaises(ValueError):signals({'alerts':[]})
         for malformed in [[], {'alerts':[None]}, {'alerts':[{'labels':[]}]}]:
             with self.assertRaises(ValueError):signals(malformed)
+
+    def test_receiver_overload_is_retryable_without_losing_authenticated_alerts(self):
+        import threading
+        import urllib.request
+        import urllib.error
+        from concurrent.futures import ThreadPoolExecutor
+        entered=threading.Barrier(3)
+        release=threading.Event()
+        class SlowForwarder:
+            def send(self,signal):
+                entered.wait(timeout=5)
+                if not release.wait(5):raise OSError('Synthetic stall')
+        token='synthetic-webhook-token-for-test-only'
+        server=receiver(SlowForwarder(),token,('127.0.0.1',0))
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        def post(secret=token):
+            data=b'{"alerts":[{"labels":{"service":"gateway","error_code":"HIGH_ERROR_RATE","severity":"WARNING","version":"local"},"startsAt":"2026-12-08T00:00:00Z"}]}'
+            request=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/alerts',data=data,headers={'Authorization':'Bearer '+secret,'Content-Type':'application/json'})
+            try:response=urllib.request.urlopen(request,timeout=5)
+            except urllib.error.HTTPError as error:response=error
+            with response:return response.status,response.headers.get('Retry-After')
+        try:
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                first=workers.submit(post);second=workers.submit(post)
+                try:
+                    entered.wait(timeout=5)
+                    self.assertEqual((503,'15'),post())
+                    self.assertEqual((403,None),post('wrong-test-token'))
+                finally:release.set()
+                self.assertEqual((200,None),first.result(timeout=5))
+                self.assertEqual((200,None),second.result(timeout=5))
+        finally:
+            release.set();server.shutdown();server.server_close();thread.join(timeout=5)
 
     @patch.dict(os.environ,{'PUBLIC_ORIGIN':'https://app.example.invalid','IDENTITY_ORIGIN':'https://identity.example.invalid','OIDC_ISSUER':'https://identity.example.invalid/realms/bandup','KAFKA_ACL_REVIEWED':'true','KAFKA_BOOTSTRAP_SERVERS':'private:9093'})
     def test_deployment_requires_all_digest_pins_privacy_compatibility_and_real_receipts(self):

@@ -25,7 +25,8 @@ class ProblemHandler implements ErrorWebExceptionHandler {
     if (exchange.getResponse().isCommitted()) return Mono.error(error);
     int status = error instanceof ResponseStatusException ex ? ex.getStatusCode().value() : 500;
     for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-      if (cause instanceof ConnectException) status = 503;
+      if (cause instanceof ConnectException
+          || cause instanceof reactor.netty.http.client.PrematureCloseException) status = 503;
       if (cause instanceof java.util.concurrent.TimeoutException
           || cause instanceof io.netty.handler.timeout.ReadTimeoutException) status = 504;
     }
