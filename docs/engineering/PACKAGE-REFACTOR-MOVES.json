@@ -1,0 +1,712 @@
+[
+  {
+    "from": "gateway/src/test/java/com/bandup/gateway/AbuseGuardTest.java",
+    "to": "gateway/src/test/java/com/bandup/gateway/security/AbuseGuardTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/test/java/com/bandup/gateway/ActiveSessionFilterTest.java",
+    "to": "gateway/src/test/java/com/bandup/gateway/security/ActiveSessionFilterTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/test/java/com/bandup/gateway/RealmPolicyTest.java",
+    "to": "gateway/src/test/java/com/bandup/gateway/security/RealmPolicyTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/test/java/com/bandup/gateway/GatewaySecurityTest.java",
+    "to": "gateway/src/test/java/com/bandup/gateway/auth/GatewaySecurityTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/test/java/com/bandup/gateway/UpstreamFailureTest.java",
+    "to": "gateway/src/test/java/com/bandup/gateway/web/UpstreamFailureTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/GatewayApplication.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/GatewayApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/StagingSafety.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/config/StagingSafety.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/SecurityConfig.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/ActiveSessionFilter.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/security/ActiveSessionFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/OidcConfig.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/security/OidcConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/AbuseGuard.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/security/AbuseGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/AdminController.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/auth/AdminController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/AuthController.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/auth/AuthController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/ProblemHandler.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "gateway/src/main/java/com/bandup/gateway/RequestFilter.java",
+    "to": "gateway/src/main/java/com/bandup/gateway/web/RequestFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/test/java/com/bandup/profile/ProfileIntegrationTest.java",
+    "to": "services/learning-profile-service/src/test/java/com/bandup/profile/preferences/ProfileIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/test/java/com/bandup/profile/PrivacyIntegrationTest.java",
+    "to": "services/learning-profile-service/src/test/java/com/bandup/profile/privacy/PrivacyIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/test/java/com/bandup/profile/JwtValidationTest.java",
+    "to": "services/learning-profile-service/src/test/java/com/bandup/profile/security/JwtValidationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/test/java/com/bandup/profile/AdaptiveIntegrationTest.java",
+    "to": "services/learning-profile-service/src/test/java/com/bandup/profile/learning/AdaptiveIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ProfileApplication.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/ProfileApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ProfileController.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/preferences/ProfileController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/PrivacyExportController.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/privacy/PrivacyExportController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/PrivacyDownloadController.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/privacy/PrivacyDownloadController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/PrivacyService.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/privacy/PrivacyService.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/PrivacyGuard.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/privacy/PrivacyGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/PrivacyController.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/privacy/PrivacyController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/StagingSafety.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/config/StagingSafety.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/SecurityConfig.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ProblemHandler.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/RequestIdFilter.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/web/RequestIdFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/AdaptivePlanner.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptivePlanner.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ProfileProjection.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/learning/ProfileProjection.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/AdaptiveController.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptiveController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/AdaptiveRules.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptiveRules.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/OperationalMetrics.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/observability/OperationalMetrics.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/AdaptiveStore.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/persistence/AdaptiveStore.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/AssessmentConsumer.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/messaging/AssessmentConsumer.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ProfileProblem.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/exception/ProfileProblem.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/learning-profile-service/src/main/java/com/bandup/profile/ServiceHttp.java",
+    "to": "services/learning-profile-service/src/main/java/com/bandup/profile/client/ServiceHttp.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/JwtValidationTest.java",
+    "to": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/security/JwtValidationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/OpenAiWireTest.java",
+    "to": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/provider/OpenAiWireTest.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/AiMigrationCompatibilityTest.java",
+    "to": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/persistence/AiMigrationCompatibilityTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/AiIntegrationTest.java",
+    "to": "services/ai-tutor-service/src/test/java/com/bandup/aitutor/job/AiIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiTutorApplication.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiTutorApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/PrivacyExportController.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/privacy/PrivacyExportController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/PrivacyGuard.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/privacy/PrivacyGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/SecurityConfig.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/ProblemHandler.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/RequestIdFilter.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/web/RequestIdFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/Feedback.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/Feedback.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiProvider.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/AiProvider.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/OpenAiProvider.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/OpenAiProvider.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/ProviderFailure.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/ProviderFailure.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/LocalProvider.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/LocalProvider.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/DisabledProvider.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/DisabledProvider.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/KnowledgeOutput.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/provider/KnowledgeOutput.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/UsageLedger.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/usage/UsageLedger.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/OperationalMetrics.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/observability/OperationalMetrics.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiAdminController.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/operations/AiAdminController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiStore.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/persistence/AiStore.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiEngine.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/job/AiEngine.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/AiController.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/job/AiController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/IncidentController.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/incident/IncidentController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/IncidentService.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/incident/IncidentService.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/DomainProblem.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/exception/DomainProblem.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/ServiceHttp.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/client/ServiceHttp.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/KnowledgeGenerationController.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/generation/KnowledgeGenerationController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/KnowledgeGenerationService.java",
+    "to": "services/ai-tutor-service/src/main/java/com/bandup/aitutor/generation/KnowledgeGenerationService.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/assessment-service/src/test/java/com/bandup/assessment/JwtValidationTest.java",
+    "to": "services/assessment-service/src/test/java/com/bandup/assessment/security/JwtValidationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/test/java/com/bandup/assessment/AssessmentIntegrationTest.java",
+    "to": "services/assessment-service/src/test/java/com/bandup/assessment/evaluation/AssessmentIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/AssessmentApplication.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/AssessmentApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/PrivacyExportController.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/privacy/PrivacyExportController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/PrivacyGuard.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/privacy/PrivacyGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/StagingSafety.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/config/StagingSafety.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/SecurityConfig.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/ProblemHandler.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/RequestIdFilter.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/web/RequestIdFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/OperationalMetrics.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/observability/OperationalMetrics.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/AssessmentStore.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/persistence/AssessmentStore.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/AssessmentWorker.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/evaluation/AssessmentWorker.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/ProjectionController.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/evaluation/ProjectionController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/AssessmentController.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/evaluation/AssessmentController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/AttemptConsumer.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/messaging/AttemptConsumer.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/OutboxRelay.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/messaging/OutboxRelay.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/DomainProblem.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/exception/DomainProblem.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/assessment-service/src/main/java/com/bandup/assessment/ServiceHttp.java",
+    "to": "services/assessment-service/src/main/java/com/bandup/assessment/client/ServiceHttp.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/test/java/com/bandup/practice/JwtValidationTest.java",
+    "to": "services/practice-service/src/test/java/com/bandup/practice/security/JwtValidationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/test/java/com/bandup/practice/PracticeIntegrationTest.java",
+    "to": "services/practice-service/src/test/java/com/bandup/practice/attempt/PracticeIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/test/java/com/bandup/practice/ContentClientTest.java",
+    "to": "services/practice-service/src/test/java/com/bandup/practice/client/ContentClientTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PracticeApplication.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/PracticeApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PrivacyExportController.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/privacy/PrivacyExportController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PrivacyGuard.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/privacy/PrivacyGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/StagingSafety.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/config/StagingSafety.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/SecurityConfig.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/ProblemHandler.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/RequestIdFilter.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/web/RequestIdFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/OperationalMetrics.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/observability/OperationalMetrics.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PracticeAiController.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/attempt/PracticeAiController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PracticeController.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/attempt/PracticeController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/SubmissionController.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/attempt/SubmissionController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/RecentAttemptQuery.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/attempt/RecentAttemptQuery.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/OutboxRelay.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/messaging/OutboxRelay.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/PracticeProblem.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/exception/PracticeProblem.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/practice-service/src/main/java/com/bandup/practice/ContentClient.java",
+    "to": "services/practice-service/src/main/java/com/bandup/practice/client/ContentClient.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/ContentIntegrationTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/curation/ContentIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/JwtValidationTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/security/JwtValidationTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/ImportRequestLimitTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/web/ImportRequestLimitTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/AdvancedRagIntegrationTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/rag/AdvancedRagIntegrationTest.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/KnowledgeParserTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/knowledge/KnowledgeParserTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/test/java/com/bandup/content/ContentMigrationCompatibilityTest.java",
+    "to": "services/content-service/src/test/java/com/bandup/content/persistence/ContentMigrationCompatibilityTest.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ContentApplication.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/ContentApplication.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ContentService.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/curation/ContentService.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ContentController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/curation/ContentController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/PublishedCatalog.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/curation/PublishedCatalog.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/PrivacyExportController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/privacy/PrivacyExportController.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/PrivacyGuard.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/privacy/PrivacyGuard.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/SecurityConfig.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/security/SecurityConfig.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/BankService.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/bank/BankService.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/BankController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/bank/BankController.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ProblemHandler.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/web/ProblemHandler.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RequestIdFilter.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/web/RequestIdFilter.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ImportRequestLimit.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/web/ImportRequestLimit.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/OperationalMetrics.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/observability/OperationalMetrics.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagOperations.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagOperations.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagEvaluationWorker.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagEvaluationWorker.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagEvaluation.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagEvaluation.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagOperationsController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagOperationsController.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagEmbedding.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagEmbedding.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagSearch.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagSearch.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagController.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/IndexWorker.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/IndexWorker.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/RagService.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/rag/RagService.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeGenerationController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeGenerationController.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeParser.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeParser.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeGeneration.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeGeneration.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeLibrary.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeLibrary.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/PdfTextExtractor.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/PdfTextExtractor.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeDrafts.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeDrafts.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/KnowledgeController.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/knowledge/KnowledgeController.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ContentStore.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/persistence/ContentStore.java",
+    "body_tokens_equal_ignoring_public": false
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ContentProblem.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/exception/ContentProblem.java",
+    "body_tokens_equal_ignoring_public": true
+  },
+  {
+    "from": "services/content-service/src/main/java/com/bandup/content/ServiceHttp.java",
+    "to": "services/content-service/src/main/java/com/bandup/content/client/ServiceHttp.java",
+    "body_tokens_equal_ignoring_public": true
+  }
+]

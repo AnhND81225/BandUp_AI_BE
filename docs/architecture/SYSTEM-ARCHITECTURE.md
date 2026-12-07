@@ -65,7 +65,7 @@ bandup-ai-backend/
   .env.example
 ```
 
-Each service: `src/main/java/.../{api,application,domain,infrastructure,config}`, `src/main/resources/db/migration`, unit and integration tests. Root Maven aggregation is for development convenience, not a shared domain model. Each service owns DTOs and DB migration history. Generate FE clients from approved OpenAPI or validate hand-written clients against it.
+Each service uses feature packages beneath its root Spring Boot application, with technical packages only where needed; see [Java package conventions](../../ARCHITECTURE.md). Keep `src/main/resources/db/migration` and unit/integration tests within the owning service. Root Maven aggregation is for development convenience, not a shared domain model. Each service owns DTOs and DB migration history. Generate FE clients from approved OpenAPI or validate hand-written clients against it.
 
 ## System architecture and services
 
@@ -181,7 +181,7 @@ bandup-ai-frontend/
   .github/workflows/
 ```
 
-Canonical document in backend; frontend README links to it. GitHub Projects shared backlog. Backend owns canonical versioned API. Module boundaries api/application/domain/infrastructure/config; DTOs distinct from persistence. Separate migrations/build/test/container per service. Contract-first workflow, FE consumes compatible API snapshot. Start on Docker Compose; separate frontend hosting and container backend staging. Kubernetes only if justified later.
+Canonical document in backend; frontend README links to it. GitHub Projects shared backlog. Backend owns canonical versioned API. Within modules, organize by feature first and add layers only where useful; DTO contracts remain distinct from persistence. See [Java package conventions](../../ARCHITECTURE.md). Separate migrations/build/test/container per service. Contract-first workflow, FE consumes compatible API snapshot. Start on Docker Compose; separate frontend hosting and container backend staging. Kubernetes only if justified later.
 
 ## RAG-first ownership and request path
 AI Tutor authorizes current purpose → fetches exact task/rubric and permitted profile summary → calls metered EmbeddingPort → calls Content internal retrieval with query vector and filters → assembles evidence budget → invokes model → validates citation IDs and rechecks current rights → persists output metadata. Content owns corpus/index and ingestion orchestration, calls AI Tutor internal embedding API for approved chunks. No circular synchronous call chain (embedding endpoint never calls Content), no direct DB access, no additional service. See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md).
