@@ -27,7 +27,7 @@ export async function m9({browser,origin,admin,login,password,ui,signalReady,del
   if(deleteTarget){
     const target=deleteTarget.page, targetContext=deleteTarget.context;
     await target.goto(origin+'/oauth2/authorization/bandup?action=privacy');
-    await target.locator('#password').fill(password+'changed');
+    await target.locator('#password').fill(deleteTarget.secret);
     if(await target.locator('#username').count())await target.locator('#username').fill(deleteTarget.username);
     await target.locator('#kc-login').click();await target.waitForURL(url=>url.origin===origin,{timeout:30000});
     const token=await (await targetContext.request.get(origin+'/api/v1/auth/csrf')).json();

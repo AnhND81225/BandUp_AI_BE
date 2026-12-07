@@ -26,7 +26,7 @@ def run(command, env, compose):
         assert denied in ('401','403','404'), 'Metrics leaked on application port'
         if service!='gateway':
             metrics=compose('exec','-T',service,'curl','--silent','--max-time','10','http://localhost:9090/actuator/prometheus',capture=True).stdout.decode()
-            assert 'bandup_operational_snapshot_up{application="'+service+'"} 1.0' in metrics, 'Queue snapshot must reflect actual database: '+service
+            assert any(line.startswith('bandup_operational_snapshot_up{') and ('application="'+service+'"') in line and float(line.split()[-1])==1 for line in metrics.splitlines() if line and not line.startswith('#')), 'Queue snapshot must reflect actual database: '+service
             assert 'owner_id=' not in metrics and 'm9-privacy@' not in metrics
     print('PASS private management metrics on all6 applications, application-port denial and safe aggregate labels',flush=True)
     def internal(url,body=None):
@@ -50,8 +50,6 @@ def run(command, env, compose):
         key.chmod(0o600)
         destination=root/'backup'
         # database_backup subprocesses inherit only this test's generated runtime credentials.
-        old={name:os.environ.get(name) for name in env}
-        os.environ.update(env)
         quarantine='bandup-restore-'+secrets.token_hex(6)
         try:
             fingerprints={}
@@ -64,7 +62,7 @@ def run(command, env, compose):
                 for database in DATABASES:
                     for table in sql(database,"SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").splitlines():
                         fingerprints[(database,table)]=table_fingerprint(database,table)
-            receipt=backup(command,destination,cert,snapshot);assert len(receipt['databases'])==6
+            receipt=backup(command,destination,cert,snapshot,environment=env);assert len(receipt['databases'])==6
             damaged=root/'tampered.cms';cipher=(destination/receipt['databases'][0]['file']).read_bytes();damaged.write_bytes(cipher[:-1]+bytes([cipher[-1]^1]))
             rejected=subprocess.run(['openssl','cms','-decrypt','-binary','-inform','DER','-in',str(damaged),'-inkey',str(key)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             assert rejected.returncode!=0,'AEAD must reject tampered ciphertext'
@@ -100,7 +98,7 @@ def run(command, env, compose):
             counts={database:sql(database,'SELECT count(*) FROM '+table+' WHERE owner_id='+owner_sql) for database,table in [('profile_db','learner_preference'),('practice_db','attempt'),('assessment_db','evaluation'),('ai_db','ai_job')]}
             assert int(counts['practice_db'])>0 and int(counts['ai_db'])>0,'Erasure rehearsal must use real synthetic learning/derived records'
             other_before=sql('practice_db','SELECT count(*) FROM attempt WHERE owner_id<>'+owner_sql)
-            erased=process(command,approved);assert erased['retainedScopesComplete'] is False
+            erased=process(command,approved,environment=env);assert erased['retainedScopesComplete'] is False
             assert sql('profile_db',"SELECT state FROM privacy_request WHERE id='"+approved+"'")=='ACTIVE_DATA_ERASED'
             for database in ('profile_db','practice_db','assessment_db','ai_db','content_db'):
                 assert sql(database,"SELECT count(*) FROM privacy_tombstone WHERE request_id='"+approved+"'")=='1'
@@ -112,6 +110,3 @@ def run(command, env, compose):
             print('PASS controlled approved erasure with disabled identity, all5 service tombstones and explicit retained-scope pending states',flush=True)
         finally:
             subprocess.run(['docker','rm','-fv',quarantine],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            for name,value in old.items():
-                if value is None:os.environ.pop(name,None)
-                else:os.environ[name]=value

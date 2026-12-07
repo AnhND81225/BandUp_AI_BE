@@ -15,6 +15,8 @@ GATES={'tls','identity-role-upgrade','database-provisioning','kafka-acl','backup
 
 
 def validate(manifest):
+    if not re.fullmatch('[a-f0-9]{40}',manifest.get('backendCommit','')):
+        raise ValueError('Exact backend source commit required for service/incident correlation')
     if manifest.get('format')!='bandup-staging-v1' or manifest.get('privacyErasureCompatible') is not True:
         raise ValueError('Reviewed M9 privacy-compatible release required; old images may resurrect erased data')
     if set(manifest.get('images',{}))!=IMAGES:
@@ -32,7 +34,10 @@ def validate(manifest):
         raise ValueError('Exact reviewed realm issuer required')
     if os.environ.get('KAFKA_ACL_REVIEWED')!='true' or not os.environ.get('KAFKA_BOOTSTRAP_SERVERS'):
         raise ValueError('Authenticated broker configuration and ACL review required')
-    return {'services':{service:{'image':image} for service,image in manifest['images'].items()}}
+    services={service:{'image':image} for service,image in manifest['images'].items()}
+    for service in (APPLICATIONS-{'frontend'})|{'alert-receiver'}:
+        services[service]['environment']={'BANDUP_RELEASE_VERSION':manifest['backendCommit']}
+    return {'services':services}
 
 
 def main():

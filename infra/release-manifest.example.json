@@ -25,5 +25,6 @@
     "backup-restore": "REPLACE_WITH_REVIEWED_RECEIPT",
     "rollback-compatibility": "REPLACE_WITH_REVIEWED_RECEIPT",
     "owner-release-review": "REPLACE_WITH_REVIEWED_RECEIPT"
-  }
+  },
+  "backendCommit": "REPLACE_EXACT_BACKEND_COMMIT"
 }

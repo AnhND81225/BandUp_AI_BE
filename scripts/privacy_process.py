@@ -14,21 +14,23 @@ DATABASES = {'practice': 'practice_db', 'assessment': 'assessment_db',
              'ai': 'ai_db', 'content': 'content_db', 'profile': 'profile_db'}
 
 
-def process(compose, request_id):
+def process(compose, request_id, environment=None):
+    def invoke(command, **kwargs):
+        return checked(command, environment=environment, **kwargs)
     request_id = str(uuid.UUID(str(request_id)))
 
     def sql(database, statement):
-        return checked(compose + ['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1',
+        return invoke(compose + ['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1',
                                   '-U', 'postgres', '-d', database, '-Atq'], data=statement.encode()).decode().strip()
 
-    running = checked(compose + ['ps', '--services', '--status', 'running']).decode().splitlines()
+    running = invoke(compose + ['ps', '--services', '--status', 'running']).decode().splitlines()
     active = [service for service in WRITERS if service in running]
     # ponytail: offline maintenance; a per-subject online saga needs a separately reviewed scale requirement.
     freeze_started=False
     guards_ready=False
     try:
         if active:
-            checked(compose + ['stop', '-t', '30'] + active)
+            invoke(compose + ['stop', '-t', '30'] + active)
         row = sql('profile_db', "SELECT jsonb_build_object('owner',owner_id,'state',state,'kind',kind)::text FROM privacy_request WHERE id='" + request_id + "';")
         if not row:
             raise ValueError('Saved privacy receipt not found')
@@ -72,7 +74,7 @@ def process(compose, request_id):
             raise
     finally:
         if active and (not freeze_started or guards_ready):
-            checked(compose + ['start'] + active)
+            invoke(compose + ['start'] + active)
         elif active:
             raise RuntimeError('Erasure freeze preparation incomplete: writers intentionally remain stopped; operator must repair guards before resuming')
 

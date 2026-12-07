@@ -9,6 +9,7 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+      version: ${BANDUP_RELEASE_VERSION:unversioned}
     distribution:
       percentiles-histogram:
         http.server.requests: true

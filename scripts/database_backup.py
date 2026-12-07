@@ -23,23 +23,25 @@ def digest(path):
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def checked(command, *, data=None):
-    result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def checked(command, *, data=None, environment=None):
+    result = subprocess.run(command, input=data, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError('Database operation failed; inspect redacted operator diagnostics')
     return result.stdout
 
 
-def backup(compose, destination, certificate, verify_snapshot=None):
+def backup(compose, destination, certificate, verify_snapshot=None, environment=None):
+    def invoke(command, **kwargs):
+        return checked(command, environment=environment, **kwargs)
     destination = Path(destination)
     destination.mkdir(mode=0o700, parents=False, exist_ok=False)
     records = []
-    running = checked(compose + ['ps', '--services', '--status', 'running']).decode().splitlines()
+    running = invoke(compose + ['ps', '--services', '--status', 'running']).decode().splitlines()
     active = [service for service in WRITERS if service in running]
     started = time.monotonic()
     try:
         if active:
-            checked(compose + ['stop', '-t', '30'] + active)
+            invoke(compose + ['stop', '-t', '30'] + active)
         if verify_snapshot:
             verify_snapshot()
         for database in DATABASES:
@@ -48,7 +50,7 @@ def backup(compose, destination, certificate, verify_snapshot=None):
             with os.fdopen(descriptor, 'wb') as encrypted, tempfile.TemporaryFile() as diagnostics:
                 dump = subprocess.Popen(compose + ['exec', '-T', 'postgres', 'pg_dump', '-U', 'postgres',
                                                   '--no-owner', '--no-acl', '-Fc', database],
-                                        stdout=subprocess.PIPE, stderr=diagnostics)
+                                        stdout=subprocess.PIPE, stderr=diagnostics, env=environment)
                 try:
                     cipher = subprocess.run(['openssl', 'cms', '-encrypt', '-aes-256-gcm', '-binary',
                                              '-outform', 'DER', '-recip', str(certificate)],
@@ -71,7 +73,7 @@ def backup(compose, destination, certificate, verify_snapshot=None):
         return manifest
     finally:
         if active:
-            checked(compose + ['start'] + active)
+            invoke(compose + ['start'] + active)
 
 
 def restore_quarantined(directory, container, private_key):

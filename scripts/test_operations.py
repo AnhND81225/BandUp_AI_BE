@@ -24,7 +24,7 @@ class OperationsChecks(unittest.TestCase):
 
     @patch.dict(os.environ,{'PUBLIC_ORIGIN':'https://app.example.invalid','IDENTITY_ORIGIN':'https://identity.example.invalid','OIDC_ISSUER':'https://identity.example.invalid/realms/bandup','KAFKA_ACL_REVIEWED':'true','KAFKA_BOOTSTRAP_SERVERS':'private:9093'})
     def test_deployment_requires_all_digest_pins_privacy_compatibility_and_real_receipts(self):
-        manifest={'format':'bandup-staging-v1','privacyErasureCompatible':True,'images':{name:'registry.example.invalid/'+name+'@sha256:'+'a'*64 for name in deployment.IMAGES},'evidence':{name:'owner-reviewed-test-receipt' for name in deployment.GATES}}
+        manifest={'format':'bandup-staging-v1','privacyErasureCompatible':True,'backendCommit':'a'*40,'images':{name:'registry.example.invalid/'+name+'@sha256:'+'a'*64 for name in deployment.IMAGES},'evidence':{name:'owner-reviewed-test-receipt' for name in deployment.GATES}}
         self.assertEqual(set(deployment.validate(manifest)['services']),deployment.IMAGES)
         for change in ({'privacyErasureCompatible':False},{'images':{**manifest['images'],'gateway':'registry/gateway:latest'}},{'evidence':{name:'REPLACE_WITH_RECEIPT' for name in deployment.GATES}}):
             with self.assertRaises(ValueError):deployment.validate({**manifest,**change})

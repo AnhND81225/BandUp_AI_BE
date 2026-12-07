@@ -392,7 +392,7 @@ try {
   console.log("PASS Admin fixture renewal after original control token expiry");
   console.log("PASS Admin client grant, no implicit learner access, role revocation, denied navigation and production preview isolation");
   phase = "M9 privacy and incident UI";
-  await m9({browser,origin,admin,login,password,ui,deleteTarget:{context:resetDevice,page:resetPage,username},signalReady:async()=>{console.log("READY M9 incident");assert.equal((await lines.next()).value,"continue");}});
+  await m9({browser,origin,admin,login,password,ui,deleteTarget:{context:fresh,page:fresh.pages()[0],username,secret:password+"changed"},signalReady:async()=>{console.log("READY M9 incident");assert.equal((await lines.next()).value,"continue");}});
   phase = "disabled account";
   if (ui) { await resetPage.goto(`${origin}/#settings`); await resetPage.locator("#set-name").waitFor(); }
   await admin(`/users/${users[0].id}`, "PUT", { enabled: false });
@@ -416,6 +416,10 @@ try {
     console.log("PASS lazy route chunk failure offers reload recovery behind authentication");
     await recovery.close();
   }
+  const deletionOwner=(await admin('/users?username='+encodeURIComponent(username)))[0];
+  await admin('/users/'+deletionOwner.id,'PUT',{enabled:false});
+  await admin('/users/'+deletionOwner.id+'/logout','POST');
+  console.log('PASS approved synthetic deletion identity disabled and sessions revoked after regression checks');
 } catch (error) {
   const failedPage = browser.contexts().at(-1)?.pages().at(-1);
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");

@@ -18,7 +18,7 @@ CODES = {'SERVICE_UNAVAILABLE', 'QUEUE_STALLED', 'BACKUP_FAILED', 'HIGH_ERROR_RA
          'AI_USAGE_UNKNOWN', 'PRIVACY_STEP_FAILED'}
 
 
-def signals(body):
+def signals(body, release_version=None):
     alerts = body.get('alerts')
     if not isinstance(alerts, list) or not 1 <= len(alerts) <= 20:
         raise ValueError('Bounded alerts required')
@@ -34,6 +34,10 @@ def signals(body):
         if version not in ('local', 'unversioned') and (
                 not isinstance(version, str) or len(version) != 40 or any(c not in '0123456789abcdef' for c in version)):
             raise ValueError('Unknown release version')
+        if version=='unversioned' and release_version is not None:
+            if release_version!='local' and (len(release_version)!=40 or any(c not in '0123456789abcdef' for c in release_version)):
+                raise ValueError('Invalid configured release version')
+            version=release_version
         start = datetime.datetime.fromisoformat(alert['startsAt'].replace('Z', '+00:00'))
         if start.tzinfo is None:
             raise ValueError('Zoned alert time required')
@@ -108,7 +112,7 @@ def serve():
                     status = 429
                 else:
                     acquired = True
-                    items = signals(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                    items = signals(json.loads(self.rfile.read(int(self.headers['Content-Length']))),os.environ.get('BANDUP_RELEASE_VERSION'))
                     for signal in items:
                         forwarder.send(signal)
                     status = 200
