@@ -32,7 +32,7 @@ export function validateHttp(fixtures, { negative = false } = {}) {
       const media =
         doc.paths[fixture.path]?.[fixture.method ?? "get"]?.responses[
           String(fixture.status ?? 200)
-        ]?.content?.["application/json"];
+        ]?.content?.[fixture.contentType ?? "application/json"];
       if (!media?.schema)
         throw new Error(
           `Missing response schema: ${fixture.spec} ${fixture.path}`,
@@ -56,62 +56,73 @@ export function validateHttp(fixtures, { negative = false } = {}) {
         },
       }),
     );
-    const run = spawnSync(
-      process.execPath,
-      [
-        join(root, "scripts/browser/node_modules/@redocly/cli/bin/cli.js"),
-        "lint",
-        "--format=json",
-        "--config",
-        config,
-        ...[...selected].map((name) => join(temp, name)),
-      ],
-      {
-        cwd: temp,
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          REDOCLY_TELEMETRY: "off",
+    const failures = [];
+    for (const spec of selected) {
+      // Redocly emits one JSON document per specification, not one aggregate JSON value.
+      const run = spawnSync(
+        process.execPath,
+        [
+          join(root, "scripts/browser/node_modules/@redocly/cli/bin/cli.js"),
+          "lint",
+          "--format=json",
+          "--config",
+          config,
+          join(temp, spec),
+        ],
+        {
+          cwd: temp,
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            REDOCLY_TELEMETRY: "off",
+          },
+          encoding: "utf8",
+          timeout: 60000,
+          maxBuffer: 4000000,
         },
-        encoding: "utf8",
-        timeout: 60000,
-        maxBuffer: 4000000,
-      },
-    );
-    if (negative) {
+      );
       if (run.error || run.status === null)
         throw new Error("Contract validator did not execute");
-      const diagnostics = JSON.parse(run.stdout);
-      if (
-        run.status === 0 ||
-        !diagnostics.problems?.some(
-          (p) =>
-            p.ruleId === "no-invalid-media-type-examples" &&
-            p.severity === "error",
-        )
-      )
-        throw new Error(
-          "Contract validator failed without rejecting the invalid DTO",
-        );
-      return;
-    }
-    if (run.status !== 0) {
-      // Print schema locations only, never captured response values or raw CLI diagnostics.
-      let issues = [];
+      let diagnostics;
       try {
-        const parsed = JSON.parse(run.stdout);
-        const problems = Array.isArray(parsed)
-          ? parsed
-          : (parsed.problems ?? parsed.errors ?? []);
-        issues = problems.map((p) => ({
-          rule: p.ruleId,
-          locations: p.location?.map((l) => l.pointer),
-        }));
-      } catch {}
-      throw new Error(
-        `Actual HTTP contract mismatch: ${JSON.stringify(issues.slice(0, 15))}; specs=${[...selected].join(",")}`,
-      );
+        diagnostics = JSON.parse(run.stdout);
+      } catch {
+        throw new Error("Contract validator returned unreadable diagnostics");
+      }
+      const problems = diagnostics.problems ?? [];
+      if (negative) {
+        if (
+          run.status === 0 ||
+          !problems.some(
+            (p) =>
+              p.ruleId === "no-invalid-media-type-examples" &&
+              p.severity === "error",
+          )
+        )
+          throw new Error(
+            "Contract validator failed without rejecting the invalid DTO",
+          );
+        return;
+      }
+      if (run.status !== 0)
+        failures.push({
+          spec,
+          issues: problems
+            .filter((p) => p.severity === "error")
+            .map((p) => ({
+              rule: p.ruleId,
+              locations: p.location?.map((l) => l.pointer),
+              // Only schema field names, never raw diagnostics or captured response values.
+              requiredField: p.message?.match(
+                /required property ['"]([a-zA-Z][a-zA-Z0-9_]{0,60})['"]/,
+              )?.[1],
+            })),
+        });
     }
+    if (failures.length)
+      throw new Error(
+        `Actual HTTP contract mismatch: ${JSON.stringify(failures)}`,
+      );
     console.log(
       `PASS M8 actual HTTP DTOs: ${fixtures.length} samples against ${selected.size} executable OpenAPI specifications`,
     );

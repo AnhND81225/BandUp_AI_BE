@@ -27,8 +27,10 @@ def run(request, expect, gateway, learner, other, attempt, content, plan):
     capture('adaptive', '/profile/plans/{id}', '/profile/plans/'+plan)
     capture('knowledge', '/content/knowledge')
     capture('ai-tutor', '/ai/coach/threads', '/ai/coach/threads?attemptId='+attempt)
-    expect(404, request('GET', gateway+'/api/v1/practice/attempts?cursor='+attempt, token=other), 'M8 cursor cannot reveal another owner')
-    expect(422, request('GET', gateway+'/api/v1/practice/attempts?limit=51', token=learner), 'M8 recent work query is bounded')
+    hidden = expect(404, request('GET', gateway+'/api/v1/practice/attempts?cursor='+attempt, token=other), 'M8 cursor cannot reveal another owner')
+    fixtures.append(dict(spec='practice-v1.json', path='/practice/attempts', status=404, contentType='application/problem+json', body=hidden))
+    invalid = expect(422, request('GET', gateway+'/api/v1/practice/attempts?limit=51', token=learner), 'M8 recent work query is bounded')
+    fixtures.append(dict(spec='practice-v1.json', path='/practice/attempts', status=422, contentType='application/problem+json', body=invalid))
     root = Path(__file__).resolve().parent
     subprocess.run(['node', str(root/'browser/validate-http.mjs'), '--self-test'], check=True)
     subprocess.run(['node', str(root/'browser/validate-http.mjs')], input=json.dumps(fixtures), text=True, check=True)

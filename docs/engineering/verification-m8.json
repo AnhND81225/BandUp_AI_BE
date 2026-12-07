@@ -1,0 +1,120 @@
+{
+  "milestone": "M8",
+  "date": "2026-12-07",
+  "state": "IN_REVIEW",
+  "branch": "m8-integration",
+  "pullRequests": {
+    "backend": "https://github.com/AnhND81225/BandUp_AI_BE/pull/14",
+    "frontend": "https://github.com/AnhND81225/BandUp_AI_FE/pull/13"
+  },
+  "backendTests": {
+    "status": "PASS",
+    "tests": 117,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": "JAVA_HOME=<Java21> ./mvnw -B verify",
+    "modules": [
+      8,
+      27,
+      35,
+      15,
+      10,
+      22
+    ]
+  },
+  "frontendTests": {
+    "status": "PASS",
+    "tests": 47,
+    "api": 36,
+    "admin": 7,
+    "legacy": 4,
+    "format": "PASS",
+    "lint": "PASS",
+    "build": "PASS"
+  },
+  "contracts": {
+    "lint": "PASS",
+    "specs": 11,
+    "informationalWarnings": 21,
+    "actualHttpSamples": 14,
+    "actualHttpSpecifications": 7,
+    "httpValidationCommand": "python3 scripts/local-check.py --frontend",
+    "resultReceipt": "Required on paired PR current-head acceptance/check rollups",
+    "validatorControls": "PASS positive DTO and malformed DTO rejection"
+  },
+  "migrations": {
+    "baseline": 16,
+    "changed": 0,
+    "new": 0,
+    "comparison": "byte-identical against merged M7 origin/main"
+  },
+  "security": {
+    "backendCritical": 0,
+    "frontendCritical": 0,
+    "backendSecretsAllSeverities": 0,
+    "frontendSecretsAllSeverities": 0,
+    "npmProductionVulnerabilities": 0,
+    "secretEnvFilesReadOrEdited": 0
+  },
+  "frontendBundle": {
+    "entryBytes": 246242,
+    "entryGzipBytes": 77115,
+    "jsChunks": 24,
+    "corePrototypeGraphExcluded": true
+  },
+  "nativeBrowser": {
+    "status": "PASS",
+    "browser": "Google Chrome + real Keycloak",
+    "providerMode": "SIMULATED",
+    "coverage": [
+      "M1–M7 regression",
+      "new-device owned resource without storage pointers",
+      "offline conflict save recovery",
+      "accepted submit response lost, one POST only",
+      "assessment bound to attempt and submitted revision",
+      "one bounded transient read retry",
+      "unavailable/invalid resource fails closed",
+      "375x812 keyboard/focus/Escape and overflow",
+      "native document reload with storage blocked"
+    ]
+  },
+  "fullStackAndCI": {
+    "gate": "Must pass on current paired PR heads before ready-for-review; see PR check rollups and acceptance receipts",
+    "command": "python3 scripts/local-check.py --frontend",
+    "providerMode": "SIMULATED",
+    "realProviderCalls": 0,
+    "testFixturesOnly": true,
+    "schemaCorrection": "Preferences response permits initial empty name; PreferenceUpdate minLength1 and server @NotBlank unchanged",
+    "fixtureRenewal": "Refresh signed disposable identities before dispatch, never replay 401 mutations or weaken real session tests"
+  },
+  "rollout": {
+    "order": [
+      "BE",
+      "FE"
+    ],
+    "backoutOrder": [
+      "FE",
+      "BE"
+    ],
+    "schemaRollback": "none; retain all volumes/migrations and paired M7 images",
+    "profileImport": "M2 explicit consent and server ledger retained",
+    "legacyDrafts": "untouched; no automatic import/deletion or score authority"
+  },
+  "intelliJ": "/Users/ducanh/Downloads/java/BandUp_AI_BE",
+  "productionRelease": {
+    "enabled": false,
+    "requirements": [
+      "independent rights/content review",
+      "real-provider verification",
+      "separate grading calibration",
+      "final runtime keys",
+      "M9 staging/operational release rehearsal"
+    ]
+  },
+  "stopBefore": [
+    "merge",
+    "deployment",
+    "M9"
+  ]
+}

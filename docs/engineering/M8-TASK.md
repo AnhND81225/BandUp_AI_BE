@@ -4,7 +4,7 @@ Owner authorized07/12/2026. M7 merged through BE PR12 / main dc4d58f8dbecd1bfe16
 
 ## Scope and acceptance
 
-Reuse working M1–M7 APIs and UI. BR-AUTH ownership/session rules, BR-ERR01–11/16–19, BR-EVT05, Writing/ASMT/MIS/PLN/RAG rules at presentation boundaries. No new mastery/grading policy, human gold, media features or service split.
+Reuse working M1–M7 APIs and UI. BR-AUTH ownership/session rules, BR-ERR-01–11/16–19, BR-EVT-05, Writing/ASMT/MIS/PLN/RAG rules at presentation boundaries. No new mastery/grading policy, human gold, media features or service split.
 
 - Remove prototype domain state and automatic local-only draft writes from the shared production store; separate profile and saved coach concerns. Keep demo source behind explicit development-only preview, never a production fallback or authoritative score.
 - Reconcile all18 routes against actual versioned APIs and supported/partial/unavailable state; preserve lazy loading and existing design. Reading/Listening/audio/exam/SRS remain clearly scoped to M10. Remove stale foundation notices and unsupported studio promises.
