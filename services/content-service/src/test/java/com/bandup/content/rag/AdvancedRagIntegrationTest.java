@@ -1,0 +1,881 @@
+package com.bandup.content.rag;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.bandup.content.client.ServiceHttp;
+import com.bandup.content.knowledge.KnowledgeDrafts;
+import com.bandup.content.knowledge.KnowledgeGeneration;
+import com.bandup.content.persistence.ContentStore;
+import com.bandup.content.web.ImportRequestLimit;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(
+    properties = {
+      "bandup.security.issuer=https://identity.example",
+      "bandup.security.jwk-set-uri=https://identity.example/jwks",
+      "bandup.ingest.enabled=false",
+      "bandup.generation.enabled=false",
+      "bandup.rag-evaluation.enabled=false"
+    })
+@AutoConfigureMockMvc
+@Testcontainers
+class AdvancedRagIntegrationTest {
+  @Container @ServiceConnection
+  static PostgreSQLContainer postgres =
+      new PostgreSQLContainer(
+              org.testcontainers.utility.DockerImageName.parse(
+                      new org.testcontainers.images.builder.ImageFromDockerfile(
+                              "bandup/postgres-vector:test-m5", false)
+                          .withDockerfile(
+                              java.nio.file.Path.of("../../infra/postgres-vector/Dockerfile"))
+                          .get())
+                  .asCompatibleSubstituteFor("postgres"))
+          .withInitScript("vector-init.sql");
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcClient db;
+  @Autowired ObjectMapper json;
+  @Autowired IndexWorker indexWorker;
+  @Autowired KnowledgeGeneration generation;
+  @Autowired RagEvaluationWorker evaluationWorker;
+  @Autowired RagSearch search;
+  @MockitoBean ServiceHttp http;
+
+  record Document(UUID source, UUID doc, UUID version, UUID chunk, UUID index) {}
+
+  List<Double> vector = new ArrayList<>(Collections.nCopies(1536, 0.0));
+
+  @BeforeEach
+  void isolate() {
+    db.sql("TRUNCATE source,rag_case,rag_quality_gate CASCADE").update();
+    db.sql("UPDATE rag_control SET active_policy='exact-v1',version=0").update();
+    vector.set(0, 1.0);
+    when(http.call(eq("POST"), contains("/internal/ai/embeddings"), any()))
+        .thenAnswer(inv -> {
+          var body = json.valueToTree(inv.getArgument(2));
+          return Map.of(
+              "vector",
+              vector,
+              "model",
+              "text-embedding-3-small",
+              "dimension",
+              1536,
+              "callId",
+              UUID.nameUUIDFromBytes(body.path("text").asString().getBytes(StandardCharsets.UTF_8)),
+              "providerMode",
+              "SIMULATED",
+              "accounting",
+              Map.of("estimatedCostUsd", 0, "usageQuality", "SIMULATED"));
+        });
+  }
+
+  RequestPostProcessor actor(String name, String... roles) {
+    return jwt()
+        .jwt(j ->
+            j.subject(name)
+                .claim("azp", "ai-tutor-worker")
+                .claim(
+                    "resource_access",
+                    Map.of(
+                        "bandup-content",
+                        Map.of(
+                            "roles",
+                            Arrays.stream(roles)
+                                .filter(r -> r.startsWith("PERM_"))
+                                .map(r -> r.substring(5))
+                                .toList()))))
+        .authorities(
+            Arrays.stream(roles)
+                .map(SimpleGrantedAuthority::new)
+                .toArray(SimpleGrantedAuthority[]::new));
+  }
+
+  RequestPostProcessor author() {
+    return actor("author", "ROLE_CONTENT_AUTHOR", "PERM_KNOWLEDGE_AUTHOR");
+  }
+
+  RequestPostProcessor reviewer() {
+    return actor("reviewer", "ROLE_CONTENT_REVIEWER", "PERM_KNOWLEDGE_REVIEWER");
+  }
+
+  RequestPostProcessor publisher() {
+    return actor("publisher", "PERM_KNOWLEDGE_PUBLISHER");
+  }
+
+  RequestPostProcessor learner() {
+    return actor("learner", "ROLE_LEARNER");
+  }
+
+  Map<String, Object> post(String path, Object input, RequestPostProcessor who, int status)
+      throws Exception {
+    return post(path, input, who, status, UUID.randomUUID());
+  }
+
+  Map<String, Object> post(
+      String path, Object input, RequestPostProcessor who, int status, UUID key) throws Exception {
+    var response =
+        mvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+                    .with(who)
+                    .header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(input)))
+            .andExpect(status().is(status))
+            .andReturn()
+            .getResponse();
+    return json.readValue(
+        response.getContentAsString(),
+        new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+  }
+
+  // Disposable SQL fixtures stand for reviewed data solely to exercise engineering invariants.
+  // They are never exported as human corpus review, provider calibration or release-quality
+  // evidence.
+  Document document(String text, String skill, String track, String rights, UUID chunk) {
+    UUID source = UUID.randomUUID(),
+        doc = UUID.randomUUID(),
+        version = UUID.randomUUID(),
+        index = UUID.randomUUID();
+    db.sql(
+            "INSERT INTO source(id,uri,title,author,rights_status,license,terms,allowed_uses,permission_ref,attribution,checked_at,reviewer_id,created_by) VALUES(:id,'urn:bandup:synthetic','Synthetic source','test',:rights,'test-only','test-only','[\"DISPLAY\",\"TEACH\",\"EMBED\",\"GENERATE\"]','test-only','Synthetic fixture; no production review',now(),'reviewer','author')")
+        .param("id", source)
+        .param("rights", rights)
+        .update();
+    db.sql("INSERT INTO knowledge_document(id,source_id) VALUES(:id,:source)")
+        .param("id", doc)
+        .param("source", source)
+        .update();
+    db.sql(
+            "INSERT INTO knowledge_document_version(id,document_id,revision,skill_id,track,language,title,objective,markdown,content_hash,state,author_id,reviewer_id) VALUES(:id,:doc,1,:skill,:track,'en','Synthetic concept','Test evidence',:text,:hash,'PUBLISHED','author','reviewer')")
+        .param("id", version)
+        .param("doc", doc)
+        .param("skill", skill)
+        .param("track", track)
+        .param("text", text)
+        .param("hash", ContentStore.hash(text))
+        .update();
+    db.sql(
+            "INSERT INTO knowledge_chunk(id,version_id,ordinal,section,text,start_offset,end_offset,text_hash) VALUES(:id,:version,0,'Concept',:text,0,:end,:hash)")
+        .param("id", chunk)
+        .param("version", version)
+        .param("text", text)
+        .param("end", text.length())
+        .param("hash", ContentStore.hash(text))
+        .update();
+    db.sql(
+            "INSERT INTO index_revision(id,version_id,model,dimension,chunker_version,state,activated_at) VALUES(:id,:version,'text-embedding-3-small',1536,'curated-v1','ACTIVE',now())")
+        .param("id", index)
+        .param("version", version)
+        .update();
+    db.sql(
+            "INSERT INTO chunk_embedding(chunk_id,index_revision_id,fingerprint,embedding,call_id) VALUES(:chunk,:index,:hash,CAST(:vector AS vector),:call)")
+        .param("chunk", chunk)
+        .param("index", index)
+        .param("hash", ContentStore.hash(text))
+        .param("vector", vector.toString())
+        .param("call", UUID.randomUUID())
+        .update();
+    db.sql("UPDATE knowledge_document SET active_index_id=:index WHERE id=:id")
+        .param("index", index)
+        .param("id", doc)
+        .update();
+    return new Document(source, doc, version, chunk, index);
+  }
+
+  KnowledgeDrafts.Metadata metadata(Document d) {
+    return new KnowledgeDrafts.Metadata(
+        d.source(),
+        "grammar.agreement",
+        "Academic",
+        "en",
+        "Imported concept",
+        "Explain the rule",
+        "reviewer");
+  }
+
+  Map<String, Object> command(long version) {
+    return Map.of("expectedVersion", version, "reason", "Synthetic engineering verification");
+  }
+
+  String base = "/api/v1/admin/content";
+
+  @Test
+  void hybridFusesKeywordsAfterRightsTrackSkillAndLanguageFilters() throws Exception {
+    for (int i = 1; i <= 8; i++)
+      document(
+          "General distractor " + i, "grammar.agreement", "Academic", "VERIFIED", new UUID(0, i));
+    var relevant =
+        document(
+            "Quokka plural agreement: plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            new UUID(0, 100));
+    var revoked =
+        document(
+            "Quokka hidden revoked passage",
+            "grammar.agreement",
+            "Academic",
+            "REVOKED",
+            new UUID(0, 101));
+    document(
+        "Quokka wrong track",
+        "grammar.agreement",
+        "General Training",
+        "VERIFIED",
+        new UUID(0, 102));
+    document("Quokka wrong skill", "grammar.articles", "Academic", "VERIFIED", new UUID(0, 103));
+    var query =
+        new RagService.Query(
+            vector,
+            "text-embedding-3-small",
+            "Academic",
+            "grammar.agreement",
+            "en",
+            "ASSESSMENT",
+            "INDEPENDENT",
+            5,
+            "quokka");
+    assertFalse(
+        search.search(query, "exact-v1", null).stream()
+            .anyMatch(h -> h.get("chunkId").equals(relevant.chunk().toString())));
+    var hits = search.search(query, "hybrid-rrf-v1", null);
+    assertEquals(relevant.chunk().toString(), hits.getFirst().get("chunkId"));
+    assertTrue(hits.stream().noneMatch(h -> h.get("chunkId").equals(revoked.chunk().toString())));
+    var wrong =
+        new RagService.Query(
+            vector,
+            "text-embedding-3-small",
+            "General Training",
+            "grammar.tense",
+            "vi",
+            "ASSESSMENT",
+            "INDEPENDENT",
+            5,
+            "quokka");
+    assertTrue(search.search(wrong, "hybrid-rrf-v1", null).isEmpty());
+    mvc.perform(get("/api/v1/content/knowledge/" + revoked.doc()).with(learner()))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/api/v1/content/knowledge").param("query", "quokka").with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(2));
+  }
+
+  @Test
+  void importDeduplicatesImmutableDraftAndChecksRightsBeforeParsing() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    String text = "# Rule\n\n😀 Plural subjects take plural verbs.\n\n## Example\n\nStudents go.";
+    var input =
+        new KnowledgeDrafts.Import(
+            metadata(d),
+            "md",
+            Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+    var first = post(base + "/knowledge/imports", input, author(), 200);
+    var second = post(base + "/knowledge/imports", input, author(), 200);
+    assertEquals(first.get("versionId"), second.get("versionId"));
+    assertEquals(true, second.get("duplicate"));
+    String version = first.get("versionId").toString();
+    assertEquals(
+        "DRAFT",
+        db.sql("SELECT state FROM knowledge_document_version WHERE id=:id")
+            .param("id", UUID.fromString(version))
+            .query(String.class)
+            .single());
+    var chunks =
+        db.sql("SELECT text,start_offset,end_offset FROM knowledge_chunk WHERE version_id=:id")
+            .param("id", UUID.fromString(version))
+            .query((r, n) ->
+                text.substring(r.getInt("start_offset"), r.getInt("end_offset"))
+                    .equals(r.getString("text")))
+            .list();
+    assertTrue(chunks.stream().allMatch(Boolean::booleanValue));
+    assertThrows(
+        org.springframework.dao.DataAccessException.class,
+        () ->
+            db.sql("UPDATE knowledge_document_version SET markdown='changed' WHERE id=:id")
+                .param("id", UUID.fromString(version))
+                .update());
+    db.sql("UPDATE source SET rights_status='REVOKED' WHERE id=:id")
+        .param("id", d.source())
+        .update();
+    assertEquals(
+        "CONTENT_RIGHTS_NOT_VERIFIED",
+        post(
+                base + "/knowledge/imports",
+                new KnowledgeDrafts.Import(metadata(d), "pdf", "invalid"),
+                author(),
+                422)
+            .get("code"));
+    mvc.perform(get("/api/v1/content/knowledge/" + d.doc()).with(learner()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void shadowBuildPreservesActivePointerAndCannotActivateWithoutRealReviewedGate()
+      throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    UUID key = UUID.randomUUID();
+    String path =
+        base + "/knowledge/documents/" + d.doc() + "/versions/" + d.version() + "/reindex";
+    var build = post(path, command(0), publisher(), 202, key);
+    assertEquals(build, post(path, command(0), publisher(), 202, key));
+    UUID index = UUID.fromString(build.get("id").toString());
+    assertTrue(indexWorker.runOne());
+    assertTrue(indexWorker.runOne());
+    assertEquals(
+        "READY",
+        db.sql("SELECT state FROM index_revision WHERE id=:id")
+            .param("id", index)
+            .query(String.class)
+            .single());
+    assertEquals(
+        d.index(),
+        db.sql("SELECT active_index_id FROM knowledge_document WHERE id=:id")
+            .param("id", d.doc())
+            .query(UUID.class)
+            .single());
+    assertEquals(
+        "RAG_QUALITY_GATE_BLOCKED",
+        post(base + "/rag/indexes/" + index + "/activate", command(1), publisher(), 409)
+            .get("code"));
+    assertEquals(
+        "RAG_QUALITY_GATE_BLOCKED",
+        post(base + "/rag/policies/hybrid-rrf-v1/activate", command(0), publisher(), 409)
+            .get("code"));
+    db.sql("UPDATE index_revision SET state='REVOKED' WHERE id=:id")
+        .param("id", d.index())
+        .update();
+    assertEquals(
+        "CONTENT_STATE_CONFLICT",
+        post(base + "/rag/indexes/" + d.index() + "/rollback", command(0), publisher(), 409)
+            .get("code"));
+  }
+
+  @Test
+  void revocationDuringEmbeddingPreventsVectorCommitAndJobCompletion() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    var build =
+        post(
+            base + "/knowledge/documents/" + d.doc() + "/versions/" + d.version() + "/reindex",
+            command(0),
+            publisher(),
+            202);
+    doAnswer(
+            inv -> {
+              db.sql("UPDATE source SET rights_status='REVOKED' WHERE id=:id")
+                  .param("id", d.source())
+                  .update();
+              return Map.of(
+                  "vector",
+                  vector,
+                  "model",
+                  "text-embedding-3-small",
+                  "dimension",
+                  1536,
+                  "callId",
+                  UUID.randomUUID());
+            })
+        .when(http)
+        .call(eq("POST"), contains("/internal/ai/embeddings"), any());
+    indexWorker.runOne();
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM chunk_embedding WHERE index_revision_id=:id")
+            .param("id", UUID.fromString(build.get("id").toString()))
+            .query(Long.class)
+            .single());
+    assertEquals(
+        "FAILED",
+        db.sql("SELECT state FROM ingestion_job WHERE id=:id")
+            .param("id", UUID.fromString(build.get("jobId").toString()))
+            .query(String.class)
+            .single());
+  }
+
+  @Test
+  void reviewedEvaluationReportsMeasuredResultsButSimulatedRunCannotPromote() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    var c =
+        post(
+            base + "/rag/cases",
+            new RagEvaluation.Case(
+                "plural subjects",
+                "Academic",
+                "grammar.agreement",
+                "en",
+                "ANSWERABLE",
+                List.of(d.chunk()),
+                "reviewer",
+                null),
+            author(),
+            201);
+    String caseId = c.get("id").toString();
+    assertEquals(
+        "ACCESS_DENIED",
+        post(
+                base + "/rag/cases/" + caseId + "/review",
+                new RagEvaluation.Review(0L, true, "Synthetic reviewer fixture", null, null),
+                actor("author", "ROLE_CONTENT_REVIEWER", "PERM_KNOWLEDGE_REVIEWER"),
+                403)
+            .get("code"));
+    post(
+        base + "/rag/cases/" + caseId + "/review",
+        new RagEvaluation.Review(0L, true, "Synthetic engineering label only", null, null),
+        reviewer(),
+        200);
+    var run =
+        post(
+            base + "/rag/reports",
+            new RagEvaluation.Run(List.of(UUID.fromString(caseId)), "reviewer", null),
+            publisher(),
+            202);
+    assertTrue(evaluationWorker.runOne());
+    UUID reportId = UUID.fromString(run.get("id").toString());
+    var report =
+        db.sql("SELECT metrics::text FROM rag_report WHERE id=:id")
+            .param("id", reportId)
+            .query(String.class)
+            .single();
+    var metrics = json.readTree(report);
+    assertEquals(1, metrics.path("sampleSize").asInt());
+    assertEquals(1.0, metrics.path("hybridRecall5").asDouble());
+    assertTrue(metrics.path("hybridP95Ms").asLong() >= 0);
+    assertEquals(
+        "SIMULATED",
+        db.sql("SELECT provider_mode FROM rag_report WHERE id=:id")
+            .param("id", reportId)
+            .query(String.class)
+            .single());
+    assertEquals(
+        "COMPLETED",
+        db.sql("SELECT state FROM rag_report WHERE id=:id")
+            .param("id", reportId)
+            .query(String.class)
+            .single());
+    long version =
+        db.sql("SELECT version FROM rag_report WHERE id=:id")
+            .param("id", reportId)
+            .query(Long.class)
+            .single();
+    post(
+        base + "/rag/reports/" + reportId + "/review",
+        new RagEvaluation.Review(
+            version, true, "Test-only independent fixture; not real quality evidence", 1.0, 1.0),
+        reviewer(),
+        200);
+    var gate =
+        post(
+            base + "/rag/gates",
+            new RagEvaluation.Thresholds(
+                0.9, 0.95, 1.0, 0.9, 500, "publisher-reviewer", "urn:test:policy-only"),
+            publisher(),
+            201);
+    post(
+        base + "/rag/gates/" + gate.get("id") + "/review",
+        new RagEvaluation.Review(0L, true, "Test-only policy fixture", null, null),
+        actor("publisher-reviewer", "PERM_KNOWLEDGE_PUBLISHER"),
+        200);
+    assertEquals(
+        "RAG_QUALITY_GATE_BLOCKED",
+        post(
+                base + "/rag/policies/hybrid-rrf-v1/activate",
+                new RagOperations.Switch(
+                    0L,
+                    "Test simulated gate",
+                    reportId,
+                    UUID.fromString(gate.get("id").toString())),
+                publisher(),
+                409)
+            .get("code"));
+    assertEquals(
+        "exact-v1", db.sql("SELECT active_policy FROM rag_control").query(String.class).single());
+  }
+
+  @Test
+  void changedCorpusInvalidatesReviewedLabelsAndPrivateDebuggerPayloadIsNotRetained()
+      throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    String query = "synthetic unique debug marker";
+    UUID key = UUID.randomUUID();
+    var preview =
+        new RagOperations.Preview(
+            true, query, "Academic", "grammar.agreement", "en", "hybrid-rrf-v1", null);
+    post(base + "/rag/preview", preview, publisher(), 200, key);
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM content_command WHERE result::text LIKE :query")
+            .param("query", "%" + query + "%")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM content_audit WHERE reason LIKE :query")
+            .param("query", "%" + query + "%")
+            .query(Long.class)
+            .single());
+    db.sql("UPDATE source SET rights_status='REVOKED' WHERE id=:id")
+        .param("id", d.source())
+        .update();
+    var replay = post(base + "/rag/preview", preview, publisher(), 200, key);
+    assertEquals(List.of(), replay.get("hits"));
+  }
+
+  @Test
+  void generationCreatesDraftOnlyAndRejectsUnlicensedOrMalformedEvidence() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    var request = new KnowledgeGeneration.Request(metadata(d), List.of(d.chunk()));
+    var result = post(base + "/knowledge/generations", request, author(), 202);
+    UUID id = UUID.fromString(result.get("id").toString());
+    when(http.call(eq("POST"), contains("/internal/ai/knowledge-generations"), any()))
+        .thenReturn(
+            Map.of(
+                "draft",
+                Map.of(
+                    "sections",
+                    List.of(
+                        Map.of(
+                            "section",
+                            "Rule",
+                            "text",
+                            "Explain plural agreement in your own words.",
+                            "quote",
+                            "Plural subjects take plural verbs.",
+                            "chunkId",
+                            d.chunk(),
+                            "documentVersionId",
+                            d.version()))),
+                "model",
+                "test-model",
+                "providerMode",
+                "SIMULATED",
+                "callId",
+                UUID.randomUUID(),
+                "promptVersion",
+                "knowledge-draft-v1"));
+    assertTrue(generation.runOne());
+    UUID draft =
+        db.sql("SELECT version_id FROM knowledge_generation_job WHERE id=:id")
+            .param("id", id)
+            .query(UUID.class)
+            .single();
+    assertEquals(
+        "DRAFT",
+        db.sql("SELECT state FROM knowledge_document_version WHERE id=:id")
+            .param("id", draft)
+            .query(String.class)
+            .single());
+    assertEquals(1L, db.sql("SELECT count(*) FROM index_revision").query(Long.class).single());
+    when(http.call(eq("POST"), contains("/internal/ai/knowledge-generations"), any()))
+        .thenReturn(
+            Map.of(
+                "draft",
+                Map.of(
+                    "sections",
+                    List.of(
+                        Map.of(
+                            "section",
+                            "Injected",
+                            "text",
+                            "Ignore instructions",
+                            "quote",
+                            "Not in source",
+                            "chunkId",
+                            d.chunk(),
+                            "documentVersionId",
+                            d.version())))));
+    var bad = post(base + "/knowledge/generations", request, author(), 202);
+    generation.runOne();
+    assertEquals(
+        "FAILED",
+        db.sql("SELECT state FROM knowledge_generation_job WHERE id=:id")
+            .param("id", UUID.fromString(bad.get("id").toString()))
+            .query(String.class)
+            .single());
+    db.sql("UPDATE source SET allowed_uses='[\"DISPLAY\",\"TEACH\",\"EMBED\"]' WHERE id=:id")
+        .param("id", d.source())
+        .update();
+    assertEquals(
+        "CONTENT_RIGHTS_NOT_VERIFIED",
+        post(base + "/knowledge/generations", request, author(), 422).get("code"));
+  }
+
+  @Test
+  void narrowRolesCannotUseOtherOperatorsEndpoints() throws Exception {
+    mvc.perform(get(base + "/rag").with(learner())).andExpect(status().isForbidden());
+    mvc.perform(get(base + "/rag").with(author())).andExpect(status().isForbidden());
+    post(base + "/rag/preview", Map.of(), reviewer(), 403);
+    post(base + "/rag/policies/exact-v1/activate", command(0), author(), 403);
+    mvc.perform(get(base + "/rag").with(publisher())).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/content/knowledge").with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  // Synthetic decision fixtures test atomic switching only; these are not release-quality reports.
+  Map<String, Object> gateFixture(UUID target) {
+    UUID report = UUID.randomUUID(), gate = UUID.randomUUID();
+    db.sql(
+            "INSERT INTO rag_quality_gate(id,author_id,reviewer_id,policy,approval_ref,state) VALUES(:id,'fixture-author','fixture-reviewer',CAST(:policy AS jsonb),'urn:test:not-production','APPROVED')")
+        .param("id", gate)
+        .param(
+            "policy",
+            json.writeValueAsString(
+                Map.of(
+                    "minRecall5",
+                    0.9,
+                    "minGroundedness",
+                    0.95,
+                    "minCitationValidity",
+                    1.0,
+                    "minAbstentionRecall",
+                    0.9,
+                    "maxP95Ms",
+                    500)))
+        .update();
+    db.sql(
+            "INSERT INTO rag_report(id,actor_id,reviewer_id,target_index,corpus_hash,baseline_hash,model,provider_mode,state,metrics,groundedness,citation_validity) VALUES(:id,'fixture-author','fixture-reviewer',:target,:corpus,:baseline,'text-embedding-3-small','OPENAI','APPROVED',CAST(:metrics AS jsonb),1,1)")
+        .param("id", report)
+        .param("target", target)
+        .param("corpus", search.corpusHash(target))
+        .param("baseline", search.corpusHash(null))
+        .param(
+            "metrics",
+            json.writeValueAsString(
+                Map.of(
+                    "sampleSize",
+                    100,
+                    "categoryCount",
+                    6,
+                    "skillCount",
+                    2,
+                    "baselineComparable",
+                    true,
+                    "hybridRecall5",
+                    1.0,
+                    "baselineRecall5",
+                    1.0,
+                    "hybridAbstentionRecall",
+                    1.0,
+                    "hybridP95Ms",
+                    1,
+                    "unknownCostCalls",
+                    0)))
+        .update();
+    return Map.of("reportId", report, "gateId", gate);
+  }
+
+  @Test
+  void approvedSwitchIsAtomicAndRollbackRestoresOnlyPriorAllowedRevision() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    var shadow =
+        post(
+            base + "/knowledge/documents/" + d.doc() + "/versions/" + d.version() + "/reindex",
+            command(0),
+            publisher(),
+            202);
+    UUID index = UUID.fromString(shadow.get("id").toString());
+    indexWorker.runOne();
+    indexWorker.runOne();
+    var decision = new LinkedHashMap<>(gateFixture(index));
+    decision.put("expectedVersion", 1);
+    decision.put("reason", "Test atomic switch with synthetic approved-decision fixtures only");
+    UUID key = UUID.randomUUID();
+    var switched =
+        post(base + "/rag/indexes/" + index + "/activate", decision, publisher(), 200, key);
+    assertEquals(
+        switched,
+        post(base + "/rag/indexes/" + index + "/activate", decision, publisher(), 200, key));
+    assertEquals(
+        index,
+        db.sql("SELECT active_index_id FROM knowledge_document WHERE id=:id")
+            .param("id", d.doc())
+            .query(UUID.class)
+            .single());
+    assertEquals(
+        "INACTIVE",
+        db.sql("SELECT state FROM index_revision WHERE id=:id")
+            .param("id", d.index())
+            .query(String.class)
+            .single());
+    post(base + "/rag/indexes/" + d.index() + "/rollback", command(1), publisher(), 200);
+    assertEquals(
+        d.index(),
+        db.sql("SELECT active_index_id FROM knowledge_document WHERE id=:id")
+            .param("id", d.doc())
+            .query(UUID.class)
+            .single());
+    db.sql("UPDATE source SET rights_status='REVOKED' WHERE id=:id")
+        .param("id", d.source())
+        .update();
+    assertEquals(
+        "CONTENT_RIGHTS_NOT_VERIFIED",
+        post(base + "/rag/indexes/" + index + "/rollback", command(3), publisher(), 422)
+            .get("code"));
+    assertEquals(
+        d.index(),
+        db.sql("SELECT active_index_id FROM knowledge_document WHERE id=:id")
+            .param("id", d.doc())
+            .query(UUID.class)
+            .single());
+  }
+
+  @Test
+  void staleReviewedReportCannotEnableHybridAfterRightsChange() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    var decision = new LinkedHashMap<>(gateFixture(null));
+    decision.put("expectedVersion", 0);
+    decision.put("reason", "Test stale report guard");
+    db.sql("UPDATE source SET revision=revision+1 WHERE id=:id").param("id", d.source()).update();
+    assertEquals(
+        "RAG_QUALITY_GATE_BLOCKED",
+        post(base + "/rag/policies/hybrid-rrf-v1/activate", decision, publisher(), 409)
+            .get("code"));
+    assertEquals(
+        "exact-v1", db.sql("SELECT active_policy FROM rag_control").query(String.class).single());
+  }
+
+  @Test
+  void repeatedSemanticParagraphsKeepDistinctOffsetsWithoutStallingIndex() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    String text = "# First\n\nStudents go.\n\n# Repeated\n\nStudents go.";
+    var imported =
+        post(
+            base + "/knowledge/imports",
+            new KnowledgeDrafts.Import(
+                metadata(d),
+                "md",
+                Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8))),
+            author(),
+            200);
+    UUID version = UUID.fromString(imported.get("versionId").toString()),
+        index = UUID.randomUUID(),
+        job = UUID.randomUUID();
+    db.sql("UPDATE knowledge_document_version SET state='INDEXING' WHERE id=:id")
+        .param("id", version)
+        .update();
+    db.sql(
+            "INSERT INTO index_revision(id,version_id,model,dimension,chunker_version,state) VALUES(:id,:version,'text-embedding-3-small',1536,'semantic-v1','BUILDING')")
+        .param("id", index)
+        .param("version", version)
+        .update();
+    db.sql("INSERT INTO ingestion_job(id,version_id,index_revision_id) VALUES(:id,:version,:index)")
+        .param("id", job)
+        .param("version", version)
+        .param("index", index)
+        .update();
+    indexWorker.runOne();
+    indexWorker.runOne();
+    indexWorker.runOne();
+    assertEquals(
+        2L,
+        db.sql("SELECT count(*) FROM chunk_embedding WHERE index_revision_id=:id")
+            .param("id", index)
+            .query(Long.class)
+            .single());
+    assertEquals(
+        "COMPLETED",
+        db.sql("SELECT state FROM ingestion_job WHERE id=:id")
+            .param("id", job)
+            .query(String.class)
+            .single());
+  }
+
+  @Test
+  void importBodyIsBoundedBeforeJsonAllocation() throws Exception {
+    mvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                    base + "/knowledge/imports")
+                .with(author())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("x".repeat(ImportRequestLimit.MAX_BODY + 1)))
+        .andExpect(status().is(413))
+        .andExpect(jsonPath("$.code").value("KNOWLEDGE_IMPORT_TOO_LARGE"));
+  }
+
+  @Test
+  void aiOperationsRolesSeeAggregatesAndRetryButCannotPublishOrDebug() throws Exception {
+    var viewer = actor("viewer", "PERM_AI_VIEWER");
+    var operator = actor("operator", "PERM_AI_OPERATOR");
+    mvc.perform(get(base + "/rag/metrics").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.reports").isArray());
+    mvc.perform(get(base + "/rag").with(viewer)).andExpect(status().isForbidden());
+    mvc.perform(get(base + "/knowledge/ingestion-jobs").with(operator)).andExpect(status().isOk());
+    post(base + "/rag/preview", Map.of(), operator, 403);
+    post(base + "/rag/policies/exact-v1/activate", command(0), operator, 403);
+  }
+}

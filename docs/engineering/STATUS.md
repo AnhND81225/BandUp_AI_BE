@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 08/12/2026. Current scope: M9 local operations only; stop before merge/deploy/M10. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated 08/12/2026. Current scope: directory-first Java package refactor on refactor-service-packages, based on merged M9 PR16/main c781070; stop for review before merge/deploy/M10. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -13,7 +13,8 @@ Updated 08/12/2026. Current scope: M9 local operations only; stop before merge/d
 | M6 | MERGED | BE PR10 / main7b18927; FE PR9 / main4c3fda3. Exact approved M6 heads green. Existing adaptive-v1, corpus/calibration gates and90 BE +32 FE baseline retained. |
 | M7 | MERGED — production quality gates pending | BE PR12 / main dc4d58f8dbecd1bfe16d35593aae1985459b3be5; FE PR11 / main dba1f0e32168fb921f19092de29f947059b93b96. Approved heads5374773 /7df21b4 green.116 BE +37 FE baseline, complete native acceptance. Independent corpus/calibration/live-provider gates retained. |
 | M8 | MERGED — engineering accepted | BE PR14/main89ec038450556608f4e8088a04a7c1d3965903f6; FE PR13 + fixes PR15/17/main8c2affda408cee6797541f23753ab74f83362960. Exact heads green. Prior M8-HANDOFF remains historical evidence. |
-| M9 | IN_REVIEW — local engineering; external release gates open | [BE16](https://github.com/AnhND81225/BandUp_AI_BE/pull/16) / [FE19](https://github.com/AnhND81225/BandUp_AI_FE/pull/19), m9-operations.122 BE +49 FE +3 operator checks; native Chrome privacy/incidents and isolated monitoring/encrypted6-DB restore/controlled erasure pass. All16 baseline migrations preserved; only forward additions. See M9-HANDOFF / verification-m9.json for receipts and exact-head CI. No real staging/TLS/SMTP/provider/SLO/legal-retention closure/human pilot claim. Stop before merge/deploy/M10. |
+| M9 | MERGED — local engineering; external release gates open | [BE16](https://github.com/AnhND81225/BandUp_AI_BE/pull/16) / [FE19](https://github.com/AnhND81225/BandUp_AI_FE/pull/19), merged08/12 via BE c781070 / FE66890f6.122 BE +49 FE +3 operator checks; native Chrome privacy/incidents and isolated monitoring/encrypted6-DB restore/controlled erasure pass. All16 baseline migrations preserved; only forward additions. See M9-HANDOFF / verification-m9.json for receipts and exact-head CI. No real staging/TLS/SMTP/provider/SLO/legal-retention closure/human pilot claim. No production deployment/M10 included. |
+| Package refactor | IN_REVIEW — separate owner-authorized prerequisite | Five domain services plus Gateway;122 Java +6 Python checks,12 OpenAPI descriptions validated. Feature packages, unchanged runtime/contracts/all28 migrations. See PACKAGE-REFACTOR-HANDOFF, verification-package-refactor.json and root ARCHITECTURE; exact-head native acceptance is a required PR check. M9 engineering is merged; external release gates remain. |
 | M10a–e | TODO | Deepgram STT/audio, Reading, Listening, Exam, SRS/roleplay/reminders. |
 
 ## Current verification
