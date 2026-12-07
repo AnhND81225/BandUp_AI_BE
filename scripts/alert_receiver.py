@@ -19,14 +19,20 @@ CODES = {'SERVICE_UNAVAILABLE', 'QUEUE_STALLED', 'BACKUP_FAILED', 'HIGH_ERROR_RA
 
 
 def signals(body, release_version=None):
+    if not isinstance(body,dict):
+        raise ValueError('Alert object required')
     alerts = body.get('alerts')
     if not isinstance(alerts, list) or not 1 <= len(alerts) <= 20:
         raise ValueError('Bounded alerts required')
     result = []
     for alert in alerts:
+        if not isinstance(alert,dict):
+            raise ValueError('Alert object required')
         if alert.get('status') == 'resolved':
             continue  # Only an operator may resolve an incident after investigation.
         labels = alert.get('labels', {})
+        if not isinstance(labels,dict) or not isinstance(alert.get('startsAt'),str):
+            raise ValueError('Labels and zoned start time required')
         service = labels.get('service') or labels.get('application')
         code, severity, version = labels.get('error_code'), labels.get('severity'), labels.get('version')
         if service not in SERVICES or code not in CODES or severity not in ('WARNING', 'CRITICAL'):

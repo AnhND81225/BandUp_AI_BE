@@ -22,7 +22,8 @@ for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSW
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
 COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '--profile', 'messaging', '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
-WITH_OPERATIONS = '--operations' in sys.argv
+OPERATIONS_ONLY = '--operations-only' in sys.argv
+WITH_OPERATIONS = '--operations' in sys.argv or OPERATIONS_ONLY
 OPERATIONS_TEMP = None
 if WITH_OPERATIONS:
     import tempfile
@@ -317,8 +318,11 @@ if __name__ == '__main__':
         assert 'SERVICE_CLIENT_SECRET' not in config['services']['postgres']['environment'], 'Service credentials must remain scoped to their service'
         print('PASS M6 Profile broker/client configuration and service credential boundaries',flush=True)
         compose('up','-d','--build','--wait','--wait-timeout','300')
-        smoke()
+        if not OPERATIONS_ONLY:
+            smoke()
         if WITH_OPERATIONS:
+            import m9_drill
+            m9_drill.prepare(compose,ENV,request,expect)
             import m9_smoke
             m9_smoke.run(COMPOSE, ENV, compose)
         print('PASS isolated foundation acceptance; no env files or paid providers used',flush=True)

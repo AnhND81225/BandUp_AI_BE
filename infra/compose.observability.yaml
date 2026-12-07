@@ -67,6 +67,11 @@ services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
   grafana:
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:3000/api/health]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     image: grafana/grafana:13.3.2
     profiles: [observability]
     environment:

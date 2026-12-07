@@ -38,6 +38,9 @@ class IncidentService {
   @Transactional
   Map<String, Object> signal(Signal input) {
     if (input.eventId() == null
+        || input.service() == null
+        || input.code() == null
+        || input.severity() == null
         || !SERVICES.contains(input.service())
         || input.version() == null
         || !input.version().matches("(?:[a-f0-9]{40}|local|unversioned)")

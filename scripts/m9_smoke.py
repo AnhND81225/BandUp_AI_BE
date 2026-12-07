@@ -18,6 +18,17 @@ from privacy_process import process
 def run(command, env, compose):
     def sql(database, statement):
         return compose('exec','-T','postgres','psql','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-Atq','-c',statement,capture=True).stdout.decode().strip()
+    for _ in range(30):
+        try:
+            with urllib.request.urlopen('http://localhost:'+env['GRAFANA_PORT']+'/api/health',timeout=5) as response:
+                if json.load(response)['database']=='ok':break
+        except (OSError,ValueError):pass
+        time.sleep(1)
+    else:raise AssertionError('Grafana health did not become ready')
+    try:urllib.request.urlopen('http://localhost:'+env['GRAFANA_PORT']+'/api/search',timeout=5)
+    except urllib.error.HTTPError as error:assert error.code==401
+    else:raise AssertionError('Anonymous Grafana data access must be denied')
+    print('PASS Grafana database health and anonymous data-access denial',flush=True)
     for service in ('gateway','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service'):
         status=compose('exec','-T',service,'curl','--silent','--max-time','10','--output','/dev/null','--write-out','%{http_code}','http://localhost:9090/actuator/prometheus',capture=True).stdout.decode()
         assert status=='200', 'Private management scrape must be available: '+service
@@ -25,15 +36,22 @@ def run(command, env, compose):
         denied=compose('exec','-T',service,'curl','--silent','--max-time','10','-H','X-Forwarded-Port: 9090','--output','/dev/null','--write-out','%{http_code}',f'http://localhost:{port}/actuator/prometheus',capture=True).stdout.decode()
         assert denied in ('401','403','404'), 'Metrics leaked on application port'
         if service!='gateway':
-            metrics=compose('exec','-T',service,'curl','--silent','--max-time','10','http://localhost:9090/actuator/prometheus',capture=True).stdout.decode()
-            assert any(line.startswith('bandup_operational_snapshot_up{') and ('application="'+service+'"') in line and float(line.split()[-1])==1 for line in metrics.splitlines() if line and not line.startswith('#')), 'Queue snapshot must reflect actual database: '+service
+            for _ in range(30):
+                metrics=compose('exec','-T',service,'curl','--silent','--max-time','10','http://localhost:9090/actuator/prometheus',capture=True).stdout.decode()
+                if any(line.startswith('bandup_operational_snapshot_up{') and ('application="'+service+'"') in line and float(line.split()[-1])==1 for line in metrics.splitlines() if line and not line.startswith('#')):break
+                time.sleep(1)
+            else:raise AssertionError('Queue snapshot must reflect actual database: '+service)
             assert 'owner_id=' not in metrics and 'm9-privacy@' not in metrics
     print('PASS private management metrics on all6 applications, application-port denial and safe aggregate labels',flush=True)
     def internal(url,body=None):
         script="import json,urllib.request,sys; r=urllib.request.Request(sys.argv[1],data=sys.argv[2].encode() if len(sys.argv)>2 else None,headers={'Content-Type':'application/json'}); print(urllib.request.urlopen(r,timeout=10).read().decode())"
-        return json.loads(compose('exec','-T','alert-receiver','python','-c',script,url,*([json.dumps(body)] if body is not None else []),capture=True).stdout)
-    targets=internal('http://prometheus:9090/api/v1/targets')['data']['activeTargets']
-    assert len(targets)==6 and all(t['health']=='up' for t in targets)
+        raw=compose('exec','-T','alert-receiver','python','-c',script,url,*([json.dumps(body)] if body is not None else []),capture=True).stdout.strip()
+        return json.loads(raw) if raw else None
+    for _ in range(30):
+        targets=internal('http://prometheus:9090/api/v1/targets')['data']['activeTargets']
+        if len(targets)==6 and all(t['health']=='up' for t in targets):break
+        time.sleep(1)
+    else:raise AssertionError('All6 actual Prometheus scrapes must recover')
     signal={'labels':{'alertname':'SyntheticM9','service':'gateway','severity':'WARNING','version':'local','error_code':'HIGH_ERROR_RATE'},'annotations':{'ignored':'Synthetic private marker must never be stored'},'startsAt':'2026-12-08T00:00:00Z','endsAt':'2099-01-01T00:00:00Z','generatorURL':'http://example.invalid'}
     for _ in range(2):internal('http://alertmanager:9093/api/v2/alerts',[signal])
     for _ in range(60):

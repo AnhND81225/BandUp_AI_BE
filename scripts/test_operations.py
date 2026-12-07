@@ -21,6 +21,8 @@ class OperationsChecks(unittest.TestCase):
         event['labels']['service']='private-user-supplied-service'
         with self.assertRaises(ValueError):signals({'alerts':[event]})
         with self.assertRaises(ValueError):signals({'alerts':[]})
+        for malformed in [[], {'alerts':[None]}, {'alerts':[{'labels':[]}]}]:
+            with self.assertRaises(ValueError):signals(malformed)
 
     @patch.dict(os.environ,{'PUBLIC_ORIGIN':'https://app.example.invalid','IDENTITY_ORIGIN':'https://identity.example.invalid','OIDC_ISSUER':'https://identity.example.invalid/realms/bandup','KAFKA_ACL_REVIEWED':'true','KAFKA_BOOTSTRAP_SERVERS':'private:9093'})
     def test_deployment_requires_all_digest_pins_privacy_compatibility_and_real_receipts(self):
