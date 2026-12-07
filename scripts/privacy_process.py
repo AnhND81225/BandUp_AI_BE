@@ -50,17 +50,21 @@ def process(compose, request_id, environment=None):
             sql('profile_db', "INSERT INTO privacy_audit(id,request_id,actor_hash,action,reason) VALUES('" + str(uuid.uuid4()) + "','" + request_id + "','" + actor_hash + "','" + action + "','" + reason + "');")
         sql('profile_db', "UPDATE privacy_request SET state='PROCESSING',version=version+1,updated_at=now(),error_code=NULL,export_until=NULL,export_lease_id=NULL WHERE id='" + request_id + "';")
         audit('PROCESSING', 'Approved receipt verified; identity disabled or absent; all writers quiesced')
+        failed_service=None
         try:
             freeze_started=True
-            for database in DATABASES.values():
+            for service,database in DATABASES.items():
+                failed_service=service
                 sql(database, "INSERT INTO privacy_tombstone(owner_hash,request_id) VALUES(encode(sha256(convert_to(" + owner_sql + ",'UTF8')),'hex'),'" + request_id + "') ON CONFLICT DO NOTHING;")
             guards_ready=True
             for service, database in DATABASES.items():
+                failed_service=service
                 result = json.loads(sql(database, "SELECT erase_privacy_subject('" + request_id + "'," + owner_sql + ")::text;"))
                 if result['state'] not in ('ERASED', 'REVIEW_REQUIRED'):
                     raise ValueError('Unexpected service erasure state')
                 sql('profile_db', "UPDATE privacy_step SET state='" + result['state'] + "',evidence_ref='controlled-db-transaction:" + request_id + "',updated_at=now() WHERE request_id='" + request_id + "' AND service='" + service + "';")
                 audit('STEP_' + service.upper(), 'Service-owned transaction committed; retained scope requires independent review')
+            failed_service=None
             sql('profile_db', "UPDATE privacy_step SET state='REVIEW_REQUIRED',evidence_ref='retained-scope-review-required',updated_at=now() WHERE request_id='" + request_id + "' AND service IN ('identity','kafka','backups','provider','audit-financial');")
             if not identity:
                 sql('profile_db', "UPDATE privacy_step SET state='ERASED',evidence_ref='exact-identity-absence-verified',updated_at=now() WHERE request_id='" + request_id + "' AND service='identity';")
@@ -69,6 +73,8 @@ def process(compose, request_id, environment=None):
             audit('ACTIVE_DATA_ERASED', 'Domain transactions completed; retained scopes remain explicitly pending independent review')
             return {'requestId': request_id, 'state': 'ACTIVE_DATA_ERASED', 'retainedScopesComplete': False}
         except Exception:
+            if failed_service is not None:
+                sql('profile_db', "UPDATE privacy_step SET state='FAILED',evidence_ref='controlled-step-incomplete',updated_at=now() WHERE request_id='"+request_id+"' AND service='"+failed_service+"';")
             sql('profile_db', "UPDATE privacy_request SET state='FAILED',version=version+1,error_code='PRIVACY_STEP_FAILED',updated_at=now() WHERE id='" + request_id + "';")
             audit('FAILED', 'Controlled processing incomplete; inspect saved service receipts before same-request resume')
             raise

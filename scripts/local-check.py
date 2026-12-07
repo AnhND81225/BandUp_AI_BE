@@ -216,12 +216,14 @@ def smoke():
         try:
             with urllib.request.urlopen(req,timeout=15) as response: return response.status, None, time.monotonic()-started
         except urllib.error.HTTPError as error: return error.code, error.headers.get('Retry-After'), time.monotonic()-started
+    load_started=time.monotonic()
     with ThreadPoolExecutor(max_workers=12) as executor:
         caps = list(executor.map(capped_read, range(125)))
     assert sum(status==200 for status,_,latency in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
     assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait,latency in caps)
+    elapsed=time.monotonic()-load_started
     admitted=sorted(latency*1000 for status,wait,latency in caps if status==200)
-    print('MEASURE local authenticated HTTP '+json.dumps({'requests':len(caps),'admitted':len(admitted),'rejected429':len(caps)-len(admitted),'p50Ms':round(admitted[len(admitted)//2],2),'p95Ms':round(admitted[int(len(admitted)*.95)-1],2),'workers':12,'providerCalls':0,'productionSloClaim':False}),flush=True)
+    print('MEASURE local authenticated HTTP '+json.dumps({'requests':len(caps),'admitted':len(admitted),'rejected429':len(caps)-len(admitted),'p50Ms':round(admitted[len(admitted)//2],2),'p95Ms':round(admitted[int(len(admitted)*.95)-1],2),'workers':12,'elapsedSeconds':round(elapsed,3),'admittedRps':round(len(admitted)/elapsed,2),'providerCalls':0,'productionSloClaim':False}),flush=True)
     print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
     original_owner = expect(200, fixture_request('GET', gateway+'/api/v1/profile/me', token=learner), 'fixture owner before renewal')['ownerId']
     # Exercise proactive renewal without weakening TTL or waiting for a rejected mutation.
