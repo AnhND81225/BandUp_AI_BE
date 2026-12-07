@@ -38,7 +38,7 @@ class AiMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(3, upgrade.migrate().migrationsExecuted);
+    assertEquals(4, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
     assertEquals(
         0L, db.sql("SELECT count(*) FROM operational_incident").query(Long.class).single());

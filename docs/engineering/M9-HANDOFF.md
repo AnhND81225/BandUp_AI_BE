@@ -2,7 +2,7 @@
 
 Owner authorized07–08/12/2026, approved confirmed request-based export/delete with per-service review and **no automatic age-based deletion**. Owner has no VPS/domains: this is a local engineering checkpoint, not a production/pilot release.
 
-Paired draft PRs: [BE16](https://github.com/AnhND81225/BandUp_AI_BE/pull/16) / [FE19](https://github.com/AnhND81225/BandUp_AI_FE/pull/19). Issues BE15/FE18. Branches `m9-operations`. Stop before merge/deploy/M10. Keys/live calls remain deferred; no secret-bearing env/key file was read or changed.
+Paired PRs (ready only after current-head CI): [BE16](https://github.com/AnhND81225/BandUp_AI_BE/pull/16) / [FE19](https://github.com/AnhND81225/BandUp_AI_FE/pull/19). Issues BE15/FE18. Branches `m9-operations`. Stop before merge/deploy/M10. Keys/live calls remain deferred; no secret-bearing env/key file was read or changed.
 
 ## Prerequisites preserved
 
@@ -21,9 +21,13 @@ M8 BE14 merged to `89ec038450556608f4e8088a04a7c1d3965903f6`; FE13 plus Vite15/a
 
 ## Verification record
 
-Java21 `./mvnw -B spotless:apply verify`:121 tests,0 failures/errors/skips. Additional targeted PrivacyIntegrationTest replay check passes. FE format/TypeScript/build plus49 tests (38 API,7 Admin,4 legacy) pass.12 OpenAPI specs valid,22 informational warnings. Two stdlib operator boundary checks pass. Source and actual packaged JAR Critical scans and separate all-severity secret scans were clean; final runtime scan/rehearsal receipts are recorded in verification-m9.json once completed. No paid provider call.
+Java21 `./mvnw -B spotless:apply verify`:121 tests,0 failures/errors/skips. Additional targeted PrivacyIntegrationTest replay check passes. FE format/TypeScript/build plus49 tests (38 API,7 Admin,4 legacy) pass.12 OpenAPI specs valid,22 informational warnings. Two stdlib operator boundary checks pass. Source and actual packaged JAR Critical scans and separate all-severity secret scans were clean; final runtime scan/rehearsal receipts are recorded in verification-m9.json and M9-LOCAL-RESULTS.txt. All14 runtime images report Critical0; nine application/custom images have separate all-severity secret checks. No paid provider call.
 
-Nonroot FE runtime and actual TLS configuration syntax pass with a synthetic self-signed certificate. This does not attest public trusted TLS. Existing-volume upgrade/restore with PostgreSQL17.12/vector and synthetic M3/M4 records passes. Dedicated encrypted six-DB restore preserves a real vector value. Full native Chrome/Keycloak/PG/vector/Kafka/Prometheus/Alertmanager/Grafana rehearsal and exact-head CI remain mandatory before this PR becomes ready for review.
+Nonroot FE runtime and actual TLS configuration syntax pass with a synthetic self-signed certificate. This does not attest public trusted TLS. Existing-volume upgrade/restore with PostgreSQL17.12/vector and synthetic M3/M4 records passes. Dedicated encrypted six-DB restore preserves a real vector value. Native Chrome M1–M9 browser and HTTP/outage phases pass, including fresh privacy auth, complete five-service export, owner/admin isolation, approved deletion, incident ack/resolve and captured DTO negative control. The last combined FE attempt then stopped on a test-helper empty-response assertion; the corrected operator chain passed independently in `--operations-only`, with Grafana host reachability/anonymous denial, all6 private scrapes, actual Alertmanager delivery/dedup, encrypted6-DB restore and controlled5-service erasure. The final non-FE full chain must also pass current-head CI before the PR becomes ready. No failed run is represented as an end-to-end pass.
+
+The operator drill verifies every public table fingerprint, vector data, migration checksum, database/table ownership, NOLOGIN/cross-DB isolation, ciphertext tamper and overwrite refusal. Erasure preserves the other owner and pseudonymous financial/unknown-usage ledgers; retained scopes stay explicitly pending. Measured synthetic backup31.466s, restore4.577s (quarantine only, excludes subsequent activation/review). Local authenticated burst:120 admitted +5 expected429,12 workers, p50 97.32ms/p95 245.02ms;0 paid calls. These are measurements on synthetic local data, not approved production SLO/RPO/RTO.
+
+A query-plan check found implicit char/text comparison filtering all tombstone PK entries. A forward-only function correction plus typed API comparison now permits an Index Only Scan with a matching Index Cond. No prior migration was edited; new compatibility tests cover the added versions. This proves usable lookup indexing, not large-scale latency.
 
 ## Rehearsal findings and fixes
 
@@ -32,6 +36,7 @@ Nonroot FE runtime and actual TLS configuration syntax pass with a synthetic sel
 | Maven RealmPolicyTest expected only four service-account clients; new monitor made five | Test allowlist lagged explicit new scoped client; BR-AUTH-07 | Add monitor to worker allowlist, retain no browser/direct grants/full-scope/realm-role assertions; verify passes. |
 | Isolated `local-check --frontend --operations` expected ready application probe; got404/401 while private management was up | Actuator moved to9090; old health path and Gateway allowlist were stale; BR-ERR-15 | Opt-in app `/readyz`/`/livez`, matching private management probes/Compose checks; fresh startup passes. |
 | Runtime Trivy expected Critical0; PostgreSQL gosu and receiver pip vendor were flagged | CVE-2025-68121 and CVE-2026-144304; runtime-image security | Replace entrypoint user-switch invocation with installed Alpine su-exec, remove unused pip; verify startup/same-volume/restore and repeat actual image scans. |
+| Operator Grafana check expected reachable host API; internal health passed but host connection failed | Grafana was attached only to the isolated data network; readiness alone was insufficient | Attach only the loopback/authenticated dashboard to edge+data, retain private metrics/Alertmanager/receiver; real host health and anonymous401 pass. |
 | New native privacy fixture expected successful hosted login; got required profile form | Synthetic user lacked required first/last names; no auth policy defect | Supply complete synthetic identity fields, preserve hosted policy and repeat native privacy flow. |
 
 ## Recovery and external release gates

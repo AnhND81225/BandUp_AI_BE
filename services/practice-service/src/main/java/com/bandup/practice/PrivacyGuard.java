@@ -26,7 +26,7 @@ class PrivacyGuard extends OncePerRequestFilter {
 
   static boolean erased(JdbcClient db, String owner) {
     return db.sql(
-            "SELECT EXISTS(SELECT FROM privacy_tombstone WHERE owner_hash=encode(sha256(convert_to(:owner,'UTF8')),'hex'))")
+            "SELECT EXISTS(SELECT FROM privacy_tombstone WHERE owner_hash=CAST(encode(sha256(convert_to(:owner,'UTF8')),'hex') AS char(64)))")
         .param("owner", owner)
         .query(Boolean.class)
         .single();

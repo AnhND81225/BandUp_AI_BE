@@ -67,7 +67,7 @@ class PrivacyService {
           if (kind.equals("DELETE")
               && !s.rows(
                       SELECT
-                          + " WHERE owner_hash=:owner AND kind='DELETE' AND state IN ('REQUESTED','APPROVED','PROCESSING','ACTIVE_DATA_ERASED')",
+                          + " WHERE owner_hash=CAST(:owner AS char(64)) AND kind='DELETE' AND state IN ('REQUESTED','APPROVED','PROCESSING','ACTIVE_DATA_ERASED')",
                       Map.of("owner", hash(jwt.getSubject())))
                   .isEmpty())
             throw error(

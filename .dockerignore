@@ -7,3 +7,9 @@
 .secrets
 work
 **/node_modules
+**/*.p12
+**/*.jks
+**/.secrets
+**/.idea
+**/__pycache__
+**/*.pyc

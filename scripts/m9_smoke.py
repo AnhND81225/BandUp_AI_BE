@@ -91,10 +91,14 @@ def run(command, env, compose):
                 if probe.returncode==0:break
                 time.sleep(1)
             restore=restore_quarantined(destination,quarantine,key);assert restore['databases']==6
+            print('MEASURE synthetic encrypted drill '+json.dumps({'databases':6,'backupSeconds':receipt['seconds'],'restoreSeconds':restore['seconds'],'quarantineOnly':True,'productionRpoRtoClaim':False}),flush=True)
             for database in DATABASES:
                 source=sql(database,"SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")
                 restored=checked(['docker','exec',quarantine,'psql','-U','postgres','-d',database,'-Atq','-c',"SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"]).decode().strip()
                 assert source==restored,'Restored service schema differs'
+                owner=DATABASES[database]
+                wrong_owner=checked(['docker','exec',quarantine,'psql','-U','postgres','-d',database,'-Atq','-c',"SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tableowner<>'"+owner+"'"]).strip()
+                assert wrong_owner==b'0','Restored table ownership differs'
                 if database!='identity_db':
                     source=sql(database,'SELECT string_agg(version||\':\'||checksum,\',\' ORDER BY installed_rank) FROM flyway_schema_history')
                     target=checked(['docker','exec',quarantine,'psql','-U','postgres','-d',database,'-Atq','-c',"SELECT string_agg(version||':'||checksum,',' ORDER BY installed_rank) FROM flyway_schema_history"]).decode().strip()
@@ -115,6 +119,8 @@ def run(command, env, compose):
             owner_sql="convert_from(decode('"+owner.encode().hex()+"','hex'),'UTF8')"
             counts={database:sql(database,'SELECT count(*) FROM '+table+' WHERE owner_id='+owner_sql) for database,table in [('profile_db','learner_preference'),('practice_db','attempt'),('assessment_db','evaluation'),('ai_db','ai_job')]}
             assert int(counts['practice_db'])>0 and int(counts['ai_db'])>0,'Erasure rehearsal must use real synthetic learning/derived records'
+            usage_before=sql('ai_db','SELECT count(*) FROM ai_call_usage WHERE owner_id='+owner_sql)
+            reserved_before=sql('ai_db','SELECT count(*) FROM ai_quota_reservation WHERE owner_id='+owner_sql)
             other_before=sql('practice_db','SELECT count(*) FROM attempt WHERE owner_id<>'+owner_sql)
             erased=process(command,approved,environment=env);assert erased['retainedScopesComplete'] is False
             assert sql('profile_db',"SELECT state FROM privacy_request WHERE id='"+approved+"'")=='ACTIVE_DATA_ERASED'
@@ -125,6 +131,9 @@ def run(command, env, compose):
                 assert sql(database,'SELECT count(*) FROM '+table+' WHERE owner_id='+owner_sql)=='0'
             assert sql('practice_db','SELECT count(*) FROM attempt WHERE owner_id<>'+owner_sql)==other_before
             assert sql('ai_db','SELECT count(*) FROM ai_call_usage WHERE owner_id='+owner_sql)=='0'
+            pseudonym="'erased:'||encode(sha256(convert_to("+owner_sql+",'UTF8')),'hex')"
+            assert sql('ai_db','SELECT count(*) FROM ai_call_usage WHERE owner_id='+pseudonym)==usage_before
+            assert sql('ai_db','SELECT count(*) FROM ai_quota_reservation WHERE owner_id='+pseudonym)==reserved_before
             print('PASS controlled approved erasure with disabled identity, all5 service tombstones and explicit retained-scope pending states',flush=True)
         finally:
             subprocess.run(['docker','rm','-fv',quarantine],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

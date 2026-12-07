@@ -1,0 +1,374 @@
+Synthetic local phase receipts only. No credentials, raw payloads or Docker logs retained.
+PASS M6 Profile broker/client configuration and service credential boundaries
+PASS local identity admin
+PASS configure test-only email sink and short token TTL
+PASS renew fixture control session
+PASS lookup Content resource client
+PASS renew fixture control session
+PASS create isolated Content actor
+PASS renew fixture control session
+PASS find isolated Content actor
+PASS renew fixture control session
+PASS find Content actor subject
+PASS renew fixture control session
+PASS read Content actor defaults
+PASS renew fixture control session
+PASS remove implicit Content actor grants
+PASS renew fixture control session
+PASS find Content actor realm role
+PASS renew fixture control session
+PASS assign Content realm role
+PASS renew fixture control session
+PASS find Content client grant
+PASS renew fixture control session
+PASS assign Content client grant
+PASS issue native scoped Content token
+PASS renew fixture control session
+PASS create isolated Content actor
+PASS renew fixture control session
+PASS find isolated Content actor
+PASS renew fixture control session
+PASS find Content actor subject
+PASS renew fixture control session
+PASS read Content actor defaults
+PASS renew fixture control session
+PASS remove implicit Content actor grants
+PASS renew fixture control session
+PASS find Content actor realm role
+PASS renew fixture control session
+PASS assign Content realm role
+PASS renew fixture control session
+PASS find Content client grant
+PASS renew fixture control session
+PASS assign Content client grant
+PASS issue native scoped Content token
+PASS renew fixture control session
+PASS create isolated Content actor
+PASS renew fixture control session
+PASS find isolated Content actor
+PASS renew fixture control session
+PASS find Content actor subject
+PASS renew fixture control session
+PASS read Content actor defaults
+PASS renew fixture control session
+PASS remove implicit Content actor grants
+PASS renew fixture control session
+PASS find Content client grant
+PASS renew fixture control session
+PASS assign Content client grant
+PASS issue native scoped Content token
+PASS Content sources
+PASS Content review
+PASS Content items
+PASS Content publish
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS publisher can list published revisions for retirement
+PASS publisher can inspect published revision
+PASS Content author effective permissions
+PASS Content retire
+PASS native Content roles, independent review, rights, publish and denied author retirement
+PASS renew fixture control session
+PASS create isolated Content actor
+PASS renew fixture control session
+PASS find isolated Content actor
+PASS renew fixture control session
+PASS find Content actor subject
+PASS renew fixture control session
+PASS read Content actor defaults
+PASS renew fixture control session
+PASS remove implicit Content actor grants
+PASS renew fixture control session
+PASS find Content actor realm role
+PASS renew fixture control session
+PASS assign Content realm role
+PASS renew fixture control session
+PASS find Content client grant
+PASS renew fixture control session
+PASS assign Content client grant
+PASS issue native scoped Content token
+PASS candidate corpus imports 20 unreviewed drafts without publication
+PASS renew fixture control session
+PASS create isolated M5 budget actor
+PASS renew fixture control session
+PASS find M5 actor
+PASS renew fixture control session
+PASS M5 actor subject
+PASS renew fixture control session
+PASS M5 actor implicit grants
+PASS renew fixture control session
+PASS remove implicit M5 realm roles
+PASS renew fixture control session
+PASS M5 admin resource
+PASS renew fixture control session
+PASS M5 explicit budget role
+PASS renew fixture control session
+PASS assign isolated budget grant
+PASS M5 budget token
+PASS M5 00000000-0000-0000-0000-000000000001
+PASS M5 quotas
+PASS M5 quotas
+PASS M5 documents
+PASS M5 submit
+PASS M5 review
+PASS M5 index
+PASS read synthetic ingestion status
+PASS read synthetic ingestion status
+PASS read synthetic ingestion status
+PASS read synthetic ingestion status
+PASS M5 publish
+PASS M5 native budget grants and synthetic-fixture embedding/index publication; provider mode is declared by the caller
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS Content bank
+PASS Content submit
+PASS Content review
+PASS Content publish
+PASS M7 imports
+PASS M7 packaged PDF child VM parsing with bounded original synthetic fixture
+PASS M7 imports
+PASS M7 imports
+PASS M7 imports
+PASS M7 submit
+PASS M7 review
+PASS M7 index
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 publish
+PASS M7 chunks
+PASS M7 generations
+PASS M7 generations
+PASS M7 generations
+PASS M7 generations
+PASS M7 documents
+PASS M7 preview
+PASS M7 reindex
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 ingestion-jobs
+PASS M7 cases
+PASS M7 review
+PASS M7 cases
+PASS M7 review
+PASS M7 reports
+PASS M7 reports
+PASS M7 reports
+PASS M7 reports
+PASS M7 reports
+PASS M7 activate
+PASS M7 rag
+PASS M7 real parser/import dedup, native worker grants, metered draft-only generation, hybrid preview, shadow retention and simulated-report release denial
+PASS short learner TTL for actual renewal tests
+PASS create disposable browser account
+PASS route chunks load on demand and draft is saved authoritatively on server
+PASS FE skip persists incomplete → complete onboarding → Settings save → reload
+PASS published Content catalog through BFF, exact version and learner write denial
+PASS Practice multi-device restore, explicit conflict resolution, retained unsynced buffer and read-only pending submission
+PASS M5 persisted grounded feedback, UTF-16 evidence, null uncalibrated scores and restored targeted correction
+PASS M5 owned coach and text-only speaking restore saved turns without fabricated audio scores
+PASS M6 reviewed diagnostic blank/save/restore/immutable submit, correction→one transfer, objective Kafka/profile/plan completion, real UI skills/mistakes and no premature mastery
+PASS M7 live Knowledge Hub search, cited detail, empty state and denied learner RAG operations on mobile
+PASS M8 server deep links without device pointers, offline conflict recovery, lost submit response without replay, bounded 503 read retry, unavailable/malformed resource, mobile keyboard focus and blocked-storage honesty
+PASS two-device profile persistence and refresh after access-token expiry
+PASS Redis-backed BFF session and authorized client survive gateway restart
+PASS hosted password change, independent device sessions and CSRF/IdP logout
+PASS same-browser account switch retains owner draft without cross-account display
+PASS hosted registration → email verification → LEARNER-only provisioning → password reset
+PASS M7 Admin file import creates visible immutable draft, without publisher controls
+PASS Content Admin native grants, source selection, draft creation, required reason and review submission on mobile
+PASS Admin fixture renewal after original control token expiry
+PASS Admin client grant, no implicit learner access, role revocation, denied navigation and production preview isolation
+PASS issue scoped operational signal identity
+PASS M8 actual HTTP DTOs: 3 samples against 1 executable OpenAPI specifications
+PASS M9 captured native privacy/incident DTO contracts and malformed-response negative control
+PASS M9 native fresh authentication, complete five-service export, privacy RBAC, controlled approval and responsive UI
+PASS disabled account denied immediately at BFF and protected UI cleared
+PASS lazy route chunk failure offers reload recovery behind authentication
+PASS approved synthetic deletion identity disabled and sessions revoked after regression checks
+PASS renew test fixture control identity
+PASS restore normal test token TTL
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS issue real signed access token
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+PASS ADMIN alone cannot read private learner profile
+PASS ADMIN alone cannot read learner practice
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+PASS CONTENT_REVIEWER alone cannot read private learner profile
+PASS CONTENT_REVIEWER alone cannot read learner practice
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+PASS CONTENT_AUTHOR alone cannot read private learner profile
+PASS CONTENT_AUTHOR alone cannot read learner practice
+PASS anonymous denied
+PASS invalid token denied
+PASS wrong role denied by service
+PASS create isolated smoke client
+PASS lookup smoke client
+PASS service account
+PASS lookup default service account roles
+PASS remove implicit roles from test identity
+PASS lookup explicit test role
+PASS assign scoped test role
+PASS issue real signed access token
+MEASURE local authenticated HTTP {"requests": 125, "admitted": 120, "rejected429": 5, "p50Ms": 97.32, "p95Ms": 245.02, "workers": 12, "providerCalls": 0, "productionSloClaim": false}
+PASS real Gateway shared abuse cap returns 429 and Retry-After
+PASS fixture owner before renewal
+PASS renew disposable fixture token before dispatch
+PASS fixture owner after renewal
+PASS proactively renewed signed fixture identity retains the same owner
+PASS Practice sessions
+PASS Practice attempts
+PASS Practice other owner denied
+PASS Practice durable draft save
+PASS Practice stale draft denied
+PASS Practice submit
+PASS Practice submit
+PASS Practice submit
+PASS Practice submission persisted during Kafka outage
+PASS Practice submitted text immutable
+PASS Practice immutable idempotent submit, Kafka outage/recovery, minimal event and additive DB provisioning
+PASS M5 other learner cannot read assessment
+PASS M5 learner cannot read usage
+PASS create isolated M5 budget actor
+PASS find M5 actor
+PASS M5 actor subject
+PASS M5 actor implicit grants
+PASS remove implicit M5 realm roles
+PASS M5 admin resource
+PASS M5 explicit budget role
+PASS assign isolated budget grant
+PASS M5 budget token
+PASS M5 native redacted usage
+PASS M5 redacted jobs
+PASS M5 persisted grounded feedback, real Kafka dedup, owner isolation and metered redacted operations (simulated provider only)
+PASS M6 threads
+PASS M6 messages
+PASS M6 owned /ai/jobs/9dcd2c0f-4e9a-4690-b75a-633c178175ef
+PASS M6 owned /ai/jobs/9dcd2c0f-4e9a-4690-b75a-633c178175ef
+PASS M6 plans
+PASS M6 plan ownership
+PASS M6 plans
+PASS M6 plan ownership
+PASS M6 plans
+PASS M6 plan ownership
+PASS M6 plans
+PASS M6 plan ownership
+PASS M6 sessions
+PASS M6 attempts
+PASS M6 start
+PASS M6 answers
+PASS M6 submit
+PASS M6 submit
+PASS M6 diagnostic assessment ownership
+PASS M6 owned /profile/plans/9f018f3f-f2bd-4fbd-b177-eb01472a0837
+PASS M6 complete
+PASS M6 plans
+PASS M6 owned /profile/skills
+PASS M6 signed job-bound owner context, 5/15/30/60 real plans, blank reviewed bank/immutable idempotent answers, deterministic grade→Kafka→Profile, ownership, replay and no premature mastery
+PASS M8 actual DTO /profile/me
+PASS M8 actual DTO /content/items
+PASS M8 actual DTO /content/items/{id}
+PASS M8 actual DTO /practice/attempts
+PASS M8 actual DTO /practice/attempts/{id}
+PASS M8 actual DTO /assessments/by-attempt/{id}
+PASS M8 actual DTO /profile/dashboard
+PASS M8 actual DTO /profile/skills
+PASS M8 actual DTO /profile/mistakes
+PASS M8 actual DTO /profile/plans/{id}
+PASS M8 actual DTO /content/knowledge
+PASS M8 actual DTO /ai/coach/threads
+PASS M8 cursor cannot reveal another owner
+PASS M8 recent work query is bounded
+PASS M8 actual HTTP DTOs: 1 samples against 1 executable OpenAPI specifications
+PASS M8 contract validator rejects malformed typed DTOs
+PASS M8 actual HTTP DTOs: 14 samples against 7 executable OpenAPI specifications
+PASS JWT route through gateway
+PASS traced gateway/profile request
+PASS W3C trace propagation and structured redacted service logging
+PASS second learner isolation
+PASS persist preferences with CSRF
+PASS stale revision rejected
+PASS additive Content provisioning reruns preserve existing Profile data
+PASS internal route blocked
+PASS internal containers have no public ports
+PASS database role isolation
+PASS database outage returns explicit 503
+PASS readiness reflects DB outage while process liveness stays healthy
+PASS M6 plan survives DB/service restart
+PASS database/service restart recovery
+PASS private management metrics on all6 applications, application-port denial and safe aggregate labels
+PASS M6 Profile broker/client configuration and service credential boundaries
+PASS operator-drill fixture control
+PASS disabled synthetic erasure identity
+PASS exact synthetic identity lookup
+PASS isolated operator fixture: disabled identity, explicit test-only receipt, two owners, derived job, unknown usage ledger and vector
+PASS Grafana database health and anonymous data-access denial
+PASS private management metrics on all6 applications, application-port denial and safe aggregate labels
+PASS actual Prometheus targets and Alertmanager → authenticated adapter → scoped incident ingest dedup
+MEASURE synthetic encrypted drill {"databases": 6, "backupSeconds": 31.466, "restoreSeconds": 4.577, "quarantineOnly": true, "productionRpoRtoClaim": false}
+PASS encrypted all6 DB backup/restore in networkless quarantine, vector extension, migration checksums, role ownership and overwrite refusal
+PASS controlled approved erasure with disabled identity, all5 service tombstones and explicit retained-scope pending states
+PASS isolated foundation acceptance; no env files or paid providers used
