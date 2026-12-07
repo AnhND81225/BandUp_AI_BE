@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { m7, m7Import } from "./m7.mjs";
 import { m6 } from "./m6.mjs";
+import { m8 } from "./m8.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
@@ -202,6 +203,8 @@ try {
     phase="M6 adaptive learning";
     await m6({page:devicePage,context:device,origin,content});
     await m7({page:devicePage,context:device,origin,content});
+    phase="M8 integration resilience";
+    await m8({page:devicePage,context:device,origin,content});
 
   }
 
@@ -415,7 +418,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {

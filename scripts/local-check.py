@@ -127,6 +127,40 @@ def smoke():
          'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'renew test fixture control identity')
     token = admin['access_token']
     expect(204, request('PUT', base, {'accessTokenLifespan':300}, token), 'restore normal test token TTL')
+    # Renew disposable fixture credentials before dispatch, never replay a rejected mutation.
+    # Aliases let long-running smoke modules retain their original subject handle.
+    fixture_tokens = {}
+
+    def issue_fixture(credentials, label):
+        issued = expect(200, request(
+            'POST', identity+'/realms/bandup/protocol/openid-connect/token',
+            credentials, form=True), label)
+        state = {'credentials': credentials, 'token': issued['access_token'],
+                 'expires': time.time()+issued['expires_in']}
+        fixture_tokens[state['token']] = state
+        return state['token']
+
+    fixture_tokens[token] = {
+        'credentials': {'grant_type':'password', 'client_id':'admin-cli',
+                        'username':ENV['KEYCLOAK_ADMIN_USER'],
+                        'password':ENV['KEYCLOAK_ADMIN_PASSWORD']},
+        'token':token, 'expires':time.time()+admin['expires_in'], 'master':True,
+    }
+
+    def fixture_request(method, url, data=None, token=None, form=False, extra_headers=None):
+        state = fixture_tokens.get(token)
+        if state:
+            if time.time()+30 >= state['expires']:
+                realm = 'master' if state.get('master') else 'bandup'
+                issued = expect(200, request(
+                    'POST', identity+'/realms/'+realm+'/protocol/openid-connect/token',
+                    state['credentials'], form=True),
+                    'renew disposable fixture token before dispatch')
+                state.update(token=issued['access_token'], expires=time.time()+issued['expires_in'])
+                fixture_tokens[state['token']] = state
+            token = state['token']
+        return request(method, url, data, token, form, extra_headers)
+
     def client(name, role=None):
         secret = secrets.token_urlsafe(24)
         body = {'clientId':name, 'secret':secret, 'serviceAccountsEnabled':True, 'standardFlowEnabled':False,
@@ -143,19 +177,17 @@ def smoke():
                 expect(204,request('DELETE',base+'/users/'+account['id']+'/role-mappings/realm',defaults,token),'remove implicit roles from test identity')
             assigned = expect(200,request('GET',base+'/roles/'+role,token=token),'lookup explicit test role')
             expect(204,request('POST',base+'/users/'+account['id']+'/role-mappings/realm',[assigned],token),'assign scoped test role')
-        issued = expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',
-            {'grant_type':'client_credentials','client_id':name,'client_secret':secret},form=True),'issue real signed access token')
-        return issued['access_token']
+        return issue_fixture({'grant_type':'client_credentials','client_id':name,'client_secret':secret}, 'issue real signed access token')
     learner = client('local-smoke-learner','LEARNER')
     other = client('local-smoke-other','LEARNER')
     denied = client('local-smoke-denied')
     for role in ('ADMIN','CONTENT_REVIEWER','CONTENT_AUTHOR'):
         scoped = client('local-smoke-'+role.lower(),role)
-        expect(403,request('GET',gateway+'/api/v1/profile/me',token=scoped),role+' alone cannot read private learner profile')
-        expect(403,request('GET',gateway+'/api/v1/practice/attempts?contentVersionId='+published_content['versionId'],token=scoped),role+' alone cannot read learner practice')
-    expect(401, request('GET',gateway+'/api/v1/profile/me'),'anonymous denied')
-    expect(401, request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
-    expect(403, request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
+        expect(403,fixture_request('GET',gateway+'/api/v1/profile/me',token=scoped),role+' alone cannot read private learner profile')
+        expect(403,fixture_request('GET',gateway+'/api/v1/practice/attempts?contentVersionId='+published_content['versionId'],token=scoped),role+' alone cannot read learner practice')
+    expect(401, fixture_request('GET',gateway+'/api/v1/profile/me'),'anonymous denied')
+    expect(401, fixture_request('GET',gateway+'/api/v1/profile/me',token='invalid'),'invalid token denied')
+    expect(403, fixture_request('GET',gateway+'/api/v1/profile/me',token=denied),'wrong role denied by service')
     rate_token = client('local-smoke-rate','LEARNER')
     def capped_read(_):
         req = urllib.request.Request(gateway+'/api/v1/profile/me', headers={'Authorization':'Bearer '+rate_token})
@@ -167,36 +199,45 @@ def smoke():
     assert sum(status==200 for status,_ in caps)==120, 'Gateway read cap did not enforce 120 admitted reads'
     assert all(status==200 or (status==429 and wait and int(wait)>0) for status,wait in caps)
     print('PASS real Gateway shared abuse cap returns 429 and Retry-After',flush=True)
+    original_owner = expect(200, fixture_request('GET', gateway+'/api/v1/profile/me', token=learner), 'fixture owner before renewal')['ownerId']
+    # Exercise proactive renewal without weakening TTL or waiting for a rejected mutation.
+    fixture_tokens[learner]['expires'] = 0
+    renewed_owner = expect(200, fixture_request('GET', gateway+'/api/v1/profile/me', token=learner), 'fixture owner after renewal')['ownerId']
+    assert original_owner == renewed_owner, 'Fixture renewal changed the authenticated subject'
+    print('PASS proactively renewed signed fixture identity retains the same owner', flush=True)
     spec=importlib.util.spec_from_file_location('practice_smoke',ROOT/'scripts/practice-smoke.py')
     practice_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(practice_smoke)
-    practice_attempt=practice_smoke.run(request,expect,compose,gateway,learner,other,published_content)
+    practice_attempt=practice_smoke.run(fixture_request,expect,compose,gateway,learner,other,published_content)
     spec=importlib.util.spec_from_file_location('m5_smoke',ROOT/'scripts/m5-smoke.py')
     m5_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5_smoke)
-    m5_smoke.run(request,expect,compose,identity,gateway,token,learner,other,practice_attempt)
+    m5_smoke.run(fixture_request,expect,compose,identity,gateway,token,learner,other,practice_attempt)
     spec=importlib.util.spec_from_file_location('m6_smoke',ROOT/'scripts/m6-smoke.py')
     m6_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6_smoke)
-    m6_plan=m6_smoke.run(request,expect,compose,gateway,learner,other,practice_attempt)
-    profile = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
+    m6_plan=m6_smoke.run(fixture_request,expect,compose,gateway,learner,other,practice_attempt)
+    spec=importlib.util.spec_from_file_location('m8_smoke',ROOT/'scripts/m8-smoke.py')
+    m8_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m8_smoke)
+    m8_smoke.run(fixture_request,expect,gateway,learner,other,practice_attempt,published_content,m6_plan)
+    profile = expect(200,fixture_request('GET',gateway+'/api/v1/profile/me',token=learner),'JWT route through gateway')
     trace = '0af7651916cd43dd8448eb211c80319c'
-    traced = expect(200,request('GET',gateway+'/api/v1/profile/me',token=learner,
+    traced = expect(200,fixture_request('GET',gateway+'/api/v1/profile/me',token=learner,
         extra_headers={'traceparent':f'00-{trace}-b7ad6b7169203331-01','X-User-Id':'forged-owner'}),'traced gateway/profile request')
     assert traced['ownerId'] == profile['ownerId'], 'Client-controlled identity affected ownership'
     logs = compose('logs','--no-color','learning-profile-service',capture=True).stdout.decode()
     records = [json.loads(line[line.index('{'):]) for line in logs.splitlines() if '{' in line and 'Profile preferences read' in line]
     assert any(row.get('traceId') == trace for row in records), 'W3C trace did not reach the service log'
     print('PASS W3C trace propagation and structured redacted service logging',flush=True)
-    expect(200,request('GET',gateway+'/api/v1/profile/me',token=other),'second learner isolation')
-    assert profile['ownerId'] != request('GET',gateway+'/api/v1/profile/me',token=other)[1]['ownerId']
+    expect(200,fixture_request('GET',gateway+'/api/v1/profile/me',token=other),'second learner isolation')
+    assert profile['ownerId'] != fixture_request('GET',gateway+'/api/v1/profile/me',token=other)[1]['ownerId']
     preferences = {'name':'Local check learner','examTrack':'Academic','targetBand':7.5,'officialScore':None,
         'examDate':None,'timezone':'Asia/Ho_Chi_Minh','dailyMinutes':15,'interests':[], 'expectedRevision':profile['revision']}
-    expect(200,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'persist preferences with CSRF')
-    expect(409,request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'stale revision rejected')
-    assert request('GET',gateway+'/api/v1/profile/me',token=other)[1]['name'] == ''
+    expect(200,fixture_request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'persist preferences with CSRF')
+    expect(409,fixture_request('PATCH',gateway+'/api/v1/profile/preferences',preferences,learner),'stale revision rejected')
+    assert fixture_request('GET',gateway+'/api/v1/profile/me',token=other)[1]['name'] == ''
     for _ in range(2):
         compose('exec','-T','postgres','psql','-U','postgres','-f','/docker-entrypoint-initdb.d/20-content.sql',capture=True)
-    assert request('GET',gateway+'/api/v1/profile/me',token=learner)[1]['name']==preferences['name']
+    assert fixture_request('GET',gateway+'/api/v1/profile/me',token=learner)[1]['name']==preferences['name']
     print('PASS additive Content provisioning reruns preserve existing Profile data',flush=True)
-    expect(403,request('GET',gateway+'/internal/private',token=learner),'internal route blocked')
+    expect(403,fixture_request('GET',gateway+'/internal/private',token=learner),'internal route blocked')
     # Services have no published host ports.
     result = compose('ps','--format','json',capture=True)
     rows = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
@@ -213,7 +254,7 @@ def smoke():
     print('PASS database role isolation',flush=True)
     compose('stop','postgres',capture=True)
     started = time.monotonic()
-    failure = expect(503,request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
+    failure = expect(503,fixture_request('GET',gateway+'/api/v1/profile/me',token=learner),'database outage returns explicit 503')
     assert failure['code']=='SERVICE_TEMPORARILY_UNAVAILABLE' and failure['action']=='RETRY_REQUEST'
     assert failure['traceId'] and failure['retryable'] is True, 'Outage recovery metadata is missing'
     assert time.monotonic()-started < 8, 'Dependency failure was not bounded'
@@ -225,11 +266,11 @@ def smoke():
     compose('restart','learning-profile-service','postgres',capture=True)
     for _ in range(60):
         try:
-            result = request('GET',gateway+'/api/v1/profile/me',token=learner)
+            result = fixture_request('GET',gateway+'/api/v1/profile/me',token=learner)
             if result[0] == 200:
                 assert result[1]['ownerId'] == profile['ownerId']
                 assert result[1]['name'] == preferences['name']
-                recovered=expect(200,request('GET',gateway+'/api/v1/profile/plans/'+m6_plan,token=learner),'M6 plan survives DB/service restart')
+                recovered=expect(200,fixture_request('GET',gateway+'/api/v1/profile/plans/'+m6_plan,token=learner),'M6 plan survives DB/service restart')
                 assert any(task['state']=='COMPLETED' for task in recovered['tasks'])
                 print('PASS database/service restart recovery',flush=True)
                 return

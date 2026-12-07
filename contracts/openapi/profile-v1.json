@@ -692,8 +692,9 @@
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "minLength": 0,
+            "maxLength": 80,
+            "description": "Empty until the learner saves a name; onboarding completion and PreferenceUpdate still require a nonblank name."
           },
           "currentLevel": {
             "type": "string",

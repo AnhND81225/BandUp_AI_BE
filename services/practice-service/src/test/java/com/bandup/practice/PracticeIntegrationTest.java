@@ -49,6 +49,7 @@ class PracticeIntegrationTest {
   @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
   @Autowired tools.jackson.databind.ObjectMapper mapper;
   @Autowired OutboxRelay relay;
+  @Autowired org.springframework.transaction.PlatformTransactionManager manager;
   @MockitoBean ContentClient content;
   final UUID contentId = UUID.randomUUID(), versionId = UUID.randomUUID();
 
@@ -589,5 +590,68 @@ class PracticeIntegrationTest {
         assertEquals("Existing immutable submission", row.getString(2));
       }
     }
+  }
+
+  @Test
+  void recentWritingIsOwnedBoundedCursorStableAndBackwardsCompatible() throws Exception {
+    var other = start("bob");
+    // Transaction timestamp is shared at insertion; immutable attempt identity is never rewritten.
+    new org.springframework.transaction.support.TransactionTemplate(manager)
+        .executeWithoutResult(status -> {
+          try {
+            start("alice");
+            start("alice");
+          } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+          }
+        });
+    var response =
+        mvc.perform(
+                get("/api/v1/practice/attempts")
+                    .param("writingOnly", "true")
+                    .param("limit", "1")
+                    .with(learner("alice")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var page = mapper.readTree(response);
+    assertEquals(1, page.size());
+    assertEquals("Test question", page.get(0).path("title").asString());
+    assertEquals(contentId.toString(), page.get(0).path("contentId").asString());
+    assertEquals("GUIDED", page.get(0).path("mode").asString());
+    assertFalse(response.contains("owner_id"));
+    assertFalse(response.contains("content_snapshot"));
+    assertFalse(response.contains("text"));
+    String cursor = page.get(0).path("id").asString();
+    var next =
+        mvc.perform(
+                get("/api/v1/practice/attempts")
+                    .param("writingOnly", "true")
+                    .param("limit", "1")
+                    .param("cursor", cursor)
+                    .with(learner("alice")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(1, mapper.readTree(next).size());
+    assertNotEquals(cursor, mapper.readTree(next).get(0).path("id").asString());
+    mvc.perform(
+            get("/api/v1/practice/attempts")
+                .param("cursor", other.get("id").toString())
+                .with(learner("alice")))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            get("/api/v1/practice/attempts")
+                .param("contentVersionId", versionId.toString())
+                .with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2));
+    mvc.perform(get("/api/v1/practice/attempts").param("limit", "51").with(learner("alice")))
+        .andExpect(status().is(422));
+    mvc.perform(get("/api/v1/practice/attempts").with(learner("new-owner")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
   }
 }

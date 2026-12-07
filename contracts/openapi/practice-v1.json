@@ -273,12 +273,42 @@
           {
             "name": "contentVersionId",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
             },
-            "description": "Latest50 owned attempts for an exact content version; no private ID disclosure"
+            "description": "Optional exact content version; omitted reads recent owned work. Existing filtered callers retain the array shape."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Owned attempt UUID, ordered by descending startedAt/id. Unowned cursor returns404."
+          },
+          {
+            "name": "writingOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -2364,7 +2394,13 @@
           "state",
           "revision",
           "startedAt",
-          "submittedAt"
+          "submittedAt",
+          "contentId",
+          "contentVersionId",
+          "contentType",
+          "title",
+          "mode",
+          "track"
         ],
         "properties": {
           "id": {
@@ -2391,6 +2427,43 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "WRITING_TASK_1",
+              "WRITING_TASK_2",
+              "DIAGNOSTIC",
+              "TRANSFER"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GUIDED",
+              "INDEPENDENT"
+            ]
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "Academic",
+              "General Training"
+            ]
           }
         }
       },

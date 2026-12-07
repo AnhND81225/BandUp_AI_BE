@@ -24,11 +24,14 @@ class PracticeController {
   private final JdbcClient db;
   private final ObjectMapper mapper;
   private final ContentClient content;
+  private final RecentAttemptQuery recent;
 
-  PracticeController(JdbcClient db, ObjectMapper mapper, ContentClient content) {
+  PracticeController(
+      JdbcClient db, ObjectMapper mapper, ContentClient content, RecentAttemptQuery recent) {
     this.db = db;
     this.mapper = mapper;
     this.content = content;
+    this.recent = recent;
   }
 
   record SessionInput(
@@ -138,11 +141,13 @@ class PracticeController {
   }
 
   @GetMapping("/attempts")
-  List<Map<String, Object>> attempts(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam UUID contentVersionId) {
-    return rows(
-        "SELECT jsonb_build_object('id',a.id,'state',a.state,'revision',a.revision,'startedAt',a.started_at,'submittedAt',a.submitted_at)::text FROM attempt a WHERE owner_id=:owner AND content_version_id=:version ORDER BY started_at DESC,id LIMIT 50",
-        Map.of("owner", jwt.getSubject(), "version", contentVersionId));
+  List<RecentAttemptQuery.Summary> attempts(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(required = false) UUID contentVersionId,
+      @RequestParam(defaultValue = "50") int limit,
+      @RequestParam(required = false) UUID cursor,
+      @RequestParam(defaultValue = "false") boolean writingOnly) {
+    return recent.list(jwt.getSubject(), contentVersionId, limit, cursor, writingOnly);
   }
 
   @PatchMapping("/attempts/{id}/draft")
