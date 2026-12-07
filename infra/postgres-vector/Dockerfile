@@ -9,6 +9,6 @@ FROM postgres:17.12-alpine
 # Preserve the official entrypoint interface while removing the vulnerable Go gosu binary.
 RUN apk add --no-cache su-exec \
  && rm /usr/local/bin/gosu \
- && ln -s /sbin/su-exec /usr/local/bin/gosu \
- && gosu postgres true
+ && sed -i 's/exec gosu /exec su-exec /g' /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
+ && su-exec postgres true
 COPY --from=extension /extension/ /

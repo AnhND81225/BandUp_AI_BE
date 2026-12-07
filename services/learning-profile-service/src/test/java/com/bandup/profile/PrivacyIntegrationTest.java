@@ -36,6 +36,7 @@ class PrivacyIntegrationTest {
   static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12-alpine");
 
   @Autowired PrivacyService privacy;
+  @Autowired AssessmentConsumer consumer;
   @Autowired PrivacyDownloadController download;
   @Autowired AdaptiveStore s;
   @Autowired MockMvc mvc;
@@ -166,6 +167,34 @@ class PrivacyIntegrationTest {
                         .authorities(new SimpleGrantedAuthority("ROLE_LEARNER"))))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("ACCOUNT_DELETING"));
+    var event =
+        Map.of(
+            "eventId",
+            UUID.randomUUID(),
+            "type",
+            "correction.completed",
+            "schemaVersion",
+            1,
+            "occurredAt",
+            Instant.now().toString(),
+            "ownerId",
+            owner,
+            "aggregateId",
+            UUID.randomUUID(),
+            "aggregateRevision",
+            1,
+            "correlationId",
+            UUID.randomUUID(),
+            "payload",
+            Map.of(
+                "checkId",
+                UUID.randomUUID(),
+                "assessmentId",
+                UUID.randomUUID(),
+                "findingId",
+                UUID.randomUUID()));
+    assertFalse(consumer.accept(s.json(event), owner));
+    verify(http, never()).get(anyString());
     assertEquals("origin", s.db.sql("SHOW session_replication_role").query(String.class).single());
   }
 }

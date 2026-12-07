@@ -2,7 +2,7 @@ name: bandup
 services:
   postgres:
     build: {context: ./postgres-vector}
-    image: bandup/postgres-vector:17.12-vector0.8.7-ops1
+    image: bandup/postgres-vector:17.12-vector0.8.7-ops2
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Provide POSTGRES_ADMIN_PASSWORD}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Provide IDENTITY_DB_PASSWORD}
