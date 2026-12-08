@@ -743,7 +743,8 @@
       {
         "client": "ai-tutor-worker",
         "roles": [
-          "READ_SUBMISSION"
+          "READ_SUBMISSION",
+          "MEDIA_READ"
         ]
       },
       {

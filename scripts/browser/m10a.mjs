@@ -10,7 +10,7 @@ export async function m10a({page,context,origin,ui,fresh=false,admin,login,passw
     const response=await request.fetch(origin+(path.startsWith('/api/v1/')?path:'/api/v1'+path),{method,data,headers:{[csrf.headerName]:csrf.token,'Idempotency-Key':key,'Content-Type':binary?'audio/wav':'application/json'}});
     assert.ok(response.ok(),`Speaking mutation HTTP ${response.status()} at ${path.split('?')[0]}`);return response.status()===204?null:response.json();
   };
-  page.on('response',async response=>{if(response.url().includes('/api/v1/practice/media') && response.status()>=400){const problem=await response.json().catch(()=>({}));console.log('FAIL M10a media HTTP '+response.status()+' code '+(/^[A-Z_]+$/.test(problem.code)?problem.code:'UNKNOWN'));}});
+  page.on('response',async response=>{if((response.url().includes('/api/v1/practice/media') || response.url().includes('/api/v1/ai/speech')) && response.status()>=400){const problem=await response.json().catch(()=>({}));console.log('FAIL M10a media HTTP '+response.status()+' code '+(/^[A-Z_]+$/.test(problem.code)?problem.code:'UNKNOWN'));}});
   let sid,mid,snapshot;
   try {
   if(ui){

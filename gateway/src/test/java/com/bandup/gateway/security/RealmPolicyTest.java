@@ -36,6 +36,11 @@ class RealmPolicyTest {
         assertFalse(client.get("fullScopeAllowed").asBoolean());
       }
     }
+    for (var scope : realm.path("clientScopeMappings").path("bandup-practice")) {
+      if (scope.path("client").asString().equals("ai-tutor-worker"))
+        assertTrue(scope.path("roles").toString().contains("MEDIA_READ"));
+      else assertFalse(scope.path("roles").toString().contains("MEDIA_READ"));
+    }
     var roles = realm.get("roles").get("client");
     assertEquals(4, roles.get("bandup-admin").size());
     assertTrue(roles.get("bandup-content").toString().contains("RETRIEVAL_VERIFY"));
