@@ -3506,7 +3506,8 @@
                     "type": "string",
                     "enum": [
                       "TEXT",
-                      "EMBEDDING"
+                      "EMBEDDING",
+                      "SPEECH"
                     ]
                   },
                   "inputPerMillion": {
@@ -3526,6 +3527,18 @@
                   },
                   "reason": {
                     "type": "string"
+                  },
+                  "audioPerSecond": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Required for SPEECH; absent for token rates. Reviewed USD per second."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }

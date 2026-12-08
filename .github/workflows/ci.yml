@@ -35,9 +35,15 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts
         working-directory: scripts/browser
-      - run: npx playwright install --with-deps chromium
+      - name: Prepare native browser
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            google-chrome --version
+          else
+            npx playwright install --with-deps chromium
+          fi
         working-directory: scripts/browser
-      - run: python3 scripts/local-check.py --operations
+      - run: python3 scripts/local-check.py --operations --speaking
   security:
     runs-on: ubuntu-24.04
     steps:

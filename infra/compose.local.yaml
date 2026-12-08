@@ -1,0 +1,35 @@
+# Personal local only. Fresh project name comes from init-local.py; no deployment volume is reset.
+services:
+  frontend:
+    build:
+      context: ../../BandUp_AI_FE
+      dockerfile: Dockerfile
+    image: bandup/frontend:personal-local
+    ports: ["127.0.0.1:3000:8080"]
+    networks: [edge]
+    depends_on:
+      gateway: {condition: service_healthy}
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [edge]
+    environment:
+      MP_MAX_MESSAGES: "100"
+    restart: unless-stopped
+  keycloak:
+    environment:
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@example.invalid}
+  ai-tutor-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      BANDUP_LOCAL_DEVELOPMENT: ${BANDUP_LOCAL_DEVELOPMENT:-true}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      AI_PAID_CALLS_ENABLED: ${AI_PAID_CALLS_ENABLED:-false}
+      AI_RELEASE_REVIEW_REF: ${AI_RELEASE_REVIEW_REF:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_TEXT_MODEL: ${OPENAI_TEXT_MODEL:-gpt-5.4-mini-2026-03-17}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      SPEECH_PROVIDER: ${SPEECH_PROVIDER:-auto}

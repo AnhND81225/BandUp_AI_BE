@@ -106,6 +106,34 @@ public class ServiceHttp {
         text, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
   }
 
+  public byte[] audio(String uri) {
+    try {
+      var request =
+          HttpRequest.newBuilder(URI.create(uri))
+              .timeout(Duration.ofSeconds(15))
+              .header("Authorization", "Bearer " + token())
+              .GET()
+              .build();
+      var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+      try (var input = response.body()) {
+        if (response.statusCode() != 200)
+          throw new DomainProblem(
+              HttpStatus.valueOf(response.statusCode()),
+              "MEDIA_UNAVAILABLE",
+              "The authorized recording could not be read.",
+              null);
+        byte[] bytes = input.readNBytes(15 * 1024 * 1024 + 1);
+        if (bytes.length > 15 * 1024 * 1024) throw failure();
+        return bytes;
+      }
+    } catch (java.io.IOException ex) {
+      throw failure();
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw failure();
+    }
+  }
+
   public static String encode(String value) {
     return URLEncoder.encode(value, StandardCharsets.UTF_8);
   }

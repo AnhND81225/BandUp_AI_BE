@@ -212,4 +212,39 @@ class GatewaySecurityTest {
                         "other-client", java.util.Map.of("roles", java.util.List.of("AI_VIEWER")))))
             .isEmpty());
   }
+
+  @Test
+  void privateAudioPutAllowsOnlyConfiguredOriginAndStillRequiresCsrf() {
+    String path =
+        "http://localhost:8080/api/v1/practice/media/00000000-0000-0000-0000-000000000001/content";
+    client
+        .options()
+        .uri(path)
+        .header("Origin", "http://localhost:3000")
+        .header("Access-Control-Request-Method", "PUT")
+        .header("Access-Control-Request-Headers", "Content-Type,X-XSRF-TOKEN")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .valueEquals("Access-Control-Allow-Origin", "http://localhost:3000");
+    client
+        .options()
+        .uri(path)
+        .header("Origin", "https://evil.example")
+        .header("Access-Control-Request-Method", "PUT")
+        .exchange()
+        .expectStatus()
+        .isForbidden();
+    client
+        .mutateWith(mockJwt())
+        .put()
+        .uri(path)
+        .header("Origin", "http://localhost:3000")
+        .header("Content-Type", "audio/wav")
+        .bodyValue(new byte[] {1, 2})
+        .exchange()
+        .expectStatus()
+        .isForbidden();
+  }
 }

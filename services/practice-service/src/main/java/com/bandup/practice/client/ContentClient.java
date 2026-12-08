@@ -30,6 +30,37 @@ public class ContentClient {
     this.profile = profile;
   }
 
+  public List<Map<String, Object>> skills(Jwt jwt) {
+    try {
+      var response =
+          client.send(
+              HttpRequest.newBuilder(URI.create(base + "/api/v1/content/skills"))
+                  .timeout(Duration.ofSeconds(4))
+                  .header("Authorization", "Bearer " + jwt.getTokenValue())
+                  .GET()
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200 || response.body().length() > 100000)
+        throw new IllegalStateException();
+      return mapper.readValue(
+          response.body(),
+          new tools.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+    } catch (java.io.IOException ex) {
+      throw new PracticeProblem(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "CONTENT_NOT_AVAILABLE",
+          "The language skill registry is unavailable.",
+          null);
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new PracticeProblem(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "CONTENT_NOT_AVAILABLE",
+          "The skill lookup was interrupted.",
+          null);
+    }
+  }
+
   public Map<String, Object> current(Jwt jwt, UUID id, UUID version) {
     try {
       var request =

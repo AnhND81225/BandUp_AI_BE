@@ -232,7 +232,8 @@ public class RagService {
       @NotNull @Pattern(regexp = "Academic|General Training") String track,
       @NotBlank @Size(max = 80) String skillId,
       @NotBlank @Size(max = 20) String language,
-      @NotNull @Pattern(regexp = "ASSESSMENT|COACH|REVISION|SPEAKING_TEXT") String purpose,
+      @NotNull @Pattern(regexp = "ASSESSMENT|COACH|REVISION|SPEAKING_TEXT|SPEAKING_AUDIO")
+          String purpose,
       @NotNull @Pattern(regexp = "GUIDED|INDEPENDENT") String mode,
       @Min(1) @Max(6) int topK,
       @Size(max = 1000) String queryText) {}

@@ -1,0 +1,194 @@
+{
+  "scope": "M10a recorded Speaking/Deepgram and personal-local env configuration only; stop before merge/deploy/M10b",
+  "date": "2026-12-08",
+  "branches": {
+    "BE": "m10a-speaking",
+    "FE": "m10a-speaking"
+  },
+  "bases": {
+    "BE": "c218d09ce64e60e215355a4e9943c4151cfb0be0",
+    "FE": "66890f655d36a2df8addf884c69ab1f1ecc70fa9"
+  },
+  "issues": {
+    "BE": 19,
+    "FE": 20
+  },
+  "java": {
+    "commands": [
+      "JAVA_HOME=<JDK21> ./mvnw -B clean verify",
+      "JAVA_HOME=<JDK21> ./mvnw -B -pl services/practice-service -am spotless:apply verify"
+    ],
+    "result": "PASS",
+    "tests": 152,
+    "modules": [
+      {
+        "module": "gateway",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/ai-tutor-service",
+        "tests": 40,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/assessment-service",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/content-service",
+        "tests": 35,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/learning-profile-service",
+        "tests": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/practice-service",
+        "tests": 27,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "full_clean_note": "Full clean151 passed; final joined-transcript boundary fix and added case separately reverified all27 Practice tests. Final PR CI runs the entire152-test suite on the exact handoff head."
+  },
+  "python": {
+    "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+    "result": "PASS",
+    "tests": 9
+  },
+  "frontend": {
+    "commands": [
+      "npm run format:check",
+      "npm run lint",
+      "npm run build",
+      "npm run test:admin",
+      "npm run test:api",
+      "npm run test:legacy",
+      "npm audit --audit-level=critical"
+    ],
+    "tests": 54,
+    "admin": 7,
+    "api": 43,
+    "legacy": 4,
+    "result": "PASS",
+    "npm_vulnerabilities": 0
+  },
+  "contracts": {
+    "command": "npm run contracts --prefix scripts/browser",
+    "result": "PASS",
+    "descriptions": 13,
+    "existing_warnings": 22
+  },
+  "migrations": {
+    "preserved": 28,
+    "new": [
+      "Practice V6 private_speaking_media",
+      "AI Tutor V6 speech_transcription_and_usage"
+    ],
+    "result": "PASS byte equality against baseline"
+  },
+  "private_s3": {
+    "result": "PASS real RustFS1.0.7 SDK roundtrip/range/unsigned403/delete in PrivateStorageTest"
+  },
+  "security_scans": {
+    "result": "PASS",
+    "source_and_packaged_jars": "zero CRITICAL vulnerabilities and zero secrets, ignore-safe copy without reading owner env",
+    "images": "FE, Practice, AI Tutor, RustFS1.0.7, Mailpit1.34.1: zero CRITICAL",
+    "audit": "npm zero vulnerabilities"
+  },
+  "static_fe_runtime": {
+    "result": "PASS nonroot readonly nginx, media/microphone same-origin policy, internal/env denial and RFC9457 unavailable state"
+  },
+  "native_acceptance": {
+    "focused": {
+      "command": "python3 scripts/local-check.py --frontend --speaking-only",
+      "result": "PASS",
+      "BE_runtime_head": "d481612",
+      "FE_runtime_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38"
+    },
+    "full": {
+      "command": "python3 scripts/local-check.py --frontend --operations --speaking",
+      "result": "PASS",
+      "BE_runtime_head": "5a4c12e",
+      "FE_runtime_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38",
+      "log_sha256": "76f46aceb97750fec2ba5ad6e0d1b495297293eb2db77f6f7d8112eeff4dc12d",
+      "pass_receipts": 381,
+      "coverage": [
+        "Chrome fake-device actual MediaRecorder/WAV",
+        "consent/permission denial/stop tracks on exit",
+        "private playback and signed expiry",
+        "actual second-account read/delete404 and anonymous401",
+        "raw/edited distinction, no transcript in device command storage",
+        "grounded follow-up/final/reload/mobile layout",
+        "cross-service derived-data deletion",
+        "M1-M9 UI/auth/content/adaptive/operations regressions",
+        "all6 DB encrypted backup/restore and controlled erasure"
+      ],
+      "final_stabilization": "Canonical replay fingerprints verified by exact-head native Speaking d481612/FE601061a; joined-character bounds use consistent UTF-16 units and separators, with ASCII/supplementary Unicode boundary coverage in all27 Practice tests and final exact-head CI."
+    }
+  },
+  "personal_local_blank_keys": {
+    "result": "PASS isolated Docker frontend/Gateway/all5services, private S3, Mailpit SMTP import, fresh bounded policies and blank keys",
+    "command": "python3 scripts/local-ready-check.py",
+    "owner_env_read": false,
+    "paid_calls": 0
+  },
+  "ci": {
+    "receipt_location": "Paired PR descriptions/checks record the final head SHA and successful required runs at handoff; kept outside this commit to avoid self-referential receipt updates.",
+    "previous_code_head": "5a4c12e",
+    "previous_backend_run": "https://github.com/AnhND81225/BandUp_AI_BE/actions/runs/48098276166",
+    "previous_result": "PASS all4",
+    "frontend_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38",
+    "frontend_result": "PASS",
+    "handoff_policy": "Do not mark PR ready or finish handoff until all checks on the final paired heads succeed."
+  },
+  "owner_env": {
+    "result": "CREATED_MISSING_FILES_ONCE",
+    "paths": [
+      "workspace BE root/.env",
+      "/Users/ducanh/Downloads/java/BandUp_AI_BE/.env"
+    ],
+    "provider_keys": "blank",
+    "mode": "0600",
+    "existing_files_opened_or_overwritten": false,
+    "git_tracked": false
+  },
+  "release_gates": [
+    "Owner review/merge",
+    "Real Deepgram/OpenAI smoke and account/model/quota access",
+    "Independent corpus rights/content review",
+    "Expert scoring calibration; all scores stay null",
+    "Provider processing/retention and S3 backup/restore approval",
+    "Real staging/TLS/SMTP and human pilot"
+  ],
+  "deployed": false,
+  "next_milestone_started": false,
+  "paired_prs": {
+    "BE": "https://github.com/AnhND81225/BandUp_AI_BE/pull/20",
+    "FE": "https://github.com/AnhND81225/BandUp_AI_FE/pull/21"
+  },
+  "downloads": {
+    "directory": "/Users/ducanh/Downloads/java",
+    "repositories": [
+      "BandUp_AI_BE",
+      "BandUp_AI_FE"
+    ],
+    "branch": "m10a-speaking",
+    "policy": "fast-forward only; preserve existing env and IDE files"
+  }
+}

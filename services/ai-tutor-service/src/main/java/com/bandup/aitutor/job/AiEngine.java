@@ -165,36 +165,80 @@ public class AiEngine {
           503,
           "AI_PROVIDER_NOT_CONFIGURED",
           "AI provider is disabled. Your work is retained; configure approved runtime access before retrying.");
-    UUID id = UUID.fromString(job.get("id").toString()),
-        attempt = UUID.fromString(job.get("attempt_id").toString());
+    UUID id = UUID.fromString(job.get("id").toString());
+    UUID attempt =
+        job.get("attempt_id") == null ? null : UUID.fromString(job.get("attempt_id").toString());
     String owner = job.get("owner_id").toString(), feature = job.get("feature").toString();
     var payload = s.parse(s.json(job.get("payload")));
     Long revision = payload.get("submittedRevision") instanceof Number n ? n.longValue() : null;
-    var snapshot =
-        snapshot(
-            owner,
-            attempt,
-            feature.equals("ASSESSMENT")
-                ? "ASSESSMENT"
-                : feature.equals("REVISION")
-                    ? "REVISION"
-                    : feature.equals("SPEAKING_TEXT") ? "SPEAKING_TEXT" : "COACH",
-            revision);
-    var task =
-        http.get(
-            content
-                + "/internal/content/items/"
-                + snapshot.get("contentId")
-                + "?versionId="
-                + snapshot.get("contentVersionId"));
-    if (!snapshot.get("contentVersionId").equals(task.get("versionId"))
-        || !snapshot.get("skillId").equals(task.get("skillId")))
-      throw AiStore.error(
-          422,
-          "CONTENT_NOT_AVAILABLE",
-          "The original task is no longer eligible; the submitted work is retained.");
+    Map<String, Object> voice =
+        feature.equals("SPEAKING_AUDIO")
+            ? voiceSnapshot(owner, UUID.fromString(payload.get("voiceSnapshotId").toString()))
+            : null;
+    Map<String, Object> snapshot, task;
+    if (voice != null && attempt == null) {
+      if (voice.get("contextAttemptId") != null)
+        throw AiStore.error(403, "ACCESS_DENIED", "The voice context does not match its job.");
+      var cue = s.json.valueToTree(voice.get("cue"));
+      if (!cue.path("skillId").asString().matches("[a-zA-Z0-9_.-]{1,80}")
+          || cue.path("objective").asString().isBlank())
+        throw AiStore.error(
+            422,
+            "VALIDATION_FAILED",
+            "The personal topic requires a verified language-skill context.");
+      snapshot = new LinkedHashMap<>();
+      snapshot.put("text", voice.get("transcript"));
+      snapshot.put("skillId", cue.path("skillId").asString());
+      snapshot.put("track", "Academic");
+      snapshot.put("mode", "GUIDED");
+      snapshot.put("contentType", "SPEAKING_AUDIO");
+      task =
+          Map.of(
+              "prompt",
+              cue.path("prompt").asString(),
+              "objective",
+              cue.path("objective").asString(),
+              "skillId",
+              cue.path("skillId").asString(),
+              "language",
+              "en");
+    } else {
+      snapshot =
+          snapshot(
+              owner,
+              attempt,
+              feature.equals("ASSESSMENT")
+                  ? "ASSESSMENT"
+                  : feature.equals("REVISION")
+                      ? "REVISION"
+                      : Set.of("SPEAKING_TEXT", "SPEAKING_AUDIO").contains(feature)
+                          ? feature
+                          : "COACH",
+              revision);
+      if (voice != null) {
+        if (!attempt.toString().equals(voice.get("contextAttemptId")))
+          throw AiStore.error(
+              403, "ACCESS_DENIED", "The voice snapshot does not match its context.");
+        snapshot = new LinkedHashMap<>(snapshot);
+        snapshot.put("text", voice.get("transcript"));
+      }
+      task =
+          http.get(
+              content
+                  + "/internal/content/items/"
+                  + snapshot.get("contentId")
+                  + "?versionId="
+                  + snapshot.get("contentVersionId"));
+      if (!snapshot.get("contentVersionId").equals(task.get("versionId"))
+          || !snapshot.get("skillId").equals(task.get("skillId")))
+        throw AiStore.error(
+            422,
+            "CONTENT_NOT_AVAILABLE",
+            "The original task is no longer eligible; the submitted work is retained.");
+    }
     String type = snapshot.get("contentType").toString(),
         rubricVersion = type.equals("WRITING_TASK_1") ? "writing-task1-v1" : "writing-task2-v1";
+    if (feature.equals("SPEAKING_AUDIO")) rubricVersion = "speaking-language-v1";
     if (feature.equals("ASSESSMENT") && !rubricVersion.equals(payload.get("rubricVersion")))
       throw AiStore.error(
           422,
@@ -206,9 +250,11 @@ public class AiEngine {
             "COHERENCE_COHESION",
             "LEXICAL_RESOURCE",
             "GRAMMATICAL_RANGE_ACCURACY");
+    if (feature.equals("SPEAKING_AUDIO"))
+      rubric = List.of("COHERENCE_COHESION", "LEXICAL_RESOURCE", "GRAMMATICAL_RANGE_ACCURACY");
     var learnerContext = new LinkedHashMap<String, Object>();
     String contextNotice = "NOT_REQUESTED";
-    if (!feature.equals("ASSESSMENT")) {
+    if (!feature.equals("ASSESSMENT") && attempt != null) {
       try {
         var context =
             http.get(
@@ -302,6 +348,26 @@ public class AiEngine {
           "Required evidence does not fit the approved context budget.");
     var input = new LinkedHashMap<String, Object>();
     input.put("feature", feature);
+    if (voice != null) {
+      var evidence = new ArrayList<Map<String, Object>>();
+      for (var turn : s.json.valueToTree(voice.get("turns")))
+        evidence.add(
+            Map.of(
+                "edited",
+                turn.path("edited").asBoolean(),
+                "durationSeconds",
+                turn.path("durationSeconds").asDouble(),
+                "recognitionConfidence",
+                turn.path("confidence").asDouble()));
+      input.put(
+          "voiceEvidence",
+          Map.of(
+              "turns",
+              evidence,
+              "notice",
+              "Confirmed text may be edited; recognition confidence is not pronunciation accuracy. No acoustic grade."));
+      input.put("phase", voice.get("phase"));
+    }
     input.put("task", task.get("prompt"));
     input.put("rubric", rubric);
     input.put("rubricVersion", rubricVersion);
@@ -337,12 +403,17 @@ public class AiEngine {
       input.put("targetFinding", finding.get("finding"));
       input.put("revision", payload.get("revision"));
     }
+    String promptVersion =
+        feature.equals("SPEAKING_AUDIO") ? "grounded-speaking-v1" : "grounded-writing-v1";
     String instructions =
         s.db
-                .sql("SELECT instructions FROM prompt_version WHERE id='grounded-writing-v1'")
+                .sql("SELECT instructions FROM prompt_version WHERE id=:id")
+                .param("id", promptVersion)
                 .query(String.class)
                 .single()
-            + " Return exactly four task-specific criteria. Quotes in findings must match UTF-16 offsets in essay. Cite only selected chunk/version IDs with exact source excerpts. A correction check is assisted, never mastery. For speaking text do not claim pronunciation, WPM or audio analysis. Scores remain null until a qualified benchmark is accepted.";
+            + " Return exactly "
+            + rubric.size()
+            + " supplied criteria. Quotes in findings must match UTF-16 offsets in essay. Cite only selected chunk/version IDs with exact source excerpts. A correction check is assisted, never mastery. For text-only speaking do not claim WPM or audio analysis. Scores remain null until a qualified benchmark is accepted.";
     String data = s.json(input);
     var reservation =
         ledger.reserve(
@@ -379,9 +450,15 @@ public class AiEngine {
     result.put("learnerContextNotice", contextNotice);
     result.put("learnerProjection", learnerContext.get("projection"));
     result.put("retrievalId", retrieval.get("retrievalId"));
-    result.put("promptVersion", "grounded-writing-v1");
+    if (voice != null) {
+      voiceSnapshot(owner, UUID.fromString(payload.get("voiceSnapshotId").toString()));
+      result.put("voiceSnapshotId", voice.get("id"));
+      result.put("phase", voice.get("phase"));
+      result.put("audioEvidenceNotice", voice.get("evidenceNotice"));
+    }
+    result.put("promptVersion", promptVersion);
     result.put("rubricVersion", rubricVersion);
-    result.put("scorerVersion", "grounded-writing-v1");
+    result.put("scorerVersion", promptVersion);
     result.put("model", textModel);
     result.put("resolvedModel", answer.usage().resolvedModel());
     result.put("callId", reservation.id());
@@ -478,6 +555,23 @@ public class AiEngine {
     return allowed;
   }
 
+  public Map<String, Object> voiceSnapshot(String owner, UUID id) {
+    var value =
+        http.get(
+            practice
+                + "/internal/practice/voice-snapshots/"
+                + id
+                + "?ownerId="
+                + ServiceHttp.encode(owner));
+    if (!id.toString().equals(Objects.toString(value.get("id")))
+        || !owner.equals(value.get("ownerId"))
+        || !Set.of("FOLLOW_UP", "FINAL").contains(value.get("phase"))
+        || Objects.toString(value.get("transcript"), "").isBlank()
+        || Objects.toString(value.get("transcript"), "").length() > 5000)
+      throw AiStore.error(403, "ACCESS_DENIED", "The immutable voice snapshot binding is invalid.");
+    return value;
+  }
+
   static Map<String, Object> validate(
       Feedback body,
       Map<String, Object> snapshot,
@@ -490,7 +584,7 @@ public class AiEngine {
         || blank(body.uncertainty)
         || body.passed == null
         || body.criteria == null
-        || body.criteria.size() != 4
+        || body.criteria.size() != rubric.size()
         || body.findings == null
         || body.findings.size() > 30
         || body.citations == null

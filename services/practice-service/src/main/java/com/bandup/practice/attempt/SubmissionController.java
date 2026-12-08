@@ -27,7 +27,8 @@ class SubmissionController {
       @RequestParam(required = false) Long revision) {
     if (!Set.of("assessment-worker", "ai-tutor-worker").contains(caller.getClaimAsString("azp"))
         || ownerId.length() > 255
-        || !Set.of("ASSESSMENT", "COACH", "REVISION", "SPEAKING_TEXT").contains(purpose)
+        || !Set.of("ASSESSMENT", "COACH", "REVISION", "SPEAKING_TEXT", "SPEAKING_AUDIO")
+            .contains(purpose)
         || (!"ai-tutor-worker".equals(caller.getClaimAsString("azp"))
             && !purpose.equals("ASSESSMENT")))
       throw new PracticeProblem(

@@ -4,11 +4,12 @@ import { m7, m7Import } from "./m7.mjs";
 import { m6 } from "./m6.mjs";
 import { m8 } from "./m8.mjs";
 import { m9 } from "./m9.mjs";
+import { m10a } from "./m10a.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink } = JSON.parse((await lines.next()).value);
-const browser = await chromium.launch({ headless: true, ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
+const { origin, username, password, ui, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly } = JSON.parse((await lines.next()).value);
+const browser = await chromium.launch({ headless: true, ...(speaking?{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}:{}), ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
 let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
   // Refresh before fixture operations; never replay an Admin mutation after a 401.
@@ -74,6 +75,7 @@ async function logout(context, page, throughUi = false) {
   await page.goto(response.headers().location);
   assert.equal((await (await context.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false, "Logout left BFF session authenticated");
 }
+async function run() {
 let phase = "initial login";
 try {
   const context = await browser.newContext();
@@ -122,6 +124,7 @@ try {
     console.log("PASS route chunks load on demand and draft is saved authoritatively on server");
     console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
+  if(speakingOnly){phase="M10a recorded Speaking";await m10a({browser,page,context,origin,ui,fresh:true,admin,login,password});return;}
   phase = "published Content catalog";
   const catalogResponse=await context.request.get(`${origin}/api/v1/content/items`);
   assert.equal(catalogResponse.status(),200);
@@ -208,6 +211,8 @@ try {
     await m8({page:devicePage,context:device,origin,content});
 
   }
+
+  if(speaking){phase="M10a recorded Speaking";await m10a({browser,page:devicePage,context:device,origin,ui,admin,login,password});}
 
   // Token lifespan is shortened only in the disposable realm; this crosses actual expiry.
   await new Promise(resolve => setTimeout(resolve, 17000));
@@ -425,10 +430,13 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|m9|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {
   await browser.close();
   process.stdin.destroy();
 }
+
+}
+await run();

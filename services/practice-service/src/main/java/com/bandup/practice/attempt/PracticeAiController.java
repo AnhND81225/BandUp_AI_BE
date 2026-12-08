@@ -5,9 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.net.*;
 import java.net.http.*;
-import java.time.Duration;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,22 +21,17 @@ class PracticeAiController {
   private final JdbcClient db;
   private final ObjectMapper json;
   private final TransactionTemplate tx;
-  private final String ai;
-  private final HttpClient http =
-      HttpClient.newBuilder()
-          .connectTimeout(Duration.ofSeconds(2))
-          .followRedirects(HttpClient.Redirect.NEVER)
-          .build();
+  private final com.bandup.practice.client.AiClient aiClient;
 
   PracticeAiController(
       JdbcClient db,
       ObjectMapper json,
       org.springframework.transaction.PlatformTransactionManager manager,
-      @Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai) {
+      com.bandup.practice.client.AiClient aiClient) {
     this.db = db;
     this.json = json;
     this.tx = new TransactionTemplate(manager);
-    this.ai = ai;
+    this.aiClient = aiClient;
   }
 
   record Check(
@@ -307,43 +300,7 @@ class PracticeAiController {
   }
 
   private Map<String, Object> call(Jwt jwt, String method, String path, Object body, UUID key) {
-    try {
-      var builder =
-          HttpRequest.newBuilder(URI.create(ai + path))
-              .timeout(Duration.ofSeconds(7))
-              .header("Authorization", "Bearer " + jwt.getTokenValue())
-              .header("Content-Type", "application/json");
-      if (key != null) builder.header("Idempotency-Key", key.toString());
-      builder.method(
-          method,
-          body == null
-              ? HttpRequest.BodyPublishers.noBody()
-              : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
-      var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-      if (response.statusCode() < 200 || response.statusCode() >= 300) {
-        String code = "SERVICE_TEMPORARILY_UNAVAILABLE";
-        try {
-          code = Objects.toString(parse(response.body()).get("code"), code);
-        } catch (Exception ignored) {
-        }
-        throw error(
-            response.statusCode(),
-            code,
-            "The saved AI operation could not be confirmed. Check its status before retrying.");
-      }
-      return parse(response.body());
-    } catch (java.io.IOException ex) {
-      throw error(
-          503,
-          "SERVICE_TEMPORARILY_UNAVAILABLE",
-          "AI connection unavailable. Your practice remains saved; check its state before retrying.");
-    } catch (InterruptedException ex) {
-      Thread.currentThread().interrupt();
-      throw error(
-          503,
-          "SERVICE_TEMPORARILY_UNAVAILABLE",
-          "AI request interrupted. Check its saved state before retrying.");
-    }
+    return aiClient.call(jwt, method, path, body, key);
   }
 
   private List<Map<String, Object>> rows(String sql, Map<String, ?> args) {

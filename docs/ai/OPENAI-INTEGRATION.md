@@ -74,3 +74,8 @@ Assessment: use objective deterministic scoring for closed questions. Writing fe
 Planner: select due reviews and weak skills via deterministic rules plus AI explanations; cap duration, respect user preference and current task status. Skills and mistakes stored in structured profile, not inferred solely from vector similarity. Personalization chooses skill goal, mode and topic, with coverage and variety.
 
 AI evaluation: gold set of human-reviewed essays/audio and known mistakes; check feedback correctness, rubric consistency, hallucination rate, inter-model repeatability, false positives, privacy, cost and latency. Use held-out topics and learner consent, compare human scoring disagreement and model drift. No training required for MVP; consider fine-tuning only with lawful, high-quality data and measurable improvement.
+
+
+## M10a implementation update —08/12/2026
+
+M10a implements the approved recorded-file Deepgram path; realtime WebSocket remains a separate extension. Deepgram receives validated private WAV only, opt-out of model improvement requested without asserting zero retention; exact words/timing/confidence and reported model UUID/version are preserved. OpenAI receives frozen confirmed transcript/private cue through grounded-speaking-v1; three language criteria, null scores, no pronunciation/band inference. Personal-local default text model is gpt-5.4-mini-2026-03-17; live quality/model benchmark still pending. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.

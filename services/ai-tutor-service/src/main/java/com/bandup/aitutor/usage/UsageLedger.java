@@ -14,7 +14,7 @@ public class UsageLedger {
 
   UsageLedger(AiStore s, @Value("${AI_PROVIDER:disabled}") String provider) {
     this.s = s;
-    this.provider = provider;
+    this.provider = provider.equals("auto") ? "openai" : provider;
   }
 
   public record Reservation(UUID id, int maxOutput) {}
@@ -27,6 +27,22 @@ public class UsageLedger {
       int inputBound,
       int desiredOutput,
       String kind) {
+    return reserveUnit(job, owner, feature, model, inputBound, desiredOutput, kind, 0);
+  }
+
+  public Reservation reserveAudio(UUID job, String owner, String model, double seconds) {
+    return reserveUnit(job, owner, "SPEECH_TRANSCRIPTION", model, 0, 0, "SPEECH", seconds);
+  }
+
+  private Reservation reserveUnit(
+      UUID job,
+      String owner,
+      String feature,
+      String model,
+      int inputBound,
+      int desiredOutput,
+      String kind,
+      double audioSeconds) {
     return s.tx.execute(status -> {
       s.db.sql("SELECT pg_advisory_xact_lock(51005001)").query(Object.class).single();
       String plan = owner.equals("system:content") ? "SYSTEM_INGEST" : "DEFAULT";
@@ -68,10 +84,15 @@ public class UsageLedger {
         var rate = rates.getFirst();
         rateId = UUID.fromString(rate.get("id").toString());
         cost =
-            decimal(rate, "input_per_million")
-                .multiply(BigDecimal.valueOf(inputBound))
-                .add(decimal(rate, "output_per_million").multiply(BigDecimal.valueOf(maxOutput)))
-                .divide(BigDecimal.valueOf(1000000), 8, RoundingMode.CEILING);
+            kind.equals("SPEECH")
+                ? decimal(rate, "audio_per_second")
+                    .multiply(BigDecimal.valueOf(audioSeconds))
+                    .setScale(8, RoundingMode.CEILING)
+                : decimal(rate, "input_per_million")
+                    .multiply(BigDecimal.valueOf(inputBound))
+                    .add(
+                        decimal(rate, "output_per_million").multiply(BigDecimal.valueOf(maxOutput)))
+                    .divide(BigDecimal.valueOf(1000000), 8, RoundingMode.CEILING);
       }
       for (var policy : policies) {
         var usage =

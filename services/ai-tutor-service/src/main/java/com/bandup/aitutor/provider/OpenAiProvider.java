@@ -7,11 +7,10 @@ import com.openai.models.responses.ResponseCreateParams;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "AI_PROVIDER", havingValue = "openai")
+@org.springframework.context.annotation.Conditional(OpenAiConfigured.class)
 public class OpenAiProvider implements AiProvider, AutoCloseable {
   private final OpenAIClient client;
 
@@ -19,8 +18,11 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
   OpenAiProvider(
       @Value("${OPENAI_API_KEY:}") String key,
       @Value("${AI_PAID_CALLS_ENABLED:false}") boolean enabled,
-      @Value("${AI_RELEASE_REVIEW_REF:}") String review) {
-    if (!enabled || key.isBlank() || review.isBlank())
+      @Value("${AI_RELEASE_REVIEW_REF:}") String review,
+      org.springframework.core.env.Environment environment) {
+    if (!enabled
+        || key.isBlank()
+        || review.isBlank() && !com.bandup.aitutor.config.LocalDevelopment.allowed(environment))
       throw new IllegalStateException(
           "OpenAI runtime requires explicit paid-call approval, release review reference and secure key injection");
     // No fromEnv/base-URL override: the application uses only the reviewed OpenAI endpoint.

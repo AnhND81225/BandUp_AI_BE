@@ -30,8 +30,22 @@ class PrivacyExportController {
               "corrections",
               "SELECT id::text key,to_jsonb(t)::text data FROM session_step_attempt t WHERE owner_id=:owner"),
           Map.entry(
+              "voice-sessions",
+              "SELECT id::text key,to_jsonb(t)::text data FROM voice_session t WHERE owner_id=:owner"),
+          Map.entry(
+              "voice-turns",
+              "SELECT id::text key,to_jsonb(t)::text data FROM voice_turn t WHERE owner_id=:owner"),
+          Map.entry(
+              "voice-snapshots",
+              "SELECT id::text key,to_jsonb(t)::text data FROM voice_snapshot t WHERE owner_id=:owner"),
+          Map.entry(
+              "voice-media",
+              "SELECT id::text key,(to_jsonb(t)-'object_key')::text data FROM media_upload t WHERE owner_id=:owner AND state<>'DELETED'"),
+          Map.entry(
               "text-speaking-sessions",
               "SELECT id::text key,to_jsonb(t)::text data FROM speaking_text_session t WHERE owner_id=:owner"));
+
+  private final com.bandup.practice.media.MediaExport mediaExport;
 
   record PageRequest(UUID requestId, UUID leaseId, String resource, String cursor) {}
 
@@ -48,7 +62,9 @@ class PrivacyExportController {
   PrivacyExportController(
       JdbcClient db,
       ObjectMapper json,
+      com.bandup.practice.media.MediaExport mediaExport,
       @Value("${PROFILE_URL:http://learning-profile-service:8085}") String profile) {
+    this.mediaExport = mediaExport;
     this.db = db;
     this.json = json;
     this.profile = profile;
@@ -89,7 +105,13 @@ class PrivacyExportController {
           || !input.leaseId().toString().equals(binding.path("leaseId").asString())
           || binding.path("ownerId").asString().isBlank())
         throw problem(403, "ACCESS_DENIED", "This request does not authorize an export.");
-      if (input.resource() == null) return Map.of("resources", new TreeSet<>(QUERIES.keySet()));
+      if (input.resource() == null) {
+        var names = new TreeSet<>(QUERIES.keySet());
+        names.add("voice-audio");
+        return Map.of("resources", names);
+      }
+      if (input.resource().equals("voice-audio"))
+        return mediaExport.page(binding.path("ownerId").asString(), input.cursor());
       String sql = QUERIES.get(input.resource());
       if (sql == null)
         throw problem(422, "VALIDATION_FAILED", "Choose an available export resource.");

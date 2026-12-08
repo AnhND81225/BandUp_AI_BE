@@ -55,7 +55,7 @@ public class SecurityConfig {
     logout.setPostLogoutRedirectUri(origin);
     var cors = new CorsConfiguration();
     cors.setAllowedOrigins(List.of(origin));
-    cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
+    cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     cors.setAllowedHeaders(
         List.of(
             "Content-Type", "Authorization", "X-XSRF-TOKEN", "Idempotency-Key", "X-Request-Id"));
@@ -150,6 +150,7 @@ public class SecurityConfig {
                     "/api/v1/admin/ai/rate-cards",
                     "/api/v1/admin/ai/reservations",
                     "/api/v1/admin/ai/reservations/*/reconcile",
+                    "/api/v1/admin/ai/reservations/*/reconcile-audio",
                     "/api/v1/admin/assessment/jobs",
                     "/api/v1/admin/assessment/jobs/*/retry",
                     "/api/v1/admin/assessment/jobs/*/cancel",

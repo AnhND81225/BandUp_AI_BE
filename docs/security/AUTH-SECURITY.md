@@ -98,3 +98,8 @@ M4: Practice resource validates its own bandup-practice audience + LEARNER, deri
 
 ## M5 activation
 M5 activates three private confidential worker identities and narrow resource scopes; browser gets Assessment/AI audiences but no internal worker grant. BFF live identity/CSRF/caps cover new routes; resource services enforce owner/admin roles. Only AI Tutor receives OpenAI key; default disabled, test fake rejected in production. Admin policies default deny, paid calls reserved atomically, raw inputs absent from operational read APIs. Current rights reverified for generated and historical source-backed responses. No real secret env file was accessed or changed.
+
+
+## M10a implementation update —08/12/2026
+
+M10a uses owner JWT plus purpose-bound HMAC300s app media links; no anonymous bucket/browser provider keys. Only ai-tutor-worker with correct Practice audience and MEDIA_READ may fetch internal voice/media. Owner permits creating a missing ignored local env once0600 with blank API keys; existing secret files remain unopened/unmodified. Personal-local auto provider selection needs explicit flag, local profile and loopback origin; paid opt-in/production release review gates remain. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.

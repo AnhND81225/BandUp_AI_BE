@@ -1,11 +1,25 @@
 package com.bandup.aitutor.provider;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.*;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "AI_PROVIDER", havingValue = "disabled", matchIfMissing = true)
+@Conditional(DisabledProvider.Selected.class)
 public class DisabledProvider implements AiProvider {
+  static class Selected implements Condition {
+    public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+      var env = context.getEnvironment();
+      String mode = env.getProperty("AI_PROVIDER", "disabled");
+      if (mode.equals("auto")) {
+        if (!com.bandup.aitutor.config.LocalDevelopment.allowed(env))
+          throw new IllegalStateException("Automatic AI selection is personal-local only");
+        return env.getProperty("OPENAI_API_KEY", "").isBlank();
+      }
+      return mode.equals("disabled");
+    }
+  }
+
   public Text generate(String instructions, String data, String model, int maxOutput) {
     throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
   }
