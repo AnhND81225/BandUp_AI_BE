@@ -14,9 +14,12 @@
     "FE": 20
   },
   "java": {
-    "command": "JAVA_HOME=<JDK21> ./mvnw -B spotless:apply clean verify",
+    "commands": [
+      "JAVA_HOME=<JDK21> ./mvnw -B clean verify",
+      "JAVA_HOME=<JDK21> ./mvnw -B -pl services/practice-service -am spotless:apply verify"
+    ],
     "result": "PASS",
-    "tests": 150,
+    "tests": 152,
     "modules": [
       {
         "module": "gateway",
@@ -55,12 +58,13 @@
       },
       {
         "module": "services/practice-service",
-        "tests": 25,
+        "tests": 27,
         "failures": 0,
         "errors": 0,
         "skipped": 0
       }
-    ]
+    ],
+    "full_clean_note": "Full clean151 passed; final joined-transcript boundary fix and added case separately reverified all27 Practice tests. Final PR CI runs the entire152-test suite on the exact handoff head."
   },
   "python": {
     "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
@@ -102,27 +106,65 @@
     "result": "PASS real RustFS1.0.7 SDK roundtrip/range/unsigned403/delete in PrivateStorageTest"
   },
   "security_scans": {
-    "result": "IN_PROGRESS final source and JAR snapshot",
-    "images": "FE/RustFS1.0.7/Mailpit1.34.1 zero CRITICAL"
+    "result": "PASS",
+    "source_and_packaged_jars": "zero CRITICAL vulnerabilities and zero secrets, ignore-safe copy without reading owner env",
+    "images": "FE, Practice, AI Tutor, RustFS1.0.7, Mailpit1.34.1: zero CRITICAL",
+    "audit": "npm zero vulnerabilities"
   },
   "static_fe_runtime": {
     "result": "PASS nonroot readonly nginx, media/microphone same-origin policy, internal/env denial and RFC9457 unavailable state"
   },
   "native_acceptance": {
-    "focused": "IN_PROGRESS",
-    "full": "IN_PROGRESS"
+    "focused": {
+      "command": "python3 scripts/local-check.py --frontend --speaking-only",
+      "result": "PASS"
+    },
+    "full": {
+      "command": "python3 scripts/local-check.py --frontend --operations --speaking",
+      "result": "PASS",
+      "BE_runtime_head": "5a4c12e",
+      "FE_runtime_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38",
+      "log_sha256": "76f46aceb97750fec2ba5ad6e0d1b495297293eb2db77f6f7d8112eeff4dc12d",
+      "pass_receipts": 381,
+      "coverage": [
+        "Chrome fake-device actual MediaRecorder/WAV",
+        "consent/permission denial/stop tracks on exit",
+        "private playback and signed expiry",
+        "actual second-account read/delete404 and anonymous401",
+        "raw/edited distinction, no transcript in device command storage",
+        "grounded follow-up/final/reload/mobile layout",
+        "cross-service derived-data deletion",
+        "M1-M9 UI/auth/content/adaptive/operations regressions",
+        "all6 DB encrypted backup/restore and controlled erasure"
+      ],
+      "final_stabilization": "Canonical replay fingerprint and exact joined-character bound were added afterward and verified by Practice tests and final exact-head CI. No FE changes after this full native acceptance."
+    }
   },
   "personal_local_blank_keys": {
-    "result": "IN_PROGRESS",
+    "result": "PASS isolated Docker frontend/Gateway/all5services, private S3, Mailpit SMTP import, fresh bounded policies and blank keys",
     "command": "python3 scripts/local-ready-check.py",
     "owner_env_read": false,
     "paid_calls": 0
   },
   "ci": {
-    "result": "PENDING paired PR exact-head checks"
+    "receipt_location": "Paired PR descriptions/checks record the final head SHA and successful required runs at handoff; kept outside this commit to avoid self-referential receipt updates.",
+    "previous_code_head": "5a4c12e",
+    "previous_backend_run": "https://github.com/AnhND81225/BandUp_AI_BE/actions/runs/48098276166",
+    "previous_result": "PASS all4",
+    "frontend_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38",
+    "frontend_result": "PASS",
+    "handoff_policy": "Do not mark PR ready or finish handoff until all checks on the final paired heads succeed."
   },
   "owner_env": {
-    "result": "PENDING missing-file-only initialization; never open or overwrite existing files"
+    "result": "CREATED_MISSING_FILES_ONCE",
+    "paths": [
+      "workspace BE root/.env",
+      "/Users/ducanh/Downloads/java/BandUp_AI_BE/.env"
+    ],
+    "provider_keys": "blank",
+    "mode": "0600",
+    "existing_files_opened_or_overwritten": false,
+    "git_tracked": false
   },
   "release_gates": [
     "Owner review/merge",
@@ -133,5 +175,18 @@
     "Real staging/TLS/SMTP and human pilot"
   ],
   "deployed": false,
-  "next_milestone_started": false
+  "next_milestone_started": false,
+  "paired_prs": {
+    "BE": "https://github.com/AnhND81225/BandUp_AI_BE/pull/20",
+    "FE": "https://github.com/AnhND81225/BandUp_AI_FE/pull/21"
+  },
+  "downloads": {
+    "directory": "/Users/ducanh/Downloads/java",
+    "repositories": [
+      "BandUp_AI_BE",
+      "BandUp_AI_FE"
+    ],
+    "branch": "m10a-speaking",
+    "policy": "fast-forward only; preserve existing env and IDE files"
+  }
 }

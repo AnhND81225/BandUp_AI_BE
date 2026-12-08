@@ -25,7 +25,7 @@ Paths below are relative to each module's `src/main/java/com/bandup/<service>/`;
 | `content-service` / `content` | `curation` and `curation.dto` (source/review/publication contracts), `bank` (reviewed task bank), `knowledge` (import, parsing, immutable drafts, controlled generation), `rag` (retrieval, indexing, evaluation, promotion/rollback) | `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability` |
 | `practice-service` / `practice` | `attempt` (sessions, attempts, submissions, guided correction and text-speaking context) | `client`, `messaging`, `security`, `web`, `exception`, `privacy`, `observability`, `config` |
 | `assessment-service` / `assessment` | `evaluation` (assessment commands, worker and projection APIs) | `messaging`, `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability`, `config` |
-| `ai-tutor-service` / `aitutor` | `job` (grounded tutoring/evaluation orchestration), `generation` (controlled knowledge generation), `usage` (quota/reservation/settlement), `incident` (operations lifecycle), `operations` (Admin usage/audit APIs) | `provider`, `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability` |
+| `ai-tutor-service` / `aitutor` | `speaking` (recorded STT jobs/adapters), `job` (grounded tutoring/evaluation orchestration), `generation` (controlled knowledge generation), `usage` (quota/reservation/settlement), `incident` (operations lifecycle), `operations` (Admin usage/audit APIs) | `provider`, `config`, `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability` |
 
 `rag` remains one cohesive feature package: search, embedding, indexing and operations already collaborate closely, so separate `service/domain/adapter` folders would add cross-package surface without a new boundary. The same reasoning keeps Practice session/attempt/correction together. Profile preferences and privacy are independently identifiable capabilities and remain separate from learning projections.
 
@@ -80,3 +80,5 @@ For each new feature, first find its owner service and existing capability. Plac
 - Package checks cannot prove the absence of future reflective dependencies or Spring bean cycles. Keep clean integration builds and native fat-JAR checks.
 
 No migration, API/event schema, env/configuration property, secret file, Docker definition, workflow definition or service boundary is changed. Backout is reverting this code refactor/redeploying the prior build while retaining databases and volumes. Production, real provider and corpus/calibration gates remain as documented in STATUS.
+
+M10a Practice features: `media` owns validated WAV, private S3 links/export/erasure; `speaking` owns versioned guided voice sessions, confirmed raw/edited turns and immutable snapshots. AI `speaking` owns recorded STT plus seconds admission; grounded language feedback reuses `job`. Existing service/database boundaries remain unchanged.

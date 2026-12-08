@@ -1,6 +1,6 @@
 # Chạy local và nhập API key
 
-M10a chuẩn bị một stack local độc lập: FE, Gateway/BFF, Keycloak, năm domain service, PostgreSQL/pgvector, Redis, Kafka, kho audio S3 riêng tư và Mailpit. Cần Docker Desktop đang chạy. Hai repo `BandUp_AI_BE` và `BandUp_AI_FE` phải nằm cạnh nhau; mã BE vẫn import bằng Maven vào IntelliJ/JDK21 được. Launcher chạy các dependency và service trong Docker, không cần tự cấu hình từng Java process.
+M10a chuẩn bị một stack local độc lập: FE, Gateway/BFF, Keycloak, năm domain service, PostgreSQL/pgvector, Redis, Kafka, kho audio S3 riêng tư và Mailpit. Cần Docker Desktop đang chạy và Python3. Hai repo `BandUp_AI_BE` và `BandUp_AI_FE` phải nằm cạnh nhau; mã BE vẫn import bằng Maven vào IntelliJ/JDK21 được. Launcher chạy các dependency và service trong Docker, không cần tự cấu hình từng Java process.
 
 ## Lần đầu
 

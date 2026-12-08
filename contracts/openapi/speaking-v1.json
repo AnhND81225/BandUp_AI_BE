@@ -2271,7 +2271,7 @@
             "anyOf": [
               {
                 "type": "object",
-                "description": "Existing grounded Feedback DTO: exact evidence/citations, three language criteria, all scores null. Plus voiceSnapshotId, phase, evidenceNotice and grounded-speaking-v1 promptVersion."
+                "description": "Existing grounded Feedback DTO: exact evidence/citations, three language criteria, all scores null. Plus voiceSnapshotId, phase, audioEvidenceNotice and grounded-speaking-v1 promptVersion."
               },
               {
                 "type": "null"

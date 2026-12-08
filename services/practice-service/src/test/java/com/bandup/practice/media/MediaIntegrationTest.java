@@ -434,4 +434,64 @@ class MediaIntegrationTest {
     assertEquals("ERASED", json.readTree(receipt).path("state").asString());
     assertEquals(0L, db.sql("SELECT count(*) FROM media_erasure_queue").query(Long.class).single());
   }
+
+  @Test
+  void confirmedContextLimitIncludesSeparatorsSoFinalSnapshotsAlwaysFit() throws Exception {
+    for (int firstLength : new int[] {4998, 4999}) {
+      String session = start("one").path("id").asString();
+      UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+      ready("one", session, first, WaveAudioTest.wave(32000));
+      ready("one", session, second, WaveAudioTest.wave(32000));
+      transcription(first);
+      transcription(second);
+      mvc.perform(
+              post("/api/v1/practice/speaking/voice-sessions/" + session + "/turns")
+                  .with(owner("one"))
+                  .header("Idempotency-Key", UUID.randomUUID())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      json.writeValueAsString(
+                          Map.of(
+                              "mediaId",
+                              first,
+                              "expectedVersion",
+                              0,
+                              "transcript",
+                              "a".repeat(firstLength)))))
+          .andExpect(status().isOk());
+      mvc.perform(
+              post("/api/v1/practice/speaking/voice-sessions/" + session + "/turns")
+                  .with(owner("one"))
+                  .header("Idempotency-Key", UUID.randomUUID())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      json.writeValueAsString(
+                          Map.of("mediaId", second, "expectedVersion", 1, "transcript", "b"))))
+          .andExpect(status().is(firstLength == 4998 ? 200 : 422));
+      var frozen =
+          json.readTree(
+              mvc.perform(
+                      post("/api/v1/practice/speaking/voice-sessions/" + session + "/snapshots")
+                          .with(owner("one"))
+                          .header("Idempotency-Key", UUID.randomUUID())
+                          .contentType(MediaType.APPLICATION_JSON)
+                          .content(
+                              json.writeValueAsString(
+                                  Map.of(
+                                      "expectedVersion",
+                                      firstLength == 4998 ? 2 : 1,
+                                      "phase",
+                                      "FINAL"))))
+                  .andExpect(status().isOk())
+                  .andReturn()
+                  .getResponse()
+                  .getContentAsString());
+      String text =
+          db.sql("SELECT body->>'transcript' FROM voice_snapshot WHERE id=:id")
+              .param("id", UUID.fromString(frozen.path("id").asString()))
+              .query(String.class)
+              .single();
+      assertEquals(firstLength == 4998 ? 5000 : 4999, text.length());
+    }
+  }
 }

@@ -183,7 +183,7 @@ class VoiceService {
                   .param("id", sessionId)
                   .query(Long.class)
                   .single();
-          if (chars + transcript.length() > 5000 || turns >= 5)
+          if (chars + turns + transcript.length() > 5000 || turns >= 5)
             throw problem(
                 422,
                 "SPEAKING_CONTEXT_LIMIT",
@@ -290,24 +290,17 @@ class VoiceService {
   }
 
   private Map<String, Object> command(
-      String owner, UUID key, String operation, Object input, Supplier<Map<String, Object>> work) {
+      String owner,
+      UUID key,
+      String operation,
+      Map<String, ?> input,
+      Supplier<Map<String, Object>> work) {
     return tx.execute(status -> {
       db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,42))")
           .param("key", owner + ":" + key)
           .query(Object.class)
           .single();
-      String hash;
-      try {
-        hash =
-            HexFormat.of()
-                .formatHex(
-                    MessageDigest.getInstance("SHA-256")
-                        .digest(
-                            (operation + ":" + json.writeValueAsString(input))
-                                .getBytes(StandardCharsets.UTF_8)));
-      } catch (java.security.NoSuchAlgorithmException ex) {
-        throw new IllegalStateException(ex);
-      }
+      String hash = fingerprint(json, operation, input);
       var old =
           rows(
               "SELECT to_jsonb(c)::text FROM voice_command c WHERE owner_id=:owner AND key=:key",
@@ -328,6 +321,20 @@ class VoiceService {
           .update();
       return result;
     });
+  }
+
+  static String fingerprint(ObjectMapper json, String operation, Map<String, ?> input) {
+    try {
+      // Flat command fields have a stable order across JVM restarts and client key ordering.
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(
+                      (operation + ":" + json.writeValueAsString(new TreeMap<>(input)))
+                          .getBytes(StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
   }
 
   private void checkOpen(Map<String, Object> session, long version) {
