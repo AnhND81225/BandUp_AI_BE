@@ -41,3 +41,5 @@ CI cold-build compatibility: the mutable postgres17.12-alpine AMD64 image now ex
 - Actual missing workspace/Downloads BE envs created once0600, API keys blank; generated values never printed/committed. Both Downloads/java checkouts use m10a-speaking; preserve IDE files and existing secrets during fast-forward sync. The owner guide provides the one-command launcher.
 
 Paired [BE PR20](https://github.com/AnhND81225/BandUp_AI_BE/pull/20) / [FE PR21](https://github.com/AnhND81225/BandUp_AI_FE/pull/21). Final exact-head CI receipts are written into PR descriptions after successful runs, avoiding a circular commit containing its own test receipt. Stop for owner approval: no merge, deployment, M10b or real-provider/calibration acceptance.
+
+Native CI browser setup reuses installed Chrome on macOS/Linux (the [official Ubuntu runner image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) includes it); bundled Playwright Chromium installation remains the fallback. This removes an observed >10-minute installer stall without changing the native acceptance command or assertions.

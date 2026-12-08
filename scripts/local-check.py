@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import http.cookiejar
 import socket
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 import sys
 from pathlib import Path
@@ -116,6 +117,8 @@ def smoke():
     browser_env = dict(ENV)
     chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
     if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
+    elif installed_chrome := shutil.which('google-chrome'):
+        browser_env['BANDUP_TEST_CHROME'] = installed_chrome
     if WITH_FRONTEND and WITH_SPEAKING:
         screenshot=ROOT.parent.parent/'work/m10a-speaking-mobile.png'
         screenshot.parent.mkdir(parents=True,exist_ok=True)
