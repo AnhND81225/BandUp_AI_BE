@@ -37,7 +37,7 @@ jobs:
         working-directory: scripts/browser
       - run: npx playwright install --with-deps chromium
         working-directory: scripts/browser
-      - run: python3 scripts/local-check.py --operations
+      - run: python3 scripts/local-check.py --operations --speaking
   security:
     runs-on: ubuntu-24.04
     steps:

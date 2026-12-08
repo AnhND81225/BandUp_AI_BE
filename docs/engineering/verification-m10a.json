@@ -1,0 +1,137 @@
+{
+  "scope": "M10a recorded Speaking/Deepgram and personal-local env configuration only; stop before merge/deploy/M10b",
+  "date": "2026-12-08",
+  "branches": {
+    "BE": "m10a-speaking",
+    "FE": "m10a-speaking"
+  },
+  "bases": {
+    "BE": "c218d09ce64e60e215355a4e9943c4151cfb0be0",
+    "FE": "66890f655d36a2df8addf884c69ab1f1ecc70fa9"
+  },
+  "issues": {
+    "BE": 19,
+    "FE": 20
+  },
+  "java": {
+    "command": "JAVA_HOME=<JDK21> ./mvnw -B spotless:apply clean verify",
+    "result": "PASS",
+    "tests": 150,
+    "modules": [
+      {
+        "module": "gateway",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/ai-tutor-service",
+        "tests": 40,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/assessment-service",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/content-service",
+        "tests": 35,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/learning-profile-service",
+        "tests": 30,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "services/practice-service",
+        "tests": 25,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "python": {
+    "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+    "result": "PASS",
+    "tests": 9
+  },
+  "frontend": {
+    "commands": [
+      "npm run format:check",
+      "npm run lint",
+      "npm run build",
+      "npm run test:admin",
+      "npm run test:api",
+      "npm run test:legacy",
+      "npm audit --audit-level=critical"
+    ],
+    "tests": 54,
+    "admin": 7,
+    "api": 43,
+    "legacy": 4,
+    "result": "PASS",
+    "npm_vulnerabilities": 0
+  },
+  "contracts": {
+    "command": "npm run contracts --prefix scripts/browser",
+    "result": "PASS",
+    "descriptions": 13,
+    "existing_warnings": 22
+  },
+  "migrations": {
+    "preserved": 28,
+    "new": [
+      "Practice V6 private_speaking_media",
+      "AI Tutor V6 speech_transcription_and_usage"
+    ],
+    "result": "PASS byte equality against baseline"
+  },
+  "private_s3": {
+    "result": "PASS real RustFS1.0.7 SDK roundtrip/range/unsigned403/delete in PrivateStorageTest"
+  },
+  "security_scans": {
+    "result": "IN_PROGRESS final source and JAR snapshot",
+    "images": "FE/RustFS1.0.7/Mailpit1.34.1 zero CRITICAL"
+  },
+  "static_fe_runtime": {
+    "result": "PASS nonroot readonly nginx, media/microphone same-origin policy, internal/env denial and RFC9457 unavailable state"
+  },
+  "native_acceptance": {
+    "focused": "IN_PROGRESS",
+    "full": "IN_PROGRESS"
+  },
+  "personal_local_blank_keys": {
+    "result": "IN_PROGRESS",
+    "command": "python3 scripts/local-ready-check.py",
+    "owner_env_read": false,
+    "paid_calls": 0
+  },
+  "ci": {
+    "result": "PENDING paired PR exact-head checks"
+  },
+  "owner_env": {
+    "result": "PENDING missing-file-only initialization; never open or overwrite existing files"
+  },
+  "release_gates": [
+    "Owner review/merge",
+    "Real Deepgram/OpenAI smoke and account/model/quota access",
+    "Independent corpus rights/content review",
+    "Expert scoring calibration; all scores stay null",
+    "Provider processing/retention and S3 backup/restore approval",
+    "Real staging/TLS/SMTP and human pilot"
+  ],
+  "deployed": false,
+  "next_milestone_started": false
+}

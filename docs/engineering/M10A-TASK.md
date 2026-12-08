@@ -1,0 +1,18 @@
+# M10a — recorded Speaking and local configuration
+
+Owner authorized08/12/2026: M10a Speaking/Deepgram plus ready local configuration and new env files. BE/FE branches `m10a-speaking` from merged mains (BE PR18 included). Stop for owner review before merge/deploy/M10b. Do not finish the unrelated legacy-controller cleanup in this milestone.
+
+## Scope and decisions
+
+- Recorded turns first, as approved in OPENAI-INTEGRATION. No realtime WebSocket or browser provider key. Practice owns consent, versioned guided cues tied to an authorized task or a private personal topic with a server-verified registered language skill, media, raw/edited turn distinction, immutable follow-up/final snapshots and private object lifecycle. AI Tutor alone owns Deepgram/OpenAI calls and usage.
+- Browser MediaRecorder captures real audio. Native Web Audio decoding converts it to bounded canonical PCM16 mono16k WAV; server validates the canonical RIFF structure and computes actual duration from frames. No general-purpose server codec/parser dependency. Initial bounds:15MB,1–180s; unsupported files/permission denial retain honest typed practice.
+- Owner-authenticated short-lived signed application upload/playback URLs proxy into private S3 storage; objects never become public and no arbitrary URL is fetched. RustFS1.0.7 supplies local S3 compatibility: MinIO Community is archived (https://github.com/minio/minio); this is an infrastructure implementation of the existing S3 boundary, not another domain service. AWS SDK Java2.60.1 implements object access.
+- Speech jobs store exact transcript/words/timestamps/confidence, expose uncertainty and explicit correction, reserve seconds before Deepgram, keep unknown billing unknown and never automatically replay a possibly billed call. Final/follow-up language feedback reuses grounded AI orchestration with a separately versioned speaking prompt and supported language criteria. No phoneme score, pronunciation accuracy or calibrated/official band claim.
+- Preserve28 existing migrations/volumes and append owning-service migrations. Add tombstone guards, private export and controlled erasure for media/transcripts/snapshots; retained provider/backups/financial scopes remain explicit. No age-based deletion policy is invented.
+- Create a missing `.env` once with mode0600, API keys blank, generated internal secrets and complete local defaults. Never open/update/overwrite an existing secret env. Generated secrets are never printed or committed. Owner runs the local launcher; agent/CI use isolated generated fixtures, not that env file. Key entry opts into bounded local provider calls after restart; production paid/release-review guards remain.
+
+## Acceptance and gates
+
+BR-SPK-01–06, BR-AUTH-02/03/05/07–10, BR-AI-01–14, BR-ERR and existing RAG rights rules apply. Validate two-owner isolation, consent, signed expiry/purpose, real type/size/duration, immutable completion, transcript correction, silence/low confidence, provider429/timeout/unknown outcome, quota denial without provider call, playback/delete/export and account erasure. No private transcript/audio enters shared vectors, metrics or ordinary logs.
+
+Run clean Java21 verify, Python boundary/operator checks, FE type/build/format/API tests, OpenAPI lint, native Chrome fake-microphone recording and private S3/DB integration, full existing regressions and scans. Publish paired PRs, exact results, forward/backout instructions and Downloads/java handoff. Existing independent corpus review, real provider/privacy approval, expert scoring calibration and real staging remain release gates; successful synthetic tests do not close them.

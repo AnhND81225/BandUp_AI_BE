@@ -54,6 +54,12 @@ public class SecurityConfig {
         for (String role : List.of("READ_RELATIONSHIP", "READ_CORRECTION", "PRIVACY_EXPORT"))
           if (roles.contains(role)) grants.add(new SimpleGrantedAuthority("PERM_" + role));
       }
+      if ("ai-tutor-worker".equals(jwt.getClaimAsString("azp"))
+          && jwt.getClaim("resource_access") instanceof Map<?, ?> resources
+          && resources.get("bandup-practice") instanceof Map<?, ?> resource
+          && resource.get("roles") instanceof Collection<?> roles
+          && roles.contains("MEDIA_READ"))
+        grants.add(new SimpleGrantedAuthority("PERM_MEDIA_READ"));
       return grants;
     });
     return http.csrf(c -> c.disable())
@@ -77,6 +83,9 @@ public class SecurityConfig {
                 .hasAuthority("PERM_READ_RELATIONSHIP")
                 .requestMatchers("/internal/practice/corrections/*")
                 .hasAuthority("PERM_READ_CORRECTION")
+                .requestMatchers(
+                    "/internal/practice/media/**", "/internal/practice/voice-snapshots/*")
+                .hasAuthority("PERM_MEDIA_READ")
                 .requestMatchers("/internal/practice/attempts/*")
                 .hasAuthority("PERM_READ_SUBMISSION")
                 .requestMatchers("/api/v1/practice/**")

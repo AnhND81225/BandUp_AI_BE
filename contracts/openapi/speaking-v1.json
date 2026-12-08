@@ -1,0 +1,2396 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BandUp M10a recorded Speaking",
+    "version": "1.0.0",
+    "license": {
+      "name": "Private project API",
+      "identifier": "LicenseRef-Proprietary"
+    },
+    "description": "Recorded-file Deepgram first; consented private media and transcript-derived grounded language feedback. Personal-local configuration does not close production review or grading gates."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Speaking",
+      "description": "Private guided voice turns"
+    }
+  ],
+  "paths": {
+    "/practice/speaking/voice-sessions": {
+      "get": {
+        "operationId": "listVoiceSessions",
+        "summary": "List at most20 owned voice sessions",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "List at most20 owned voice sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "contextAttemptId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "cue": {
+                        "$ref": "#/components/schemas/Cue"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "state",
+                      "contextAttemptId",
+                      "version",
+                      "cue"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "startVoiceSession",
+        "summary": "Start an owned guided voice session",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Start an owned guided voice session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cue": {
+                      "$ref": "#/components/schemas/Cue"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "version",
+                    "cue"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contextAttemptId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "topic": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "skillId": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "contextAttemptId",
+                  "topic",
+                  "skillId"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Either use an owned GUIDED Writing context or supply a private personal topic and registered language skill. Personal topics do not claim reviewed official-exam cues. Same command/body returns its saved receipt."
+      }
+    },
+    "/practice/speaking/voice-sessions/{id}": {
+      "get": {
+        "operationId": "getVoiceSession",
+        "summary": "Read owned voice session and confirmed evidence",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owned voice session and confirmed evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceSession"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/practice/speaking/voice-sessions/{id}/turns": {
+      "post": {
+        "operationId": "confirmVoiceTurn",
+        "summary": "Confirm a completed STT turn with original text preserved",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirm a completed STT turn with original text preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "edited": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "version",
+                    "edited"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mediaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "transcript": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  }
+                },
+                "required": [
+                  "mediaId",
+                  "expectedVersion",
+                  "transcript"
+                ]
+              }
+            }
+          }
+        },
+        "description": "At most5 turns and5000 confirmed characters per session. A correction is stored separately from rawTranscript and never becomes raw acoustic evidence."
+      }
+    },
+    "/practice/speaking/voice-sessions/{id}/snapshots": {
+      "post": {
+        "operationId": "freezeVoiceSnapshot",
+        "summary": "Freeze follow-up or final voice evidence",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Freeze follow-up or final voice evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotReceipt"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "FOLLOW_UP",
+                      "FINAL"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "phase"
+                ]
+              }
+            }
+          }
+        },
+        "description": "FINAL completes the session. Confirmed turns and snapshot bodies are immutable. Same phase/version returns its receipt; deleted media cannot enter a new snapshot."
+      }
+    },
+    "/practice/media": {
+      "post": {
+        "operationId": "initiatePrivateMedia",
+        "summary": "Reserve private media with explicit consent",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reserve private media with explicit consent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 44,
+                    "maximum": 15728640
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "consentVersion": {
+                    "const": "voice-consent-v1"
+                  }
+                },
+                "required": [
+                  "sessionId",
+                  "bytes",
+                  "sha256",
+                  "consentVersion"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Idempotency-Key is the media UUID. Reservation expires after15 minutes. At most20 undeleted recordings per owner. No public object URLs."
+      }
+    },
+    "/practice/media/{id}": {
+      "get": {
+        "operationId": "getPrivateMedia",
+        "summary": "Read owned metadata and refresh short-lived links",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owned metadata and refresh short-lived links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deletePrivateMedia",
+        "summary": "Delete owned audio, transcript and related voice feedback",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "204": {
+            "description": "Delete owned audio, transcript and related voice feedback"
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "DELETING revokes access immediately; purge AI-derived private data then object storage then Practice turns/snapshots. Repeating deletion resumes a failed stage. Provider-side retention and backups remain separate scopes."
+      }
+    },
+    "/practice/media/{id}/content": {
+      "put": {
+        "operationId": "uploadPrivateWave",
+        "summary": "Upload immutable canonical PCM16 mono16k WAV",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload immutable canonical PCM16 mono16k WAV",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Signed expiration, at most300 seconds in the future"
+            }
+          },
+          {
+            "name": "signature",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "description": "JWT owner and signed UPLOAD lease both required. Server validates canonical44-byte RIFF/header, actual frames,1\u2013180s, exact size and SHA256. No other codec is accepted. Exact confirmed bytes cannot be overwritten."
+      },
+      "get": {
+        "operationId": "playPrivateWave",
+        "summary": "Play owned private WAV with a short-lived lease",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Play owned private WAV with a short-lived lease",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Signed expiration, at most300 seconds in the future"
+            }
+          },
+          {
+            "name": "signature",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "description": "Owner JWT plus signed PLAYBACK lease. Cache-Control: private,no-store. No anonymous S3 access."
+      }
+    },
+    "/practice/media/{id}/complete": {
+      "post": {
+        "operationId": "completePrivateMedia",
+        "summary": "Verify storage integrity and complete upload",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Verify storage integrity and complete upload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Can reconcile a completed S3 write whose acknowledgement was lost, without automatically replaying the upload."
+      }
+    },
+    "/ai/speech/capabilities": {
+      "get": {
+        "operationId": "speechCapabilities",
+        "summary": "Read recorded-file STT availability",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read recorded-file STT availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "transport": {
+                      "const": "RECORDED_FILE"
+                    },
+                    "pronunciationSupported": {
+                      "const": false
+                    },
+                    "calibratedBandSupported": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "model",
+                    "transport",
+                    "pronunciationSupported",
+                    "calibratedBandSupported"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/speech/jobs": {
+      "post": {
+        "operationId": "transcribePrivateMedia",
+        "summary": "Queue one owned recording for Deepgram STT",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queue one owned recording for Deepgram STT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechJob"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mediaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "mediaId"
+                ]
+              }
+            }
+          }
+        },
+        "description": "mediaId is the logical job identity. Repeated start reads the existing job, never repeats a provider call. Only READY private audio is read internally; no caller URL/provider key."
+      }
+    },
+    "/ai/speech/jobs/{id}": {
+      "get": {
+        "operationId": "getSpeechJob",
+        "summary": "Read owned STT output and uncertainty",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owned STT output and uncertainty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechJob"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/ai/speech/jobs/{id}/retry": {
+      "post": {
+        "operationId": "retrySpeechJob",
+        "summary": "Explicitly retry a known failed STT with fresh admission",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Explicitly retry a known failed STT with fresh admission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ]
+              }
+            }
+          }
+        },
+        "description": "FAILED only, matching revision, fewer than2 actual provider attempts. UNKNOWN cannot be replayed; reviewed usage reconciliation is separate."
+      }
+    },
+    "/ai/speaking/media/{id}": {
+      "delete": {
+        "operationId": "purgeOwnedSpeechData",
+        "summary": "Revoke and purge derived private voice data",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoke and purge derived private voice data"
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Called by Practice forwarding the learner JWT. Service independently verifies owned recording relations. In-flight worker lease is cleared so results cannot resurrect deleted transcript/feedback."
+      }
+    },
+    "/ai/speaking/evaluations": {
+      "post": {
+        "operationId": "evaluateVoiceSnapshot",
+        "summary": "Queue grounded language review of immutable voice evidence",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "202": {
+            "description": "Queue grounded language review of immutable voice evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "voiceSnapshotId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "voiceSnapshotId"
+                ]
+              }
+            }
+          }
+        },
+        "description": "One logical job per owned snapshot. FOLLOW_UP asks one guided examiner question; FINAL provides provisional language feedback. Reviewed RAG citations required. No pronunciation or calibrated band. A missing corpus fails RAG_NO_CONTEXT before text generation."
+      }
+    },
+    "/ai/speaking/evaluations/{snapshotId}": {
+      "get": {
+        "operationId": "getVoiceEvaluation",
+        "summary": "Read saved voice feedback with current citation verification",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read saved voice feedback with current citation verification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "snapshotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/ai/speaking/evaluations/{snapshotId}/retry": {
+      "post": {
+        "operationId": "retryVoiceEvaluation",
+        "summary": "Explicitly retry a known failed saved language review",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "202": {
+            "description": "Explicitly retry a known failed saved language review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "snapshotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Owned immutable snapshot, FAILED only, matching revision, fewer than3 attempts and no unresolved RESERVED/UNKNOWN financial calls. Fresh policy admission applies."
+      }
+    },
+    "/admin/ai/reservations/{id}/reconcile-audio": {
+      "post": {
+        "operationId": "reconcileAudioSeconds",
+        "summary": "Reconcile unknown seconds from an external usage receipt",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reconcile unknown seconds from an external usage receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "billingUnit": {
+                      "const": "SECONDS"
+                    },
+                    "costStatus": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "billingUnit",
+                    "costStatus"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "audioSeconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 180.5
+                  },
+                  "evidenceRef": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "audioSeconds",
+                  "evidenceRef",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Requires AI_BUDGET_MANAGER. Append audit evidence; no transcript/audio in metadata. Token reconciliation rejects audio reservations. No invented rates; missing reviewed historical rates keep monetary cost unknown."
+      }
+    },
+    "/internal/practice/media/{id}": {
+      "get": {
+        "operationId": "internalMediaMetadata",
+        "summary": "Read owner-bound private media internally",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owner-bound private media internally",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "ownerId": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "durationSeconds": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ownerId",
+                    "bytes",
+                    "sha256",
+                    "durationSeconds"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "description": "Only ai-tutor-worker azp with bandup-practice MEDIA_READ grant and correct audience. Owner/READY binding independently checked; relations available while deletion is in progress.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://practice-service:8083"
+          }
+        ]
+      }
+    },
+    "/internal/practice/media/{id}/content": {
+      "get": {
+        "operationId": "internalMediaBytes",
+        "summary": "Read owner-bound private media internally",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owner-bound private media internally",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "description": "Only ai-tutor-worker azp with bandup-practice MEDIA_READ grant and correct audience. Owner/READY binding independently checked; relations available while deletion is in progress.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://practice-service:8083"
+          }
+        ]
+      }
+    },
+    "/internal/practice/media/{id}/relations": {
+      "get": {
+        "operationId": "internalMediaRelations",
+        "summary": "Read owner-bound private media internally",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read owner-bound private media internally",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mediaId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "ownerId": {
+                      "type": "string"
+                    },
+                    "snapshotIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "mediaId",
+                    "ownerId",
+                    "snapshotIds"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "description": "Only ai-tutor-worker azp with bandup-practice MEDIA_READ grant and correct audience. Owner/READY binding independently checked; relations available while deletion is in progress.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://practice-service:8083"
+          }
+        ]
+      }
+    },
+    "/internal/practice/voice-snapshots/{id}": {
+      "get": {
+        "operationId": "internalVoiceSnapshot",
+        "summary": "Read immutable owned voice snapshot internally",
+        "tags": [
+          "Speaking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read immutable owned voice snapshot internally",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Explicit ownership/auth/consent/revision/quota/state failure. Unknown billing is never replayed automatically.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Dependency/provider not configured or temporarily unavailable; work retained.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "description": "Only ai-tutor-worker azp with bandup-practice MEDIA_READ. Private transcript/cue never enter shared vectors.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://practice-service:8083"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "SESSION"
+      },
+      "serviceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code"
+        ]
+      },
+      "Word": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end",
+          "confidence"
+        ]
+      },
+      "Cue": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": [
+              "personal-topic-v1",
+              "context-discussion-v1"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "title",
+          "prompt",
+          "notice"
+        ]
+      },
+      "Media": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "UPLOADED",
+              "READY",
+              "DELETING",
+              "DELETED"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 44,
+            "maximum": 15728640
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consent_version": {
+            "type": "string"
+          },
+          "uploadUrl": {
+            "type": "string"
+          },
+          "playbackUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "state",
+          "bytes",
+          "sha256",
+          "duration_seconds",
+          "consent_version"
+        ]
+      },
+      "Turn": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rawTranscript": {
+            "type": "string"
+          },
+          "transcript": {
+            "type": "string"
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "durationSeconds": {
+            "type": "number"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            }
+          }
+        },
+        "required": [
+          "mediaId",
+          "rawTranscript",
+          "transcript",
+          "edited",
+          "durationSeconds",
+          "confidence",
+          "words"
+        ]
+      },
+      "SnapshotReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "FOLLOW_UP",
+              "FINAL"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "phase",
+          "version"
+        ]
+      },
+      "VoiceSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "COMPLETED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cue": {
+            "$ref": "#/components/schemas/Cue"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            }
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "state"
+              ]
+            }
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotReceipt"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "context_attempt_id",
+          "state",
+          "version",
+          "cue",
+          "turns",
+          "recordings",
+          "snapshots"
+        ]
+      },
+      "SpeechResult": {
+        "type": "object",
+        "properties": {
+          "transcript": {
+            "type": "string"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            }
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "durationSeconds": {
+            "type": "number"
+          },
+          "model": {
+            "type": "string"
+          },
+          "resolvedModel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Provider model UUID/version when reported; never inferred from requested alias."
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "SIMULATED",
+              "DEEPGRAM"
+            ]
+          },
+          "uncertain": {
+            "type": "boolean"
+          },
+          "reviewRequired": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          },
+          "wordsPerMinute": {
+            "type": "number"
+          },
+          "timingNotice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript",
+          "words",
+          "confidence",
+          "durationSeconds",
+          "model",
+          "resolvedModel",
+          "providerMode",
+          "uncertain",
+          "reviewRequired",
+          "notice",
+          "wordsPerMinute",
+          "timingNotice"
+        ]
+      },
+      "SpeechJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "UNKNOWN"
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeechResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "result",
+          "errorCode",
+          "version",
+          "attempts"
+        ]
+      },
+      "Evaluation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "REVIEW_NEEDED",
+              "CANCEL_REQUESTED",
+              "CANCELLED"
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "Existing grounded Feedback DTO: exact evidence/citations, three language criteria, all scores null. Plus voiceSnapshotId, phase, evidenceNotice and grounded-speaking-v1 promptVersion."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "result",
+          "errorCode",
+          "version"
+        ]
+      },
+      "Queued": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ]
+      },
+      "Snapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "contextAttemptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "FOLLOW_UP",
+              "FINAL"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cue": {
+            "$ref": "#/components/schemas/Cue"
+          },
+          "transcript": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "mediaIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "evidenceNotice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "ownerId",
+          "contextAttemptId",
+          "phase",
+          "version",
+          "cue",
+          "transcript",
+          "turns",
+          "mediaIds",
+          "evidenceNotice"
+        ]
+      }
+    }
+  }
+}

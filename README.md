@@ -6,7 +6,7 @@ Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the 
 
 Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives in the paired AnhND81225/BandUp_AI_FE repository.
 
-M1–M7 are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile and reviewed knowledge/RAG operations. M8 review branches integrate the durable FE core, owner-scoped recent Writing and recovery. Audio and wider skill workflows remain M10. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
+M1–M9 and the Java package refactor are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile and reviewed knowledge/RAG operations. M10a adds private recorded Speaking/Deepgram and ready local configuration on review branches; wider skill workflows remain M10b–e. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
 
 ## Verify
 
@@ -26,18 +26,20 @@ On macOS, the browser smoke uses an installed Google Chrome automatically; on CI
 For full local FE acceptance, place the paired FE checkout alongside this repo, install its npm dependencies, then run:
 
 ```sh
-python3 scripts/local-check.py --frontend
+python3 scripts/local-check.py --frontend --operations --speaking
 ```
 
 That builds the FE, runs its server on a temporary loopback port, and checks hosted login → onboarding → Settings save → reload → logout, plus backend isolation/recovery checks. Ordinary scripts never delete persistent deployment volumes.
 
 ## Development and staging
 
-The operator supplies runtime variables using the environment or secret manager, following `.env.example` (blank secret placeholders only). This repo does not create/read/write secret-bearing env files. Start an operator-configured local stack with:
+For ready personal-local configuration, keep the FE repository alongside BE and run:
 
 ```sh
-docker compose --env-file /dev/null -f infra/compose.yaml up -d --build --wait
+./scripts/run-local.sh
 ```
+
+Creates a missing ignored private `.env` once with blank `OPENAI_API_KEY`/`DEEPGRAM_API_KEY` and generated internal credentials; preserves existing files without opening them. Owner enters keys in that backend file and reruns the launcher. App3000, identity8081, local Mailpit inbox8025. See [LOCAL-SETUP](docs/engineering/LOCAL-SETUP.md) for exact setup, limits, safe key entry and corpus/provider/staging gates. Agent/CI never run this launcher with owner secrets or make paid calls.
 
 Local HTTP requires an explicit `SESSION_COOKIE_SECURE=false`; staging/prod requires HTTPS and secure cookies. BFF and Keycloak origins must match registered redirects exactly. Domain services, Redis and PostgreSQL have no host-published ports. Keycloak registration/email verification/reset requires operator-configured SMTP; SMTP delivery is not claimed verified by the local preverified test account.
 

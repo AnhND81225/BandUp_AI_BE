@@ -1,6 +1,6 @@
 # BandUp implementation status
 
-Updated 08/12/2026. Current scope: directory-first Java package refactor on refactor-service-packages, based on merged M9 PR16/main c781070; stop for review before merge/deploy/M10. This tracker supersedes historical ZIP/handoff status statements; document snapshots are not execution evidence.
+Updated08/12/2026. Current scope: M10a recorded Speaking/Deepgram plus ready local/env setup on paired m10a-speaking branches, from merged BE PR18/main c218d09 and FE19/main66890f6. Stop before merge/deploy/M10b. This tracker supersedes historical snapshot completion labels; see M10A-TASK, M10A-HANDOFF and LOCAL-SETUP.
 
 | Milestone | Status | Evidence / remaining work |
 |---|---|---|
@@ -14,8 +14,9 @@ Updated 08/12/2026. Current scope: directory-first Java package refactor on refa
 | M7 | MERGED — production quality gates pending | BE PR12 / main dc4d58f8dbecd1bfe16d35593aae1985459b3be5; FE PR11 / main dba1f0e32168fb921f19092de29f947059b93b96. Approved heads5374773 /7df21b4 green.116 BE +37 FE baseline, complete native acceptance. Independent corpus/calibration/live-provider gates retained. |
 | M8 | MERGED — engineering accepted | BE PR14/main89ec038450556608f4e8088a04a7c1d3965903f6; FE PR13 + fixes PR15/17/main8c2affda408cee6797541f23753ab74f83362960. Exact heads green. Prior M8-HANDOFF remains historical evidence. |
 | M9 | MERGED — local engineering; external release gates open | [BE16](https://github.com/AnhND81225/BandUp_AI_BE/pull/16) / [FE19](https://github.com/AnhND81225/BandUp_AI_FE/pull/19), merged08/12 via BE c781070 / FE66890f6.122 BE +49 FE +3 operator checks; native Chrome privacy/incidents and isolated monitoring/encrypted6-DB restore/controlled erasure pass. All16 baseline migrations preserved; only forward additions. See M9-HANDOFF / verification-m9.json for receipts and exact-head CI. No real staging/TLS/SMTP/provider/SLO/legal-retention closure/human pilot claim. No production deployment/M10 included. |
-| Package refactor | IN_REVIEW — separate owner-authorized prerequisite | [BE PR18](https://github.com/AnhND81225/BandUp_AI_BE/pull/18). Five domain services plus Gateway;122 Java +6 Python checks,12 OpenAPI descriptions and full native Docker/Chrome operations acceptance pass. Feature packages, unchanged runtime/contracts/all28 migrations. See PACKAGE-REFACTOR-HANDOFF, verification-package-refactor.json and root ARCHITECTURE; exact-head native acceptance is a required PR check. M9 engineering is merged; external release gates remain. |
-| M10a–e | TODO | Deepgram STT/audio, Reading, Listening, Exam, SRS/roleplay/reminders. |
+| Package refactor | MERGED — PR18/main c218d09 | [BE PR18](https://github.com/AnhND81225/BandUp_AI_BE/pull/18). Five domain services plus Gateway;122 Java +6 Python checks,12 OpenAPI descriptions and full native Docker/Chrome operations acceptance pass. Feature packages, unchanged runtime/contracts/all28 migrations. See PACKAGE-REFACTOR-HANDOFF, verification-package-refactor.json and root ARCHITECTURE; exact-head native acceptance is a required PR check. M9 engineering is merged; external release gates remain. |
+| M10a | IMPLEMENTING / verification in progress | BE issue19 / FE issue20, paired m10a-speaking branches. Private recorded Speaking, Deepgram STT, raw/edited evidence, grounded language response and ready local config. Exact receipts in M10A-HANDOFF/verification-m10a.json; no live-provider/quality/staging claim. |
+| M10b–e | TODO — not authorized in this checkpoint | Reading, Listening, Exam, SRS/roleplay/reminders. |
 
 ## Current verification
 
@@ -23,7 +24,7 @@ M1 evidence remains in [M1-HANDOFF.md](M1-HANDOFF.md). M2 local results are reco
 
 ## Deployment boundary
 
-M1 has been merged. No staging/production deployment or real-user grading has occurred. Real VPS/DNS/SSH/SMTP/backup and provider configuration remain release prerequisites; existing OpenAI credentials will be supplied separately by the owner at staging. No provider key or secret-bearing env file is read/edited, and no paid AI call is made in these checks. Core Writing/adaptive/reviewed-library screens use durable APIs, with route-specific partial/unavailable states; legacy AI routes remain disabled (410).
+M1 has been merged. No staging/production deployment or real-user grading has occurred. Real VPS/DNS/SSH/SMTP/backup and provider configuration remain release prerequisites; existing OpenAI credentials will be supplied separately by the owner at staging. No existing secret env/provider key is read or edited and no paid AI call is made in these checks. M10a owner explicitly permits creating a missing ignored env once with blank provider keys/generated internal secrets. Core Writing/adaptive/reviewed-library screens use durable APIs, with route-specific partial/unavailable states; legacy AI routes remain disabled (410).
 
 V3 is an additive Profile migration; V1/V2 checksums remain unchanged. Use a new forward migration for schema corrections; do not drop user data or deployment volumes. Existing Keycloak realms need the new BFF audience mapper applied through reviewed realm configuration before this gateway rollout; fresh-realm imports do not update existing realms automatically.
 

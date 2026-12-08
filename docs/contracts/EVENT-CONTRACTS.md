@@ -39,3 +39,8 @@ M5 Assessment consumes attempt.submitted with envelope validation, DB dedup/busi
 Profile consumes bandup.assessment.events.v1 and bandup.practice.corrections.v1. Assessment fetches/validates owner/attempt/latest accepted revision through its narrow projection endpoint. Dedup plus business state commit precedes ACK; stale revisions never replace newer accepted results, failed reassessment retains prior valid evidence. Corrections may arrive before assessment across topics: persist a PENDING correction receipt atomically with dedup, reconcile when the assessment arrives, schedule one transfer per owner/pattern/source attempt. No private response is in events.
 
 Bank submissions use contracts/events/attempt-submitted-v2.json on bandup.practice.events.v2 with exact-choice-v1 policy. Existing writing v1 schema/topic remains unchanged. Assessment subscribes to both. Practice relay routes correction.completed to its separate v1 correction topic; stable event ID and at-least-once delivery remain. Review Kafka ACLs for profile-worker consumer group bandup-profile-v1, both assessment/practice producers and the added topics before staging. Local-only PLAINTEXT remains isolated; staging/prod fails closed without SASL_SSL, JAAS and reviewed ACL assertion.
+
+
+## M10a implementation update —08/12/2026
+
+M10a does not publish raw audio, topic, transcript or voice snapshots into Kafka or shared retrieval vectors. Voice/STT jobs use owning-service persistent queues and bounded service-authenticated HTTP reads. Existing event schemas/outbox/dedup remain unchanged. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.

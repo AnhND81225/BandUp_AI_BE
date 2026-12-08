@@ -1,0 +1,5 @@
+# Disposable synthetic acceptance only. Never include in local personal or staging config.
+services:
+  ai-tutor-service:
+    environment:
+      SPEECH_PROVIDER: fake

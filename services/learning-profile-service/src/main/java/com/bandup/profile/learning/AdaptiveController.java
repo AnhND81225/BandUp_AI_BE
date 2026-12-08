@@ -286,7 +286,8 @@ class AdaptiveController {
       @RequestParam String purpose) {
     if (ownerId.isBlank()
         || ownerId.length() > 255
-        || !Set.of("ASSESSMENT", "COACH", "REVISION", "SPEAKING_TEXT").contains(purpose))
+        || !Set.of("ASSESSMENT", "COACH", "REVISION", "SPEAKING_TEXT", "SPEAKING_AUDIO")
+            .contains(purpose))
       throw AdaptiveStore.error(
           422, "VALIDATION_FAILED", "A verified learner job and practice context are required.");
     var binding = http.get(ai + "/internal/ai/jobs/" + jobId + "/context-binding");

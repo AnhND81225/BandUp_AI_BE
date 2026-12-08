@@ -81,7 +81,7 @@ class AiAdminController {
     var args = filters(from, to, model, feature);
     var result =
         s.one(
-            "SELECT jsonb_build_object('requests',count(*),'inputTokens',coalesce(sum(input_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'cachedInputTokens',coalesce(sum(cached_input_tokens),0),'reasoningTokens',coalesce(sum(reasoning_tokens),0),'unknownUsageRequests',count(*) FILTER(WHERE usage_quality='UNKNOWN'),'simulatedRequests',count(*) FILTER(WHERE usage_quality='SIMULATED'),'unknownCostRequests',count(*) FILTER(WHERE estimated_cost IS NULL),'estimatedCostUsd',sum(estimated_cost),'successCount',count(*) FILTER(WHERE status='COMPLETED'),'failedCount',count(*) FILTER(WHERE status NOT IN ('COMPLETED','STARTED')),'p95LatencyMs',percentile_cont(0.95) WITHIN GROUP(ORDER BY latency_ms))::text FROM ai_call_usage u WHERE "
+            "SELECT jsonb_build_object('requests',count(*),'audioSeconds',sum(audio_seconds),'audioRequests',count(*) FILTER(WHERE billing_unit='SECONDS'),'unknownAudioRequests',count(*) FILTER(WHERE billing_unit='SECONDS' AND audio_seconds IS NULL),'inputTokens',coalesce(sum(input_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'cachedInputTokens',coalesce(sum(cached_input_tokens),0),'reasoningTokens',coalesce(sum(reasoning_tokens),0),'unknownUsageRequests',count(*) FILTER(WHERE usage_quality='UNKNOWN'),'simulatedRequests',count(*) FILTER(WHERE usage_quality='SIMULATED'),'unknownCostRequests',count(*) FILTER(WHERE estimated_cost IS NULL),'estimatedCostUsd',sum(estimated_cost),'successCount',count(*) FILTER(WHERE status='COMPLETED'),'failedCount',count(*) FILTER(WHERE status NOT IN ('COMPLETED','STARTED')),'p95LatencyMs',percentile_cont(0.95) WITHIN GROUP(ORDER BY latency_ms))::text FROM ai_call_usage u WHERE "
                 + FILTER,
             args);
     result.put("from", args.get("from"));
@@ -99,7 +99,7 @@ class AiAdminController {
       @RequestParam(required = false) String model,
       @RequestParam(required = false) String feature) {
     return s.rows(
-        "SELECT jsonb_build_object('day',(started_at AT TIME ZONE 'UTC')::date,'requests',count(*),'inputTokens',coalesce(sum(input_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'unknownUsageRequests',count(*) FILTER(WHERE usage_quality='UNKNOWN'),'estimatedCostUsd',sum(estimated_cost))::text FROM ai_call_usage u WHERE "
+        "SELECT jsonb_build_object('day',(started_at AT TIME ZONE 'UTC')::date,'requests',count(*),'audioSeconds',sum(audio_seconds),'audioRequests',count(*) FILTER(WHERE billing_unit='SECONDS'),'unknownAudioRequests',count(*) FILTER(WHERE billing_unit='SECONDS' AND audio_seconds IS NULL),'inputTokens',coalesce(sum(input_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'unknownUsageRequests',count(*) FILTER(WHERE usage_quality='UNKNOWN'),'estimatedCostUsd',sum(estimated_cost))::text FROM ai_call_usage u WHERE "
             + FILTER
             + " GROUP BY (started_at AT TIME ZONE 'UTC')::date ORDER BY (started_at AT TIME ZONE 'UTC')::date",
         filters(from, to, model, feature));
@@ -369,10 +369,11 @@ class AiAdminController {
 
   record Rate(
       @NotBlank @Size(max = 120) String model,
-      @NotNull @Pattern(regexp = "TEXT|EMBEDDING") String kind,
+      @NotNull @Pattern(regexp = "TEXT|EMBEDDING|SPEECH") String kind,
       @NotNull @DecimalMin("0") BigDecimal inputPerMillion,
       @NotNull @DecimalMin("0") BigDecimal cachedPerMillion,
       @NotNull @DecimalMin("0") BigDecimal outputPerMillion,
+      @DecimalMin("0") BigDecimal audioPerSecond,
       @NotBlank @Size(max = 1000) String sourceRef,
       @NotBlank @Size(max = 2000) String reason) {}
 
@@ -388,16 +389,23 @@ class AiAdminController {
         "rate-card",
         input,
         () -> {
+          if (input.kind().equals("SPEECH") && input.audioPerSecond() == null
+              || !input.kind().equals("SPEECH") && input.audioPerSecond() != null)
+            throw AiStore.error(
+                422,
+                "USAGE_UNIT_MISMATCH",
+                "Speech rates require a reviewed per-second amount; token rates must not include audio units.");
           UUID id = UUID.randomUUID();
           s.db
               .sql(
-                  "INSERT INTO ai_rate_card(id,model,kind,input_per_million,cached_per_million,output_per_million,source_ref) VALUES(:id,:model,:kind,:input,:cached,:output,:source)")
+                  "INSERT INTO ai_rate_card(id,model,kind,input_per_million,cached_per_million,output_per_million,audio_per_second,source_ref) VALUES(:id,:model,:kind,:input,:cached,:output,:audio,:source)")
               .param("id", id)
               .param("model", input.model())
               .param("kind", input.kind())
               .param("input", input.inputPerMillion())
               .param("cached", input.cachedPerMillion())
               .param("output", input.outputPerMillion())
+              .param("audio", input.audioPerSecond())
               .param("source", input.sourceRef())
               .update();
           s.audit(
@@ -443,6 +451,17 @@ class AiAdminController {
                   "SELECT to_jsonb(r)::text FROM ai_quota_reservation r WHERE id=:id FOR UPDATE",
                   Map.of("id", id));
           if (!row.get("state").equals("UNKNOWN")) throw conflict();
+          long audio =
+              s.db
+                  .sql("SELECT count(*) FROM audio_reservation WHERE call_id=:id")
+                  .param("id", id)
+                  .query(Long.class)
+                  .single();
+          if (audio != 0)
+            throw AiStore.error(
+                422,
+                "USAGE_UNIT_MISMATCH",
+                "Reconcile this reservation using audio seconds, not token counts.");
           long total = Math.addExact(input.inputTokens(), input.outputTokens());
           s.db
               .sql(

@@ -1,6 +1,6 @@
 # Java package architecture
 
-This is the implementation guide for the five domain services and Gateway. The service/data boundaries remain in [SYSTEM-ARCHITECTURE](docs/architecture/SYSTEM-ARCHITECTURE.md). Package organization was refactored from the M9 code baseline; this does not implement M10 or close production/human-review gates.
+This is the implementation guide for the five domain services and Gateway. The service/data boundaries remain in [SYSTEM-ARCHITECTURE](docs/architecture/SYSTEM-ARCHITECTURE.md). Package organization was refactored from the M9 code baseline; M10a adds private recorded Speaking within Practice/AI Tutor, without closing production/human-review gates. See docs/engineering/M10A-HANDOFF.md.
 
 ## Conventions
 

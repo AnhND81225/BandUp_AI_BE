@@ -130,3 +130,8 @@ Profile worker reads minimal Practice relationships/correction proofs, Assessmen
 
 ## M7 knowledge operations
 Additive canonical schemas: [knowledge-v1.json](../../contracts/openapi/knowledge-v1.json), optional M7 fields in m5-internal-v1.json. Public knowledge uses licensed published active versions only; imports and generated knowledge remain immutable DRAFT until independent review/index/publish. Admin RAG APIs enforce fine roles, expectedVersion, reason and Idempotency-Key. See [M7-HANDOFF](../engineering/M7-HANDOFF.md) for limits, metrics, release gates and mixed-version rollout.
+
+
+## M10a implementation update —08/12/2026
+
+M10a executable additions are in contracts/openapi/speaking-v1.json: owned voice sessions/media, signed upload/playback, exact STT and immutable voice evaluations; internal reads require ai-tutor-worker/MEDIA_READ. AI rate cards support SPEECH/audioPerSecond and seconds reconciliation; existing token DTOs remain compatible. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.

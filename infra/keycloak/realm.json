@@ -108,6 +108,9 @@
         },
         {
           "name": "PRIVACY_EXPORT"
+        },
+        {
+          "name": "MEDIA_READ"
         }
       ],
       "bandup-assessment": [
@@ -866,7 +869,8 @@
       "realmRoles": [],
       "clientRoles": {
         "bandup-practice": [
-          "READ_SUBMISSION"
+          "READ_SUBMISSION",
+          "MEDIA_READ"
         ],
         "bandup-content": [
           "RETRIEVE",
@@ -931,5 +935,13 @@
         ]
       }
     }
-  ]
+  ],
+  "smtpServer": {
+    "host": "${SMTP_HOST:}",
+    "port": "${SMTP_PORT:25}",
+    "from": "${SMTP_FROM:noreply@example.invalid}",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  }
 }

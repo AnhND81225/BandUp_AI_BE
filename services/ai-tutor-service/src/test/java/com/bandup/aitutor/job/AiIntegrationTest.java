@@ -842,4 +842,95 @@ class AiIntegrationTest {
                             "WARNING"))))
         .andExpect(status().isUnprocessableContent());
   }
+
+  @Test
+  void recordedSpeakingUsesPrivateFrozenTranscriptAndOnlySupportedLanguageCriteria()
+      throws Exception {
+    UUID sid = UUID.randomUUID();
+    var voice = new LinkedHashMap<String, Object>();
+    voice.put("id", sid.toString());
+    voice.put("ownerId", "alice");
+    voice.put("phase", "FINAL");
+    voice.put("contextAttemptId", null);
+    voice.put("transcript", "PRIVATE Many student goes to university.");
+    voice.put(
+        "cue",
+        Map.of(
+            "version",
+            "personal-topic-v1",
+            "prompt",
+            "PRIVATE user topic",
+            "skillId",
+            "grammar.agreement",
+            "objective",
+            "Subject verb agreement"));
+    when(http.get(contains("/internal/practice/voice-snapshots/"))).thenReturn(voice);
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("test-only")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var speaking = new SpeakingEvaluationController(s, engine);
+    speaking.create(jwt, new SpeakingEvaluationController.Start(sid));
+    speaking.create(jwt, new SpeakingEvaluationController.Start(sid));
+    assertEquals(1L, s.db.sql("SELECT count(*) FROM ai_job").query(Long.class).single());
+    assertTrue(engine.runOne());
+    var output = s.json.valueToTree(speaking.get(jwt, sid).get("result"));
+    var generated = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider).generate(anyString(), generated.capture(), anyString(), anyInt());
+    assertFalse(generated.getValue().contains("ownerId"));
+    assertFalse(generated.getValue().contains(sid.toString()));
+    assertEquals(3, output.path("criteria").size());
+    assertTrue(output.path("scoreEstimate").isNull());
+    assertEquals("grounded-speaking-v1", output.path("promptVersion").asString());
+    assertEquals(sid.toString(), output.path("voiceSnapshotId").asString());
+    assertFalse(output.has("pronunciationScore"));
+    var query = org.mockito.ArgumentCaptor.forClass(Object.class);
+    verify(http).call(eq("POST"), endsWith("/retrieval"), query.capture());
+    assertFalse(s.json(query.getValue()).contains("PRIVATE"));
+    verify(http, never()).get(contains("/learner-context"));
+    when(http.call(eq("POST"), endsWith("/retrieval/verify"), any()))
+        .thenThrow(AiStore.error(422, "RAG_CITATION_INVALID", "revoked"));
+    assertThrows(DomainProblem.class, () -> speaking.get(jwt, sid));
+  }
+
+  @Test
+  void frozenSpeakingCanRecoverAfterKnownFailureButNeverReplayUnknownBilling() {
+    UUID sid = UUID.randomUUID();
+    when(http.get(contains("/internal/practice/voice-snapshots/")))
+        .thenReturn(
+            Map.of(
+                "id",
+                sid.toString(),
+                "ownerId",
+                "alice",
+                "phase",
+                "FINAL",
+                "transcript",
+                "saved private turn"));
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("test-only")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var speaking = new SpeakingEvaluationController(s, engine);
+    var created = speaking.create(jwt, new SpeakingEvaluationController.Start(sid)).getBody();
+    UUID id = UUID.fromString(created.get("id").toString());
+    s.db
+        .sql(
+            "UPDATE ai_job SET state='FAILED',revision=1,error_code='AI_PROVIDER_NOT_CONFIGURED' WHERE id=:id")
+        .param("id", id)
+        .update();
+    UUID key = UUID.randomUUID();
+    speaking.retry(jwt, sid, key, new SpeakingEvaluationController.Retry(1));
+    speaking.retry(jwt, sid, key, new SpeakingEvaluationController.Retry(1));
+    assertEquals("QUEUED", speaking.get(jwt, sid).get("state"));
+    s.db.sql("UPDATE ai_job SET state='FAILED' WHERE id=:id").param("id", id).update();
+    var held = ledger.reserve(id, "alice", "SPEAKING_AUDIO", "test-text-v1", 10, 10, "TEXT");
+    ledger.settle(held.id(), null, "AI_CALL_OUTCOME_UNKNOWN", 1);
+    assertThrows(
+        DomainProblem.class,
+        () ->
+            speaking.retry(jwt, sid, UUID.randomUUID(), new SpeakingEvaluationController.Retry(2)));
+  }
 }

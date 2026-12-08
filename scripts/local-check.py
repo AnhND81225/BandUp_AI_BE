@@ -22,6 +22,12 @@ for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSW
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
 COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '--profile', 'messaging', '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
+SPEAKING_ONLY = '--speaking-only' in sys.argv
+WITH_SPEAKING = '--speaking' in sys.argv or SPEAKING_ONLY
+if WITH_SPEAKING:
+    ENV.update(MEDIA_S3_ACCESS_KEY='TESTONLY'+secrets.token_hex(7).upper(), MEDIA_S3_SECRET_KEY=secrets.token_urlsafe(32), MEDIA_SIGNING_KEY=secrets.token_urlsafe(32))
+    COMPOSE += ['-f',str(ROOT/'infra/compose.media.yaml'),'-f',str(ROOT/'infra/compose.speaking-test.yaml')]
+ENV.update(COMPOSE_BAKE='false',COMPOSE_PARALLEL_LIMIT='1')
 OPERATIONS_ONLY = '--operations-only' in sys.argv
 WITH_OPERATIONS = '--operations' in sys.argv or OPERATIONS_ONLY
 OPERATIONS_TEMP = None
@@ -99,7 +105,7 @@ def smoke():
             admin.update(refreshed)
             token=admin['access_token']
         return request(method,url,data,token,form,extra_headers)
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING)
     token=admin['access_token']
     admin_expires_at=(time.time()+admin['expires_in'])*1000
     expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
@@ -110,10 +116,14 @@ def smoke():
     browser_env = dict(ENV)
     chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
     if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
+    if WITH_FRONTEND and WITH_SPEAKING:
+        screenshot=ROOT.parent.parent/'work/m10a-speaking-mobile.png'
+        screenshot.parent.mkdir(parents=True,exist_ok=True)
+        browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'content':published_content,'ui':WITH_FRONTEND,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
@@ -142,6 +152,7 @@ def smoke():
             raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
     finally:
         if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
+    if SPEAKING_ONLY: return
     # The browser lifecycle can exceed the master's short access-token TTL.
     # Acquire a fresh fixture-control token; do not lengthen identity security settings.
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
@@ -271,7 +282,7 @@ def smoke():
     result = compose('ps','--format','json',capture=True)
     rows = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
     for row in rows:
-        if row.get('Service') in ('postgres','redis','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service','kafka'):
+        if row.get('Service') in ('postgres','redis','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service','kafka','objectstore'):
             assert not any(port.get('PublishedPort',0) for port in row.get('Publishers') or []), 'Internal container published a host port'
     print('PASS internal containers have no public ports',flush=True)
     isolated = compose('exec','-T','postgres','sh','-c',
@@ -333,7 +344,7 @@ if __name__ == '__main__':
         safe = diagnostic.stdout.decode(errors='replace') + diagnostic.stderr.decode(errors='replace')
         for key, value in ENV.items():
             if key.endswith('PASSWORD') or key.endswith('SECRET'): safe = safe.replace(value, '[redacted]')
-        print(safe,flush=True)
+        print('Acceptance failed; raw service logs withheld to protect signed links, transcripts and credentials.',flush=True)
         raise
     finally:
         if FRONTEND_PROCESS:

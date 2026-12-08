@@ -1,0 +1,39 @@
+# Private S3-compatible storage. No bucket, S3 API or console is published to the host.
+services:
+  objectstore:
+    image: rustfs/rustfs:1.0.7
+    command: [/data]
+    environment:
+      RUSTFS_ACCESS_KEY: ${MEDIA_S3_ACCESS_KEY:?Provide private media access key}
+      RUSTFS_SECRET_KEY: ${MEDIA_S3_SECRET_KEY:?Provide private media secret key}
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    volumes: [media-data:/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://localhost:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  practice-service:
+    environment:
+      MEDIA_ENABLED: ${MEDIA_ENABLED:-true}
+      MEDIA_S3_ENDPOINT: ${MEDIA_S3_ENDPOINT:-http://objectstore:9000}
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-bandup-private-media}
+      MEDIA_S3_REGION: ${MEDIA_S3_REGION:-us-east-1}
+      MEDIA_S3_ACCESS_KEY: ${MEDIA_S3_ACCESS_KEY:?Provide private media access key}
+      MEDIA_S3_SECRET_KEY: ${MEDIA_S3_SECRET_KEY:?Provide private media secret key}
+      MEDIA_SIGNING_KEY: ${MEDIA_SIGNING_KEY:?Provide private media signing key}
+    depends_on:
+      objectstore: {condition: service_healthy}
+  ai-tutor-service:
+    environment:
+      SPEECH_PROVIDER: ${SPEECH_PROVIDER:-disabled}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      DEEPGRAM_MODEL: ${DEEPGRAM_MODEL:-nova-3}
+      SPEECH_RELEASE_REVIEW_REF: ${SPEECH_RELEASE_REVIEW_REF:-}
+      SPEECH_USER_SECONDS_PER_DAY: ${SPEECH_USER_SECONDS_PER_DAY:-900}
+      SPEECH_GLOBAL_SECONDS_PER_DAY: ${SPEECH_GLOBAL_SECONDS_PER_DAY:-7200}
+volumes:
+  media-data: {}
