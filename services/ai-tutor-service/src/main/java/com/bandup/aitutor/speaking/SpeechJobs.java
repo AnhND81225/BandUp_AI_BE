@@ -86,7 +86,15 @@ class SpeechJobs {
               s.one(
                   "SELECT to_jsonb(j)::text FROM speech_job j WHERE id=:id AND owner_id=:owner FOR UPDATE",
                   Map.of("id", id, "owner", owner));
-          if (!job.get("state").equals("FAILED")
+          long pending =
+              s.db
+                  .sql(
+                      "SELECT count(*) FROM ai_quota_reservation WHERE logical_job_id=:id AND state IN ('RESERVED','UNKNOWN')")
+                  .param("id", id)
+                  .query(Long.class)
+                  .single();
+          if (pending != 0
+              || !job.get("state").equals("FAILED")
               || ((Number) job.get("attempts")).intValue() >= 2
               || ((Number) job.get("revision")).longValue() != version)
             throw AiStore.error(

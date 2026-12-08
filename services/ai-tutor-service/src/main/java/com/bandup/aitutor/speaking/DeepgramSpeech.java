@@ -94,7 +94,7 @@ class DeepgramSpeech implements SpeechToText {
               status == 429
                   ? "AI_PROVIDER_RATE_LIMITED"
                   : status >= 500 ? "AI_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_REJECTED",
-              status >= 500,
+              !(status >= 400 && status < 500),
               status >= 400 && status < 500);
         }
         byte[] bytes = body.readNBytes(2_000_001);

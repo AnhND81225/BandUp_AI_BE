@@ -109,6 +109,11 @@ class DeepgramWireTest {
     assertTrue(failure.rejected);
     assertFalse(failure.unknownOutcome);
     verify(http, times(1)).send(any(), any());
+    when(response.statusCode()).thenReturn(302);
+    when(response.body()).thenReturn(new java.io.ByteArrayInputStream(new byte[0]));
+    assertTrue(
+        assertThrows(SpeechToText.Failure.class, () -> adapter.transcribe(new byte[] {1}, 2))
+            .unknownOutcome);
     reset(http);
     when(http.send(
             any(HttpRequest.class),

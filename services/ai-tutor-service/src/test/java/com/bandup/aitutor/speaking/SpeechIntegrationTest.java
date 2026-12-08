@@ -168,6 +168,12 @@ class SpeechIntegrationTest {
             jobs.retry(
                 "alice", id, UUID.randomUUID(), ((Number) row().get("revision")).longValue()));
     assertFalse(jobs.runOne());
+    s.db.sql("UPDATE speech_job SET state='FAILED' WHERE id=:id").param("id", id).update();
+    assertThrows(
+        com.bandup.aitutor.exception.DomainProblem.class,
+        () ->
+            jobs.retry(
+                "alice", id, UUID.randomUUID(), ((Number) row().get("revision")).longValue()));
     verify(provider, times(1)).transcribe(any(), anyDouble());
   }
 
