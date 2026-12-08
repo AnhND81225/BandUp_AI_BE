@@ -117,7 +117,9 @@
   "native_acceptance": {
     "focused": {
       "command": "python3 scripts/local-check.py --frontend --speaking-only",
-      "result": "PASS"
+      "result": "PASS",
+      "BE_runtime_head": "d481612",
+      "FE_runtime_head": "601061a5483a5362cb9bce87d5e72761b4fa9c38"
     },
     "full": {
       "command": "python3 scripts/local-check.py --frontend --operations --speaking",
@@ -137,7 +139,7 @@
         "M1-M9 UI/auth/content/adaptive/operations regressions",
         "all6 DB encrypted backup/restore and controlled erasure"
       ],
-      "final_stabilization": "Canonical replay fingerprint and exact joined-character bound were added afterward and verified by Practice tests and final exact-head CI. No FE changes after this full native acceptance."
+      "final_stabilization": "Canonical replay fingerprints verified by exact-head native Speaking d481612/FE601061a; joined-character bounds use consistent UTF-16 units and separators, with ASCII/supplementary Unicode boundary coverage in all27 Practice tests and final exact-head CI."
     }
   },
   "personal_local_blank_keys": {

@@ -437,7 +437,15 @@ class MediaIntegrationTest {
 
   @Test
   void confirmedContextLimitIncludesSeparatorsSoFinalSnapshotsAlwaysFit() throws Exception {
-    for (int firstLength : new int[] {4998, 4999}) {
+    for (String[] pair :
+        new String[][] {
+          {"a".repeat(4998), "b"},
+          {"a".repeat(4999), "b"},
+          {"😀".repeat(1500), "😀".repeat(1500)},
+          {"😀".repeat(1249), "😀".repeat(1250) + "b"}
+        }) {
+      String firstText = pair[0], secondText = pair[1];
+      boolean fits = firstText.length() + 1 + secondText.length() <= 5000;
       String session = start("one").path("id").asString();
       UUID first = UUID.randomUUID(), second = UUID.randomUUID();
       ready("one", session, first, WaveAudioTest.wave(32000));
@@ -451,13 +459,7 @@ class MediaIntegrationTest {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
                       json.writeValueAsString(
-                          Map.of(
-                              "mediaId",
-                              first,
-                              "expectedVersion",
-                              0,
-                              "transcript",
-                              "a".repeat(firstLength)))))
+                          Map.of("mediaId", first, "expectedVersion", 0, "transcript", firstText))))
           .andExpect(status().isOk());
       mvc.perform(
               post("/api/v1/practice/speaking/voice-sessions/" + session + "/turns")
@@ -466,8 +468,9 @@ class MediaIntegrationTest {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
                       json.writeValueAsString(
-                          Map.of("mediaId", second, "expectedVersion", 1, "transcript", "b"))))
-          .andExpect(status().is(firstLength == 4998 ? 200 : 422));
+                          Map.of(
+                              "mediaId", second, "expectedVersion", 1, "transcript", secondText))))
+          .andExpect(status().is(fits ? 200 : 422));
       var frozen =
           json.readTree(
               mvc.perform(
@@ -477,11 +480,7 @@ class MediaIntegrationTest {
                           .contentType(MediaType.APPLICATION_JSON)
                           .content(
                               json.writeValueAsString(
-                                  Map.of(
-                                      "expectedVersion",
-                                      firstLength == 4998 ? 2 : 1,
-                                      "phase",
-                                      "FINAL"))))
+                                  Map.of("expectedVersion", fits ? 2 : 1, "phase", "FINAL"))))
                   .andExpect(status().isOk())
                   .andReturn()
                   .getResponse()
@@ -491,7 +490,8 @@ class MediaIntegrationTest {
               .param("id", UUID.fromString(frozen.path("id").asString()))
               .query(String.class)
               .single();
-      assertEquals(firstLength == 4998 ? 5000 : 4999, text.length());
+      assertEquals(
+          fits ? firstText.length() + 1 + secondText.length() : firstText.length(), text.length());
     }
   }
 }

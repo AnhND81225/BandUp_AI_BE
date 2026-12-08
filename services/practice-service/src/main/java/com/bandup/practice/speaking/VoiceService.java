@@ -172,17 +172,14 @@ class VoiceService {
           if (!sessionId.toString().equals(m.get("session_id")) || !"READY".equals(m.get("state")))
             throw problem(
                 404, "RESOURCE_NOT_FOUND", "This recording does not belong to the open session.");
-          long chars =
-              db.sql(
-                      "SELECT COALESCE(sum(length(transcript)),0) FROM voice_turn WHERE session_id=:id")
+          var previous =
+              db.sql("SELECT transcript FROM voice_turn WHERE session_id=:id AND owner_id=:owner")
                   .param("id", sessionId)
-                  .query(Long.class)
-                  .single();
-          long turns =
-              db.sql("SELECT count(*) FROM voice_turn WHERE session_id=:id")
-                  .param("id", sessionId)
-                  .query(Long.class)
-                  .single();
+                  .param("owner", jwt.getSubject())
+                  .query(String.class)
+                  .list();
+          long chars = previous.stream().mapToLong(String::length).sum();
+          long turns = previous.size();
           if (chars + turns + transcript.length() > 5000 || turns >= 5)
             throw problem(
                 422,
