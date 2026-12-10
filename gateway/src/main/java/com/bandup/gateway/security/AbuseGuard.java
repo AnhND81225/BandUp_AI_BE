@@ -53,6 +53,7 @@ public class AbuseGuard {
         && !path.equals("/api/v1/admin/audit-events")
         && !path.startsWith("/api/v1/admin/incidents")
         && !path.startsWith("/api/v1/admin/privacy/")
+        && !path.startsWith("/api/v1/admin/identity/")
         && !path.startsWith("/api/v1/profile/")
         && !path.startsWith("/api/v1/practice/")
         && !path.startsWith("/api/v1/content/")

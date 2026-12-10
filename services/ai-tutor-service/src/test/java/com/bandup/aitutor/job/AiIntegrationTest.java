@@ -933,4 +933,91 @@ class AiIntegrationTest {
         () ->
             speaking.retry(jwt, sid, UUID.randomUUID(), new SpeakingEvaluationController.Retry(2)));
   }
+
+  @Test
+  void identityAuditIsDurableIdempotentAndRequiresFreshSecurityAdmin() throws Exception {
+    UUID request = UUID.randomUUID();
+    var body =
+        new LinkedHashMap<String, Object>(
+            Map.of(
+                "requestId",
+                request,
+                "target",
+                UUID.randomUUID(),
+                "role",
+                "KNOWLEDGE_PUBLISHER",
+                "granted",
+                true,
+                "reason",
+                "Synthetic local role change",
+                "phase",
+                "REQUESTED"));
+    body.put("observedGranted", false);
+    var operator =
+        jwt()
+            .jwt(j ->
+                j.subject("security-operator")
+                    .claim("scope", "openid kc-admin-api")
+                    .claim("azp", "bandup-bff")
+                    .claim("auth_time", java.time.Instant.now().getEpochSecond()))
+            .authorities(new SimpleGrantedAuthority("PERM_SECURITY_ADMIN"));
+    for (int count = 0; count < 2; count++)
+      mvc.perform(
+              post("/api/v1/admin/identity-audit")
+                  .with(operator)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(s.json(body)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.phase").value("REQUESTED"));
+    assertEquals(
+        1L,
+        s.db
+            .sql("SELECT count(*) FROM admin_audit_event WHERE action='IDENTITY_ROLE_REQUESTED'")
+            .query(Long.class)
+            .single());
+    body.put("phase", "VERIFIED");
+    body.put("observedGranted", true);
+    mvc.perform(
+            post("/api/v1/admin/identity-audit")
+                .with(operator)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(body)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.outcome").value("VERIFIED"));
+    body.put("phase", "REQUESTED");
+    body.put("observedGranted", false);
+    mvc.perform(
+            post("/api/v1/admin/identity-audit")
+                .with(operator)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(body)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.outcome").value("VERIFIED"));
+    body.put("reason", "Changed input for same key");
+    mvc.perform(
+            post("/api/v1/admin/identity-audit")
+                .with(operator)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(body)))
+        .andExpect(status().isConflict());
+    mvc.perform(
+            post("/api/v1/admin/identity-audit")
+                .with(jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(body)))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/v1/admin/identity-audit")
+                .with(
+                    jwt()
+                        .jwt(j ->
+                            j.claim("azp", "bandup-bff")
+                                .claim(
+                                    "auth_time",
+                                    java.time.Instant.now().minusSeconds(301).getEpochSecond()))
+                        .authorities(new SimpleGrantedAuthority("PERM_SECURITY_ADMIN")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(s.json(body)))
+        .andExpect(status().isForbidden());
+  }
 }

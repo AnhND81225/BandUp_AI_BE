@@ -37,7 +37,18 @@
           "name": "AI_BUDGET_MANAGER"
         },
         {
-          "name": "SECURITY_ADMIN"
+          "name": "SECURITY_ADMIN",
+          "composite": true,
+          "composites": {
+            "client": {
+              "realm-management": [
+                "query-users",
+                "view-users",
+                "manage-users",
+                "view-clients"
+              ]
+            }
+          }
         }
       ],
       "bandup-content": [
@@ -257,6 +268,20 @@
             "included.custom.audience": "bandup-ai-tutor",
             "access.token.claim": "true",
             "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "bandup-delegated-identity-grants",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "realm-management",
+            "claim.name": "resource_access.realm-management.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
           }
         }
       ]
@@ -944,5 +969,9 @@
     "auth": "false",
     "ssl": "false",
     "starttls": "false"
-  }
+  },
+  "loginTheme": "bandup",
+  "displayName": "BandUp AI",
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true
 }

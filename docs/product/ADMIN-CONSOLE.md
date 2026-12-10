@@ -112,3 +112,7 @@ References: https://developers.openai.com/api/reference/resources/responses/meth
 
 ## Knowledge & RAG Operations
 See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md) for API and state contracts. CONTENT_AUTHOR creates/imports drafts; CONTENT_REVIEWER reviews assigned non-own revisions; explicit publisher permission publishes/revokes with reason; AI_OPERATOR can retry eligible ingest jobs but cannot approve rights, view private learner queries or publish. AI_VIEWER sees aggregated quality/cost only. Debugger accepts synthetic queries and published corpus filters, never arbitrary learner IDs/raw prompts/answer keys. Separate system ingestion budget and learner retrieval usage; per-model/index version display, missing/unknown usage distinct from zero.
+
+## Account access activation — 10/12/2026
+
+Permissions & RBAC now includes controlled exact-email account lookup and application-grant changes for fresh, live SECURITY_ADMIN sessions. Each change requires a reason, confirmation, durable audit intent and effective-role verification. Root provisioning, self and worker changes are excluded; inherited grants remain at their source. No sample RBAC simulator is mounted. See [auth/admin handoff](../engineering/AUTH-ADMIN-HANDOFF.md). This supersedes the read-only limitation above for the scoped account-access endpoints.

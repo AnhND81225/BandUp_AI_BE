@@ -43,6 +43,13 @@ jobs:
             npx playwright install --with-deps chromium
           fi
         working-directory: scripts/browser
+      - name: Verify isolated native identity flows
+        run: python3 scripts/check-identity-native.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: identity-ui-fixtures
+          path: artifacts/identity/*.png
       - run: python3 scripts/local-check.py --operations --speaking
   security:
     runs-on: ubuntu-24.04

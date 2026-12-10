@@ -32,6 +32,7 @@ class GatewaySecurityTest {
   @MockitoBean ReactiveJwtDecoder decoder;
   @MockitoBean AbuseGuard abuse;
   @MockitoBean ActiveSessionFilter identity;
+  @MockitoBean IdentityAccess access;
 
   @org.junit.jupiter.api.BeforeEach
   void configureSecurityClient() {
@@ -129,8 +130,74 @@ class GatewaySecurityTest {
                   .contains(
                       "code_challenge=",
                       "code_challenge_method=S256",
-                      "redirect_uri=http://localhost:3000/login/oauth2/code/bandup");
+                      "redirect_uri=http://localhost:3000/login/oauth2/code/bandup")
+                  .doesNotContain("kc-admin-api");
             });
+  }
+
+  @Test
+  void registrationAndAccessVerificationKeepNativePkce() {
+    client
+        .get()
+        .uri("/oauth2/authorization/bandup?action=register")
+        .exchange()
+        .expectStatus()
+        .is3xxRedirection()
+        .expectHeader()
+        .value(
+            "Location",
+            location ->
+                org.assertj.core.api.Assertions.assertThat(location)
+                    .contains(
+                        "/protocol/openid-connect/registrations?", "code_challenge_method=S256"));
+    client
+        .get()
+        .uri("/oauth2/authorization/bandup?action=access")
+        .exchange()
+        .expectStatus()
+        .is3xxRedirection()
+        .expectHeader()
+        .value(
+            "Location",
+            location ->
+                org.assertj.core.api.Assertions.assertThat(location)
+                    .contains(
+                        "prompt=login", "max_age=0", "code_challenge_method=S256", "kc-admin-api"));
+  }
+
+  @Test
+  void identityManagementRejectsLearnersMissingCsrfAndPublicAudit() {
+    client
+        .get()
+        .uri("/api/v1/admin/identity/users?email=synthetic@example.invalid")
+        .exchange()
+        .expectStatus()
+        .isUnauthorized();
+    client
+        .mutateWith(mockJwt())
+        .get()
+        .uri("/api/v1/admin/identity/users?email=synthetic@example.invalid")
+        .exchange()
+        .expectStatus()
+        .isForbidden();
+    client
+        .mutateWith(mockJwt())
+        .post()
+        .uri("/api/v1/admin/identity/users/00000000-0000-0000-0000-000000000001/roles")
+        .bodyValue(
+            java.util.Map.of(
+                "role", "KNOWLEDGE_PUBLISHER", "granted", true, "reason", "Synthetic test"))
+        .exchange()
+        .expectStatus()
+        .isForbidden();
+    client
+        .mutateWith(mockJwt())
+        .post()
+        .uri("/api/v1/admin/identity-audit")
+        .exchange()
+        .expectStatus()
+        .isForbidden();
+    org.mockito.Mockito.verifyNoInteractions(access);
   }
 
   @Test
