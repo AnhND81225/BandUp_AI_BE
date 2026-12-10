@@ -141,4 +141,30 @@ public class ActiveSessionFilter implements GlobalFilter, Ordered {
                 new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
   }
+
+  /** Server-side delegated token; never returned to the browser. */
+  public Mono<String> delegatedToken(ServerWebExchange exchange) {
+    return exchange
+        .getPrincipal()
+        .cast(Authentication.class)
+        .flatMap(auth -> {
+          if (!(auth instanceof OAuth2AuthenticationToken oauth))
+            return Mono.error(
+                new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN));
+          return clients
+              .authorize(
+                  OAuth2AuthorizeRequest.withClientRegistrationId(
+                          oauth.getAuthorizedClientRegistrationId())
+                      .principal(auth)
+                      .attribute(ServerWebExchange.class.getName(), exchange)
+                      .build())
+              .map(client -> client.getAccessToken().getTokenValue())
+              .timeout(Duration.ofSeconds(3));
+        })
+        .switchIfEmpty(
+            Mono.error(
+                new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED)));
+  }
 }

@@ -1,0 +1,579 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BandUp delegated identity administration",
+    "version": "1.0.0",
+    "description": "Gateway-controlled Keycloak administration. Native branded login, registration, reset and verification retain OIDC/PKCE. Existing AI operations owns the durable audit ledger; its append endpoint is not publicly routed."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ],
+  "paths": {
+    "/admin/identity/users": {
+      "get": {
+        "operationId": "findIdentityAccount",
+        "summary": "Find one registered human account by exact email",
+        "description": "Live SECURITY_ADMIN, browser BFF session and auth_time within 300 seconds. No wildcard enumeration.",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified account access; no-store. roles are effective; directRoles excludes inherited grants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/identity/users/{id}/roles": {
+      "post": {
+        "operationId": "changeIdentityRole",
+        "summary": "Grant or revoke one allowlisted application role",
+        "description": "Fresh delegated SECURITY_ADMIN. No self, worker or SECURITY_ADMIN changes. Commit audit intent before mutation and verify afterward. Timeouts require inspection, never automatic retry. Inherited grants remain controlled at their source. A finalized request key cannot reapply a prior change; inspect current roles after a 409.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified account access; no-store. roles are effective; directRoles excludes inherited grants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "RFC 9457 problem. Reverify identity for 403; inspect saved roles before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/identity-audit": {
+      "post": {
+        "operationId": "appendIdentityAuditReceipt",
+        "summary": "Append a durable identity operation receipt (private AI operations transport)",
+        "description": "Not publicly routed by Gateway. Requires a fresh SECURITY_ADMIN bearer with azp=bandup-bff. Actor comes only from JWT. Duplicate phase receipts are idempotent; conflicting input fails. REQUESTED returns the saved terminal outcome when a key has already completed, so the Gateway refuses to reapply it.",
+        "x-internal": true,
+        "servers": [
+          {
+            "url": "http://ai-tutor-service:8086/api/v1"
+          }
+        ],
+        "security": [
+          {
+            "bearerJwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityAuditReceipt"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed receipt and current terminal outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requestId",
+                    "phase",
+                    "outcome"
+                  ],
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "phase": {
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "VERIFIED",
+                        "CHECK_REQUIRED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Denied, invalid or conflicting receipt; never execute an unrecorded identity mutation."
+          },
+          "401": {
+            "description": "Denied, invalid or conflicting receipt; never execute an unrecorded identity mutation."
+          },
+          "403": {
+            "description": "Denied, invalid or conflicting receipt; never execute an unrecorded identity mutation."
+          },
+          "409": {
+            "description": "Denied, invalid or conflicting receipt; never execute an unrecorded identity mutation."
+          },
+          "503": {
+            "description": "Denied, invalid or conflicting receipt; never execute an unrecorded identity mutation."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "SESSION"
+      },
+      "bearerJwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "AccountAccess": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "enabled",
+          "roles",
+          "directRoles",
+          "availableRoles"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AI_VIEWER",
+                "AI_OPERATOR",
+                "AI_BUDGET_MANAGER",
+                "KNOWLEDGE_AUTHOR",
+                "KNOWLEDGE_REVIEWER",
+                "KNOWLEDGE_PUBLISHER"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "directRoles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AI_VIEWER",
+                "AI_OPERATOR",
+                "AI_BUDGET_MANAGER",
+                "KNOWLEDGE_AUTHOR",
+                "KNOWLEDGE_REVIEWER",
+                "KNOWLEDGE_PUBLISHER"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "availableRoles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AI_VIEWER",
+                "AI_OPERATOR",
+                "AI_BUDGET_MANAGER",
+                "KNOWLEDGE_AUTHOR",
+                "KNOWLEDGE_REVIEWER",
+                "KNOWLEDGE_PUBLISHER"
+              ]
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "RoleChange": {
+        "type": "object",
+        "required": [
+          "role",
+          "granted",
+          "reason"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "AI_VIEWER",
+              "AI_OPERATOR",
+              "AI_BUDGET_MANAGER",
+              "KNOWLEDGE_AUTHOR",
+              "KNOWLEDGE_REVIEWER",
+              "KNOWLEDGE_PUBLISHER"
+            ]
+          },
+          "granted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "traceId",
+          "action",
+          "retryable"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Recovery eligibility only; never authorization for blind mutation retry."
+          },
+          "fieldErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "IdentityAuditReceipt": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "target",
+          "role",
+          "granted",
+          "reason",
+          "phase"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "AI_VIEWER",
+              "AI_OPERATOR",
+              "AI_BUDGET_MANAGER",
+              "KNOWLEDGE_AUTHOR",
+              "KNOWLEDGE_REVIEWER",
+              "KNOWLEDGE_PUBLISHER"
+            ]
+          },
+          "granted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "VERIFIED",
+              "CHECK_REQUIRED"
+            ]
+          },
+          "observedGranted": {
+            "type": "boolean",
+            "description": "Observed client grant state. Required for REQUESTED and VERIFIED; VERIFIED must match desired grant. Omitted when outcome is unknown."
+          }
+        }
+      }
+    }
+  }
+}

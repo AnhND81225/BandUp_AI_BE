@@ -59,3 +59,11 @@ M7 paired PRs are merged on both mains. Owner authorized M8 only on new branches
 ## Latest owner checkpoint — M9 (07–08/12/2026)
 
 M8 paired PRs and FE follow-up fixes are merged on both mains; all previous milestone PRs remain ancestors. Owner authorized M9 local preparation/rehearsal, explicitly approved controlled export/delete with retention exceptions and declined automatic deletion by age. Existing16 migrations/volumes, five domain boundaries, design/lazy routes and secret-env rules remain. Stop with paired PR/evidence before M9 merge/deploy/M10. Prior scope-only checkpoint notices are historical.
+
+## Auth/Admin follow-up — 10/12/2026
+
+IMPLEMENTED / LOCAL_VERIFICATION — owner authorized retaining Keycloak with branded native authentication and controlled in-app application-role management. Paired codex/bandup-auth-admin branches. See AUTH-ADMIN-HANDOFF.md for behavior, owner-only bootstrap and verification evidence. Existing account grants are not modified by the agent; live activation requires owner setup.
+
+Auth/admin local evidence: full Java reactor passed; final changed modules rerun,20 Python,54 FE checks,14 OpenAPI descriptions and isolated native Keycloak/Chrome plus responsive synthetic FE checks passed. Native26.8.2 uses optional kc-admin-api scope only at elevated reauthentication; no audience check disabled. No owner account/stack mutation, merge or deployment. See AUTH-ADMIN-HANDOFF for the initial Vite default-build env-loading limitation and safe subsequent build command.
+
+Final auth/admin local reports:160 Java tests,0 failures/errors/skips;20 Python and54 FE checks pass. All14 API descriptions validate (23 CLI style warnings). Native Keycloak+Chrome login/registration entry, optional admin scope, additive bootstrap and real grant/revoke pass. Paired PR handoff remains the review boundary; owner activation is pending.

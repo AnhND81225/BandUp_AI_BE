@@ -73,3 +73,7 @@ Thu âm/STT dùng chủ đề riêng nên không bắt buộc có bài Writing. 
 Dùng cùng ba file Compose để `stop`/`up` với chính `.env` và project hiện tại. Không dùng `down --volumes`, không đổi tên project để chữa lỗi đăng nhập DB. Audio ở named volume `media-data`; backup6 DB của M9 không chứa các byte audio này. S3 backup/restore, retention/provider terms và staging cần quy trình riêng trước khi thu giọng nói production. Signed URL hết hạn sau300s; Refresh saved voice state để lấy link mới.
 
 Chỉ agent/CI chạy các harness `local-check.py --frontend --operations --speaking` và `local-ready-check.py`: chúng dùng fixtures tổng hợp, key trống hoặc provider fake công khai, project ngẫu nhiên và không đọc `.env` của bạn.
+
+## Quản lý tài khoản trong BandUp
+
+Giữ Keycloak phía sau, dùng theme đăng nhập/đăng ký BandUp. Admin → Permissions & RBAC cho Security Admin tìm tài khoản bằng email và cấp/thu hồi quyền ứng dụng, gồm KNOWLEDGE_PUBLISHER để test RAG. Quản trị đầu tiên phải do owner bootstrap sau khi review/rebuild; không tự cấp quyền khi đăng ký. Chạy `python3 scripts/bootstrap-bandup-admin.py --email ducanh.nguyenkl@gmail.com`, nhập thông tin quản trị hiện có qua prompt ẩn, rồi đăng xuất/đăng nhập lại BandUp. Script không đọc env hay reset dữ liệu. Xem [handoff](AUTH-ADMIN-HANDOFF.md) để biết quyền được ủy quyền, xác minh lại trong 5 phút và giới hạn audit/khôi phục. Agent không chạy bootstrap hoặc launcher với cấu hình owner.

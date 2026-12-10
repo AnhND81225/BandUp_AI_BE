@@ -1,0 +1,29 @@
+/* Extend native Keycloak forms: validation, verification, MFA and reset remain intact. */
+:root { color-scheme: light; }
+.login-pf body { background: #efedf8; color: #252331; font-family: system-ui, sans-serif; }
+.login-pf-page { box-sizing: border-box; min-height: 100dvh; padding: 48px 24px; display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 480px); align-content: center; justify-content: center; }
+#kc-header { margin: 0; padding: 48px; background: #ded7fa; border-radius: 32px 0 0 32px; display: flex; align-items: center; text-align: left; }
+#kc-header-wrapper { color: #302449; font-size: clamp(36px, 5vw, 56px); font-weight: 700; letter-spacing: -.05em; line-height: 1.1; text-transform: none; padding: 0; white-space: normal; }
+#kc-header-wrapper::after { content: "Your practice. Your learning record."; display: block; font-size: 17px; font-weight: 400; letter-spacing: normal; line-height: 1.7; margin-top: 24px; }
+.login-pf-page .card-pf { width: 100%; max-width: none; margin: 0; padding: 48px; border: 0; border-radius: 0 32px 32px 0; box-shadow: none; background: #fff; }
+.login-pf-header { margin-bottom: 28px; }
+#kc-page-title { font-size: 28px; font-weight: 650; letter-spacing: -.03em; }
+.login-pf a { color: #6044b0; text-decoration: underline; text-underline-offset: 3px; }
+.login-pf .form-control, .login-pf .pf-c-form-control { min-height: 48px; border: 1px solid #dcd6e9; border-radius: 12px; background: #fbfaff; color: #252331; padding: 10px 14px; }
+.login-pf label { font-weight: 500; margin-bottom: 8px; }
+.login-pf .btn-primary, .login-pf .pf-m-primary { min-height: 48px; border: 0; border-radius: 999px; background: #6a4bc3; color: white; font-weight: 600; text-shadow: none; box-shadow: none; transition: transform 180ms cubic-bezier(.22,1,.36,1); }
+.login-pf .btn-primary:hover, .login-pf .pf-m-primary:hover { background: #573ca5; transform: translateY(-1px); }
+.login-pf :is(input, button, a, select):focus-visible { outline: 3px solid #8871cf; outline-offset: 3px; }
+#kc-info-wrapper { background: #f8f6fd; border-radius: 16px; margin: 28px 0 0; padding: 18px; }
+.login-pf .alert { border-radius: 12px; }
+.login-pf .kc-feedback-text { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .login-pf-page { display: block; padding: 20px 16px; }
+  #kc-header { border-radius: 24px 24px 0 0; padding: 28px; }
+  #kc-header-wrapper { font-size: 32px; }
+  #kc-header-wrapper::after { font-size: 15px; margin-top: 12px; }
+  .login-pf-page .card-pf { border-radius: 0 0 24px 24px; padding: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-pf *, .login-pf *::before, .login-pf *::after { transition: none !important; }
+}

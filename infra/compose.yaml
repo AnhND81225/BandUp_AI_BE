@@ -56,7 +56,9 @@ services:
       OPS_MONITOR_CLIENT_SECRET: ${OPS_MONITOR_CLIENT_SECRET:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Provide PUBLIC_ORIGIN}
     ports: ["127.0.0.1:8081:8080"]
-    volumes: [./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro]
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/bandup-realm.json:ro
+      - ./keycloak/themes/bandup:/opt/keycloak/themes/bandup:ro
     networks: [edge, data]
     depends_on:
       postgres: {condition: service_healthy}

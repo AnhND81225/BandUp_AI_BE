@@ -50,6 +50,7 @@ public class SecurityConfig {
       ReactiveClientRegistrationRepository registrations,
       ProblemHandler problems,
       @Value("${bandup.public-origin}") String origin,
+      @Value("${bandup.security.issuer}") String issuer,
       AbuseGuard abuse) {
     var logout = new OidcClientInitiatedServerLogoutSuccessHandler(registrations);
     logout.setPostLogoutRedirectUri(origin);
@@ -77,6 +78,20 @@ public class SecurityConfig {
         parameters.put("max_age", "0");
       });
     });
+    var accessResolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
+    accessResolver.setAuthorizationRequestCustomizer(request -> {
+      OAuth2AuthorizationRequestCustomizers.withPkce().accept(request);
+      request.scope("openid", "profile", "email", "kc-admin-api");
+      request.additionalParameters(parameters -> {
+        parameters.put("prompt", "login");
+        parameters.put("max_age", "0");
+      });
+    });
+    var registrationResolver = new DefaultServerOAuth2AuthorizationRequestResolver(registrations);
+    registrationResolver.setAuthorizationRequestCustomizer(request -> {
+      OAuth2AuthorizationRequestCustomizers.withPkce().accept(request);
+      request.authorizationUri(issuer + "/protocol/openid-connect/registrations");
+    });
     var actions =
         new org.springframework.security.oauth2.client.web.server
             .ServerOAuth2AuthorizationRequestResolver() {
@@ -87,9 +102,14 @@ public class SecurityConfig {
           public reactor.core.publisher.Mono<
                   org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest>
               resolve(org.springframework.web.server.ServerWebExchange exchange) {
-            return ("privacy".equals(exchange.getRequest().getQueryParams().getFirst("action"))
-                    ? privacyResolver
-                    : password(exchange) ? passwordResolver : resolver)
+            String action = exchange.getRequest().getQueryParams().getFirst("action");
+            return ("register".equals(action)
+                    ? registrationResolver
+                    : "access".equals(action)
+                        ? accessResolver
+                        : "privacy".equals(action)
+                            ? privacyResolver
+                            : password(exchange) ? passwordResolver : resolver)
                 .resolve(exchange);
           }
 
@@ -97,9 +117,14 @@ public class SecurityConfig {
                   org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest>
               resolve(
                   org.springframework.web.server.ServerWebExchange exchange, String registration) {
-            return ("privacy".equals(exchange.getRequest().getQueryParams().getFirst("action"))
-                    ? privacyResolver
-                    : password(exchange) ? passwordResolver : resolver)
+            String action = exchange.getRequest().getQueryParams().getFirst("action");
+            return ("register".equals(action)
+                    ? registrationResolver
+                    : "access".equals(action)
+                        ? accessResolver
+                        : "privacy".equals(action)
+                            ? privacyResolver
+                            : password(exchange) ? passwordResolver : resolver)
                 .resolve(exchange, registration);
           }
         };
@@ -132,6 +157,13 @@ public class SecurityConfig {
                 .denyAll()
                 .pathMatchers(
                     org.springframework.http.HttpMethod.GET, "/api/v1/admin/me/permissions")
+                .authenticated()
+                .pathMatchers(
+                    org.springframework.http.HttpMethod.GET, "/api/v1/admin/identity/users")
+                .authenticated()
+                .pathMatchers(
+                    org.springframework.http.HttpMethod.POST,
+                    "/api/v1/admin/identity/users/*/roles")
                 .authenticated()
                 .pathMatchers(
                     "/api/v1/ai/**",
