@@ -20,6 +20,8 @@ Existing `.env` is passed directly to Docker as before; no shell sourcing, key c
 
 Shared configuration support follows [JetBrains Shell Script Run documentation](https://www.jetbrains.com/help/idea/run-debug-configuration-shell-script.html). These are Docker-backed Run configurations; application debugging still follows the existing per-service boundaries.
 
+The first CI attempt passed 152 Java tests, 18 Python tests, contracts and security, then failed at the existing M9 quarantine restore's first version query. Its Unix-socket readiness probe can observe the PostgreSQL entrypoint's temporary init server before shutdown/restart; the installed image's entrypoint confirms that temporary server sets `listen_addresses=''`. The rehearsal now probes TCP loopback for the final server and fails explicitly after the same 60-probe bound, before attempting restore. This only changes the disposable test fixture; production restore rules and deployment configuration are unchanged. A fresh isolated native quarantine reached readiness and executed the version query; final CI receipts are recorded on the PR.
+
 ## Handoff / backout
 
 Files are synchronized into `Downloads/java/BandUp_AI_BE` and the workspace checkout. Reload the BE project if IntelliJ has not detected the new shared configurations. See LOCAL-SETUP for the three names, URLs and detached-process semantics. First build needs installed Docker/Python and registry/Maven network access; real provider/corpus/staging acceptance remains separate.
