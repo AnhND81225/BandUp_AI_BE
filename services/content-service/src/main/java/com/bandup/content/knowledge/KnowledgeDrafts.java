@@ -68,6 +68,24 @@ public class KnowledgeDrafts {
         .param("actor", actor)
         .param("reviewer", input.reviewerId())
         .update();
+    storeChunks(version, parsed);
+    audit(actor, "KNOWLEDGE_DRAFT", version, provenance);
+    return Map.of(
+        "id",
+        doc,
+        "versionId",
+        version,
+        "revision",
+        1,
+        "state",
+        "DRAFT",
+        "version",
+        0,
+        "chunkCount",
+        parsed.chunks().size());
+  }
+
+  void storeChunks(UUID version, KnowledgeParser.Parsed parsed) {
     int ordinal = 0;
     for (var chunk : parsed.chunks())
       db.sql(
@@ -84,20 +102,6 @@ public class KnowledgeDrafts {
           .param("end", chunk.end())
           .param("hash", ContentStore.hash(chunk.text()))
           .update();
-    audit(actor, "KNOWLEDGE_DRAFT", version, provenance);
-    return Map.of(
-        "id",
-        doc,
-        "versionId",
-        version,
-        "revision",
-        1,
-        "state",
-        "DRAFT",
-        "version",
-        0,
-        "chunkCount",
-        parsed.chunks().size());
   }
 
   void audit(String actor, String action, UUID id, String reason) {

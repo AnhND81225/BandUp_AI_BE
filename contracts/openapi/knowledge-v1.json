@@ -2,11 +2,11 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M7 reviewed knowledge and RAG operations",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "license": {
       "name": "Private project; source rights remain independently reviewed"
     },
-    "description": "Additive M7 contracts. Existing review/publish endpoints remain in content-v1. Cookie mutations require CSRF. Synthetic runs cannot activate production retrieval; 100 independent labels, real-provider report and approved owner thresholds required."
+    "description": "Additive M7 contracts. Existing review/publish endpoints remain in content-v1. Cookie mutations require CSRF. Synthetic runs cannot activate production retrieval; 100 independent labels, real-provider report and approved owner thresholds required. Owner-approved publisher uploads can auto-index and publish as supporting RAG context, without manual source/content review. Existing reviewed authoring and learner-library contracts remain unchanged."
   },
   "servers": [
     {
@@ -2808,6 +2808,265 @@
           }
         }
       }
+    },
+    "/admin/content/knowledge/uploads": {
+      "get": {
+        "operationId": "listDirectKnowledgeUploads",
+        "summary": "List latest100 administrator uploads and authoritative readiness",
+        "description": "KNOWLEDGE_PUBLISHER only; Cache-Control:no-store. AVAILABLE requires completed job and active complete published index.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest100 uploads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "$ref": "#/components/schemas/UploadStatus"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "uploadKnowledgeForAutomaticRag",
+        "summary": "Upload a supporting document and queue automatic indexing/publication",
+        "description": "KNOWLEDGE_PUBLISHER only. No source/reviewer/rights metadata required. General context across skills/tracks and unknown language (und). Reuses bounded5MB/20PDF-page/20chunk parser. Invalid files create no source/job; repeats deduplicate without provider work. A revoked file can be explicitly uploaded again with a new key. No independent review evidence or scoring calibration is created. Only the initial complete index auto-activates; shadow promotion/quality gates remain unchanged.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Persisted upload; inspect state, never infer readiness from acceptance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "RFC9457 problem; inspect saved state before retrying mutations.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3556,6 +3815,125 @@
         "type": "object",
         "additionalProperties": true,
         "description": "Service-owned redacted operation metadata. No vectors, secret keys, learner queries or answer keys."
+      },
+      "DirectUpload": {
+        "type": "object",
+        "required": [
+          "fileName",
+          "format",
+          "base64"
+        ],
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Base filename, matching the declared extension; no path or control characters."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "txt",
+              "md",
+              "pdf"
+            ]
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6990510,
+            "contentEncoding": "base64"
+          }
+        }
+      },
+      "UploadStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "sourceId",
+          "versionId",
+          "jobId",
+          "indexId",
+          "fileName",
+          "sourceVersion",
+          "jobVersion",
+          "state",
+          "jobState",
+          "errorCode",
+          "chunkCount",
+          "indexedChunks",
+          "createdAt",
+          "publicationPolicy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "indexId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "jobVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "AVAILABLE",
+              "FAILED",
+              "REMOVED"
+            ]
+          },
+          "jobState": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chunkCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "indexedChunks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publicationPolicy": {
+            "type": "string",
+            "const": "ADMIN_UPLOAD"
+          }
+        }
       }
     }
   }

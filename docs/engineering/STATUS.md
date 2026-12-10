@@ -67,3 +67,16 @@ IMPLEMENTED / LOCAL_VERIFICATION — owner authorized retaining Keycloak with br
 Auth/admin local evidence: full Java reactor passed; final changed modules rerun,20 Python,54 FE checks,14 OpenAPI descriptions and isolated native Keycloak/Chrome plus responsive synthetic FE checks passed. Native26.8.2 uses optional kc-admin-api scope only at elevated reauthentication; no audience check disabled. No owner account/stack mutation, merge or deployment. See AUTH-ADMIN-HANDOFF for the initial Vite default-build env-loading limitation and safe subsequent build command.
 
 Final auth/admin local reports:160 Java tests,0 failures/errors/skips;20 Python and54 FE checks pass. All14 API descriptions validate (23 CLI style warnings). Native Keycloak+Chrome login/registration entry, optional admin scope, additive bootstrap and real grant/revoke pass. Paired PR handoff remains the review boundary; owner activation is pending.
+
+## Direct RAG upload follow-up — 10/12/2026
+
+IMPLEMENTED / LOCAL_VERIFIED — owner approved file-only administrator upload, automatic index/publication and no manual source/content review for this path. Paired codex/rag-direct-upload branches from merged BE23/FE29.164 Java current reports (full reactor plus final Content rerun),20 Python,54 FE checks,14 OpenAPI descriptions and responsive synthetic UI checks pass. Content V8 is forward-only; no applied migration rewrite or owner volume/account/stack change. ADMIN_UPLOADED is explicitly distinct from independent review. Native CI rehearsal is extended; exact-head CI and PR receipts are required at handoff. See RAG-DIRECT-UPLOAD-HANDOFF. No env access, paid calls, merge/deployment or M10b.
+
+CI follow-up11/12/2026: BE PR24 initially failed the native deletion request assertion in
+`scripts/browser/m9.mjs:36`; direct RAG upload had passed in that run48598878724. Added
+HTTP status and allowlisted problem-code diagnostics without response bodies or secrets.
+All four checks passed on bd40e3f in run48601648975, including the complete isolated
+Docker/Chrome operations and Speaking rehearsal. The original failure did not reproduce;
+its root cause remains unconfirmed, and no privacy/authentication guard was weakened.
+Local20 Python checks, secret-boundary check, Node syntax and diff checks passed.
+Final PR check status belongs to its current head; no env access, paid calls or merge/deploy.

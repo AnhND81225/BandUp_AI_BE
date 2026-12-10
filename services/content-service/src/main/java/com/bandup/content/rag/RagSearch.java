@@ -22,15 +22,15 @@ public class RagSearch {
       JOIN index_revision r ON r.id=e.index_revision_id
       JOIN knowledge_document_version v ON v.id=k.version_id
       JOIN knowledge_document d ON d.id=v.document_id JOIN source s ON s.id=d.source_id
-      WHERE v.state='PUBLISHED' AND r.version_id=v.id AND s.rights_status='VERIFIED' AND s.checked_at IS NOT NULL
-      AND (s.expires_at IS NULL OR s.expires_at>now())
+      WHERE v.state='PUBLISHED' AND r.version_id=v.id AND %s
       AND s.allowed_uses @> '["DISPLAY","TEACH","EMBED"]'::jsonb
       AND r.model=:model AND r.dimension=1536
       AND ((CAST(:target AS uuid) IS NULL AND r.id=d.active_index_id AND r.state='ACTIVE')
         OR (CAST(:target AS uuid) IS NOT NULL AND ((r.id=:target AND r.state IN ('READY','ACTIVE','INACTIVE'))
           OR (r.id=d.active_index_id AND r.state='ACTIVE'
             AND d.id<>(SELECT v2.document_id FROM index_revision r2 JOIN knowledge_document_version v2 ON v2.id=r2.version_id WHERE r2.id=:target)))))
-      """;
+      """
+          .formatted(ContentStore.KNOWLEDGE_RIGHTS);
 
   List<Map<String, Object>> search(RagService.Query query, String policy, UUID target) {
     if (!Set.of("exact-v1", "hybrid-rrf-v1").contains(policy))
@@ -46,7 +46,7 @@ public class RagSearch {
     String eligible =
         "SELECT k.id,k.search_vector,e.embedding "
             + CORPUS
-            + " AND v.track=:track AND v.skill_id=:skill AND v.language=:language";
+            + " AND (v.general_context OR (v.track=:track AND v.skill_id=:skill)) AND (v.language=:language OR (v.general_context AND v.language='und'))";
     String ranked;
     if (policy.equals("hybrid-rrf-v1")) {
       if (query.queryText() == null || query.queryText().isBlank())
@@ -74,7 +74,7 @@ public class RagSearch {
             + """
             SELECT jsonb_build_object('chunkId',k.id,'documentVersionId',v.id,'indexRevisionId',r.id,
             'sourceId',s.id,'label',v.title,'sourceLabel',s.title,'sourceUrl',CASE WHEN s.uri LIKE 'https://%' THEN s.uri ELSE NULL END,
-            'section',k.section,'text',k.text,'attribution',s.attribution)::text
+            'section',k.section,'text',k.text,'attribution',s.attribution,'sourceStatus',s.rights_status,'publicationPolicy',v.publication_policy)::text
             FROM selected x JOIN knowledge_chunk k ON k.id=x.id JOIN knowledge_document_version v ON v.id=k.version_id
             JOIN knowledge_document d ON d.id=v.document_id JOIN source s ON s.id=d.source_id
             JOIN index_revision r ON r.version_id=v.id AND ((CAST(:target AS uuid) IS NOT NULL AND r.id=:target) OR (r.id=d.active_index_id AND (CAST(:target AS uuid) IS NULL OR d.id<>(SELECT v2.document_id FROM index_revision r2 JOIN knowledge_document_version v2 ON v2.id=r2.version_id WHERE r2.id=:target))))
@@ -94,11 +94,11 @@ public class RagSearch {
                 SELECT COALESCE(string_agg(concat_ws(':',r.id,r.model,r.dimension,v.content_hash,s.id,s.revision,s.expires_at,e.chunk_id,e.fingerprint),',' ORDER BY r.id,e.chunk_id),'EMPTY')
                 FROM index_revision r JOIN knowledge_document_version v ON v.id=r.version_id JOIN knowledge_document d ON d.id=v.document_id
                 JOIN source s ON s.id=d.source_id JOIN chunk_embedding e ON e.index_revision_id=r.id
-                WHERE v.state='PUBLISHED' AND r.version_id=v.id AND s.rights_status='VERIFIED' AND s.checked_at IS NOT NULL
-                AND (s.expires_at IS NULL OR s.expires_at>now()) AND s.allowed_uses @> '["DISPLAY","TEACH","EMBED"]'::jsonb
+                WHERE v.state='PUBLISHED' AND r.version_id=v.id AND %s AND s.allowed_uses @> '["DISPLAY","TEACH","EMBED"]'::jsonb
                 AND ((CAST(:target AS uuid) IS NULL AND r.state='ACTIVE' AND r.id=d.active_index_id)
                   OR (CAST(:target AS uuid) IS NOT NULL AND (r.id=:target OR (r.state='ACTIVE' AND r.id=d.active_index_id AND d.id<>(SELECT v2.document_id FROM index_revision r2 JOIN knowledge_document_version v2 ON v2.id=r2.version_id WHERE r2.id=:target)))))
-                """)
+                """
+                    .formatted(ContentStore.KNOWLEDGE_RIGHTS))
             .params(params)
             .query(String.class)
             .single();

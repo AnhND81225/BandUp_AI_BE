@@ -59,3 +59,7 @@ M6 adds Content V4 (bank type expansion and explicit objective micro-skill eligi
 ## M10a implementation update —08/12/2026
 
 M10a appends Practice V6 private_speaking_media and AI Tutor V6 speech_transcription_and_usage;28 prior files unchanged. Practice owns private S3 object lifecycle and immutable confirmed turns/snapshots; AI Tutor owns speech jobs and audio-second reservations. Private exports include bounded base64 WAV segments. Account erasure queues objects and waits for actual S3 deletion.6-DB backups do not include raw audio; object backup/restore is a separate production gate. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.
+
+## Content V8 — direct administrator supporting knowledge
+
+Forward migration V8 adds source.ADMIN_UPLOADED plus knowledge_document_version.publication_policy/general_context. ADMIN_UPLOAD requires null reviewer/skill and general context; INDEPENDENT_REVIEW still requires reviewer/skill and preserves historical default behavior. Existing immutable payloads/hashes/active pointers are preserved; no taxonomy row is added. Provenance/audit distinguish uploader permission from independent review. Shared RAG may retrieve completed active direct uploads, while the reviewed learner library and task bank keep reviewed-only rules. See engineering/RAG-DIRECT-UPLOAD-HANDOFF.md.

@@ -18,12 +18,14 @@ public class ContentStore {
   public static final String RIGHTS =
       "s.rights_status='VERIFIED' AND s.checked_at IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at>now())";
 
+  public static final String KNOWLEDGE_RIGHTS =
+      "((s.rights_status='VERIFIED' AND s.checked_at IS NOT NULL) OR s.rights_status='ADMIN_UPLOADED') "
+          + "AND (s.expires_at IS NULL OR s.expires_at>now())";
+
   public static final String ELIGIBLE =
-      """
-      v.state='PUBLISHED' AND r.version_id=v.id AND r.state='ACTIVE' AND d.active_index_id=r.id AND s.rights_status='VERIFIED'
-      AND s.checked_at IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at>now())
-      AND s.allowed_uses @> '["DISPLAY","TEACH","EMBED"]'::jsonb
-      """;
+      "v.state='PUBLISHED' AND r.version_id=v.id AND r.state='ACTIVE' AND d.active_index_id=r.id AND "
+          + KNOWLEDGE_RIGHTS
+          + " AND s.allowed_uses @> '[\"DISPLAY\",\"TEACH\",\"EMBED\"]'::jsonb";
 
   private final JdbcClient db;
   private final ObjectMapper mapper;
@@ -46,10 +48,18 @@ public class ContentStore {
   }
 
   public void rights(UUID id, String use) {
+    checkRights(id, use, false);
+  }
+
+  public void knowledgeRights(UUID id, String use) {
+    checkRights(id, use, true);
+  }
+
+  private void checkRights(UUID id, String use, boolean adminUploadsAllowed) {
     var source =
         one("SELECT to_jsonb(s)::text FROM source s WHERE id=:id FOR UPDATE", Map.of("id", id));
-    if (!"VERIFIED".equals(source.get("rights_status"))
-        || source.get("checked_at") == null
+    if (!(("VERIFIED".equals(source.get("rights_status")) && source.get("checked_at") != null)
+            || (adminUploadsAllowed && "ADMIN_UPLOADED".equals(source.get("rights_status"))))
         || source.get("expires_at") != null
             && !Instant.parse(source.get("expires_at").toString()).isAfter(Instant.now())
         || !(source.get("allowed_uses") instanceof List<?> uses)

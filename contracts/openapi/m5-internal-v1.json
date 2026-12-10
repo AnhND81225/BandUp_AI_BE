@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M5 internal service contracts",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "M5 implementation; paid execution and numeric band release remain explicit owner/human-review gates."
   },
   "servers": [
@@ -1145,6 +1145,20 @@
                           },
                           "attribution": {
                             "type": "string"
+                          },
+                          "sourceStatus": {
+                            "type": "string",
+                            "enum": [
+                              "VERIFIED",
+                              "ADMIN_UPLOADED"
+                            ]
+                          },
+                          "publicationPolicy": {
+                            "type": "string",
+                            "enum": [
+                              "INDEPENDENT_REVIEW",
+                              "ADMIN_UPLOAD"
+                            ]
                           }
                         }
                       }
@@ -2059,6 +2073,20 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 4000
+                        },
+                        "sourceStatus": {
+                          "type": "string",
+                          "enum": [
+                            "VERIFIED",
+                            "ADMIN_UPLOADED"
+                          ]
+                        },
+                        "publicationPolicy": {
+                          "type": "string",
+                          "enum": [
+                            "INDEPENDENT_REVIEW",
+                            "ADMIN_UPLOAD"
+                          ]
                         }
                       },
                       "required": [

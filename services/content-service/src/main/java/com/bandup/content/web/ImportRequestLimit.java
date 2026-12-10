@@ -27,7 +27,10 @@ public class ImportRequestLimit extends OncePerRequestFilter {
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
     return !request.getMethod().equals("POST")
-        || !request.getRequestURI().equals("/api/v1/admin/content/knowledge/imports");
+        || !java.util.Set.of(
+                "/api/v1/admin/content/knowledge/imports",
+                "/api/v1/admin/content/knowledge/uploads")
+            .contains(request.getRequestURI());
   }
 
   @Override

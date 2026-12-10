@@ -110,7 +110,7 @@ class KnowledgeLibrary {
       JOIN index_revision r ON r.id=d.active_index_id AND r.version_id=v.id JOIN source s ON s.id=d.source_id
       WHERE %s
       """
-          .formatted(ContentStore.ELIGIBLE);
+          .formatted(ContentStore.ELIGIBLE + " AND v.publication_policy='INDEPENDENT_REVIEW'");
 
   Map<String, Object> list(String track, String skill, String query, UUID cursor, int limit) {
     if (!Set.of("Academic", "General Training").contains(track)

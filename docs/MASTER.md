@@ -2,6 +2,8 @@
 Version 4.0 | 02/12/2026 | Single entry point for coding agents.
 
 
+Latest owner RAG decision10/12/2026: administrator files can upload → index → become supporting RAG context without manual source/content review. See [RAG-DIRECT-UPLOAD-HANDOFF](engineering/RAG-DIRECT-UPLOAD-HANDOFF.md). Existing human calibration/evaluation and reviewed-bank gates remain; no env/paid calls/merge/deploy.
+
 Latest owner auth/admin follow-up 10/12/2026: keep Keycloak, brand native login/registration and manage application grants inside BandUp Admin. See [AUTH-ADMIN-HANDOFF](engineering/AUTH-ADMIN-HANDOFF.md). No env access, owner bootstrap/launcher execution, merge/deploy or M10b.
 Latest local-tooling follow-up 10/12/2026: M10a BE PR20/main 35eff8b and FE PR21/main 61835ed are merged. Owner requests one-click backend startup in IntelliJ on dev-intellij-run. See [IntelliJ handoff](engineering/INTELLIJ-RUN-HANDOFF.md) and [local setup](engineering/LOCAL-SETUP.md). This supersedes older current-scope/merge notices below; provider/corpus/privacy/calibration gates remain and M10b is not authorized.
 
