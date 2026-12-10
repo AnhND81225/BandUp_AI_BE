@@ -86,10 +86,13 @@ def run(command, env, compose):
             assert rejected.returncode!=0,'AEAD must reject tampered ciphertext'
             image=compose('images','-q','postgres',capture=True).stdout.decode().strip()
             checked(['docker','run','-d','--name',quarantine,'--network','none','--label','bandup.restore-quarantine=true','--tmpfs','/var/lib/postgresql/data:rw','--tmpfs','/tmp:rw','-e','POSTGRES_HOST_AUTH_METHOD=trust',image])
+            # The entrypoint's temporary init server accepts Unix sockets only.
+            # TCP readiness waits for the final server, after that temporary server stops.
             for _ in range(60):
-                probe=subprocess.run(['docker','exec',quarantine,'pg_isready','-U','postgres'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                probe=subprocess.run(['docker','exec',quarantine,'pg_isready','-h','127.0.0.1','-U','postgres'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 if probe.returncode==0:break
                 time.sleep(1)
+            else:raise RuntimeError('Quarantined PostgreSQL did not become TCP-ready within 60 probes; restore was not started')
             restore=restore_quarantined(destination,quarantine,key);assert restore['databases']==6
             print('MEASURE synthetic encrypted drill '+json.dumps({'databases':6,'backupSeconds':receipt['seconds'],'restoreSeconds':restore['seconds'],'quarantineOnly':True,'productionRpoRtoClaim':False}),flush=True)
             for database in DATABASES:

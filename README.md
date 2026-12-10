@@ -6,7 +6,7 @@ Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the 
 
 Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives in the paired AnhND81225/BandUp_AI_FE repository.
 
-M1–M9 and the Java package refactor are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile and reviewed knowledge/RAG operations. M10a adds private recorded Speaking/Deepgram and ready local configuration on review branches; wider skill workflows remain M10b–e. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
+M1–M10a and the Java package refactor are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile, reviewed knowledge/RAG operations and private recorded Speaking/Deepgram. Wider skill workflows remain M10b–e. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
 
 ## Verify
 
@@ -32,6 +32,8 @@ python3 scripts/local-check.py --frontend --operations --speaking
 That builds the FE, runs its server on a temporary loopback port, and checks hosted login → onboarding → Settings save → reload → logout, plus backend isolation/recovery checks. Ordinary scripts never delete persistent deployment volumes.
 
 ## Development and staging
+
+**IntelliJ:** open this BE folder, select **BandUp Backend** in the Run configuration selector, then click Run. Shared configurations in `.run/` start the backend/dependencies in Docker, with health checks and automatic Docker Desktop startup on macOS. No per-service env/main-class setup is required. Select **BandUp Backend - Stop** to stop the backend while preserving volumes, or **BandUp Full App** for FE+BE. Backend-only leaves frontend port 3000 alone. The launcher finishes after startup; containers keep running. See [LOCAL-SETUP](docs/engineering/LOCAL-SETUP.md#bấm-run-trong-intellij) for details. Existing secret env files stay unchanged.
 
 For ready personal-local configuration, keep the FE repository alongside BE and run:
 

@@ -1,6 +1,8 @@
 # BandUp AI — Master Navigation
 Version 4.0 | 02/12/2026 | Single entry point for coding agents.
 
+Latest local-tooling follow-up 10/12/2026: M10a BE PR20/main 35eff8b and FE PR21/main 61835ed are merged. Owner requests one-click backend startup in IntelliJ on dev-intellij-run. See [IntelliJ handoff](engineering/INTELLIJ-RUN-HANDOFF.md) and [local setup](engineering/LOCAL-SETUP.md). This supersedes older current-scope/merge notices below; provider/corpus/privacy/calibration gates remain and M10b is not authorized.
+
 ## Goal and current baseline
 BandUp AI: autonomous adaptive IELTS Academic tutor. Observe → Diagnose → Select → Retrieve verified knowledge → Teach → Practice → Assess → Extract Mistakes → Verify independent correction → Update mastery → Schedule review → Replan. Mistake-to-Mastery Engine is the key differentiator; Admin supervises governance, not manual question entry. Preserve existing 18 FE routes and Stitch design. AI band estimates are not official grades.
 
