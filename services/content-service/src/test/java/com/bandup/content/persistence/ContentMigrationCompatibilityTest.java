@@ -77,17 +77,19 @@ class ContentMigrationCompatibilityTest {
         .param("index", index)
         .update();
     String before =
-        db.sql("SELECT to_jsonb(v)::text FROM knowledge_document_version v WHERE id=:id")
+        db.sql(
+                "SELECT (to_jsonb(v)-'publication_policy'-'general_context')::text FROM knowledge_document_version v WHERE id=:id")
             .param("id", version)
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(3, upgrade.migrate().migrationsExecuted);
+    assertEquals(4, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
     assertEquals(0, upgrade.migrate().migrationsExecuted);
     assertEquals(
         before,
-        db.sql("SELECT to_jsonb(v)::text FROM knowledge_document_version v WHERE id=:id")
+        db.sql(
+                "SELECT (to_jsonb(v)-'publication_policy'-'general_context')::text FROM knowledge_document_version v WHERE id=:id")
             .param("id", version)
             .query(String.class)
             .single());

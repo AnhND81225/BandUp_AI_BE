@@ -141,6 +141,7 @@ public class SecurityConfig {
                     "/api/v1/admin/content/items/*/versions/*/publish",
                     "/api/v1/admin/content/items/*/versions/*/retire",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/index",
+                    "/api/v1/admin/content/knowledge/uploads",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/publish",
                     "/api/v1/admin/content/knowledge/sources/*/revoke",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/reindex",

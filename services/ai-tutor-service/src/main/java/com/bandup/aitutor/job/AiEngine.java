@@ -331,7 +331,7 @@ public class AiEngine {
       throw AiStore.error(
           422,
           "RAG_NO_CONTEXT",
-          "No eligible reviewed knowledge was found. Your work is saved; ask for reviewed material before retrying AI feedback.");
+          "No eligible supporting knowledge was found. Your work is saved; add an available knowledge document before retrying AI feedback.");
     var hits = s.json.valueToTree(retrieval.get("hits"));
     int contextBytes = 0;
     var selected = new ArrayList<Map<String, Object>>();

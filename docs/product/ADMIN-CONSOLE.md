@@ -116,3 +116,7 @@ See [KNOWLEDGE-RAG](../ai/KNOWLEDGE-RAG.md) for API and state contracts. CONTENT
 ## Account access activation — 10/12/2026
 
 Permissions & RBAC now includes controlled exact-email account lookup and application-grant changes for fresh, live SECURITY_ADMIN sessions. Each change requires a reason, confirmation, durable audit intent and effective-role verification. Root provisioning, self and worker changes are excluded; inherited grants remain at their source. No sample RBAC simulator is mounted. See [auth/admin handoff](../engineering/AUTH-ADMIN-HANDOFF.md). This supersedes the read-only limitation above for the scoped account-access endpoints.
+
+## File-only supporting knowledge — 10/12/2026
+
+Content now opens Documents for AI: choose TXT/Markdown/text PDF, Upload and index, observe Processing/Available/Failed, retry explicitly or remove from RAG. No source/license/author/reviewer inputs are required. KNOWLEDGE_PUBLISHER is sufficient; SECURITY_ADMIN alone does not imply upload permission. Availability comes from complete active indexing, not request acceptance. Existing reviewed authoring tools are retained under Advanced content workflows. See [handoff](../engineering/RAG-DIRECT-UPLOAD-HANDOFF.md).

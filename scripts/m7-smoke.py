@@ -86,5 +86,22 @@ def prepare(request, expect, gateway, author, reviewer, publisher, source, revie
     assert next(i for i in current['indexes'] if i['id']==job['indexRevisionId'])['state']=='ACTIVE'
     assert next(i for i in current['indexes'] if i['id']==shadow['id'])['state']=='READY'
     print('PASS M7 real parser/import dedup, native worker grants, metered draft-only generation, hybrid preview, shadow retention and simulated-report release denial',flush=True)
+    upload_body={'fileName':'synthetic-admin-upload.md','format':'md','base64':base64.b64encode(b'# Supporting rule\nPlural subjects take plural verbs.').decode()}
+    upload=command('/admin/content/knowledge/uploads',upload_body,publisher,202)
+    assert upload['state'] in ('PROCESSING','AVAILABLE')
+    assert command('/admin/content/knowledge/uploads',upload_body,publisher,202)['id']==upload['id']
+    def uploaded():
+        row=next(row for row in read('/admin/content/knowledge/uploads') if row['id']==upload['id'])
+        if row['state']=='FAILED':raise RuntimeError('Direct upload indexing failed: '+str(row['errorCode']))
+        return row if row['state']=='AVAILABLE' else None
+    ready=wait(uploaded,'direct upload available without review')
+    assert ready['indexedChunks']==ready['chunkCount'] and ready['publicationPolicy']=='ADMIN_UPLOAD'
+    lookup={'synthetic':True,'queryText':'plural subjects','track':'General Training','skillId':'grammar.agreement','language':'vi','policy':'hybrid-rrf-v1','targetIndex':None}
+    context=command('/admin/content/rag/preview',lookup,publisher)
+    assert any(hit['documentVersionId']==ready['versionId'] and hit['sourceStatus']=='ADMIN_UPLOADED' for hit in context['hits'])
+    command('/admin/content/knowledge/sources/'+ready['sourceId']+'/revoke',{'expectedVersion':ready['sourceVersion'],'reason':'Remove disposable administrator upload'},publisher)
+    removed=command('/admin/content/rag/preview',lookup,publisher)
+    assert all(hit['documentVersionId']!=ready['versionId'] for hit in removed['hits'])
+    print('PASS direct upload: native publisher authorization, metered automatic indexing/publication, cross-track/language RAG and immediate removal; no manual source/review',flush=True)
     doc['title']=metadata['title']
     return doc

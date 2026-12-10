@@ -158,7 +158,8 @@ public class IndexWorker {
     if (!model.equals(index.model()))
       throw ContentStore.problem(
           422, "RAG_MODEL_MISMATCH", "Resume with the matching reviewed embedding configuration.");
-    for (String use : List.of("DISPLAY", "TEACH", "EMBED")) store.rights(index.source(), use);
+    for (String use : List.of("DISPLAY", "TEACH", "EMBED"))
+      store.knowledgeRights(index.source(), use);
     return index;
   }
 
@@ -207,17 +208,46 @@ public class IndexWorker {
 
   private void finish(Lease lease) {
     tx.executeWithoutResult(s -> {
+      db.sql("SELECT id FROM rag_control FOR UPDATE").query(Boolean.class).single();
       if (!owns(lease)) return;
       authorizedIndex(lease);
       db.sql(
               "UPDATE index_revision SET state='READY',version=version+1 WHERE id=:id AND state='BUILDING'")
           .param("id", lease.index())
           .update();
+      publishInitialUpload(lease);
       db.sql(
               "UPDATE ingestion_job SET state='COMPLETED',lease_id=NULL,lease_until=NULL,version=version+1 WHERE id=:id")
           .param("id", lease.id())
           .update();
     });
+  }
+
+  private void publishInitialUpload(Lease lease) {
+    var uploads =
+        store.rows(
+            "SELECT jsonb_build_object('id',d.id,'author',v.author_id)::text FROM knowledge_document d JOIN knowledge_document_version v ON v.document_id=d.id WHERE v.id=:version AND v.publication_policy='ADMIN_UPLOAD' AND v.state='INDEXING' AND d.active_index_id IS NULL FOR UPDATE OF d,v",
+            Map.of("version", lease.version()));
+    if (uploads.isEmpty()) return;
+    var upload = uploads.getFirst();
+    db.sql(
+            "UPDATE index_revision SET state='ACTIVE',activated_at=now(),version=version+1 WHERE id=:id AND state='READY'")
+        .param("id", lease.index())
+        .update();
+    db.sql("UPDATE knowledge_document SET active_index_id=:index WHERE id=:doc")
+        .param("index", lease.index())
+        .param("doc", UUID.fromString(upload.get("id").toString()))
+        .update();
+    db.sql(
+            "UPDATE knowledge_document_version SET state='PUBLISHED',version=version+1 WHERE id=:version")
+        .param("version", lease.version())
+        .update();
+    db.sql(
+            "INSERT INTO content_audit(id,actor_id,operation,target_id,reason) VALUES(:id,:actor,'KNOWLEDGE_UPLOAD_AVAILABLE',:target,'Complete initial index automatically published under admin-upload-v1; no independent review')")
+        .param("id", UUID.randomUUID())
+        .param("actor", upload.get("author"))
+        .param("target", lease.version())
+        .update();
   }
 
   private void fail(Lease lease, Exception ex) {

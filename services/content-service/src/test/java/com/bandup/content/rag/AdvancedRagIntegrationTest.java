@@ -878,4 +878,223 @@ class AdvancedRagIntegrationTest {
     post(base + "/rag/preview", Map.of(), operator, 403);
     post(base + "/rag/policies/exact-v1/activate", command(0), operator, 403);
   }
+
+  Map<String, Object> directUpload(String file, String text) {
+    return Map.of(
+        "fileName",
+        file,
+        "format",
+        "md",
+        "base64",
+        Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  @Test
+  void directUploadIndexesAndBecomesGeneralRagContextWithoutReview() throws Exception {
+    var saved =
+        post(
+            "/api/v1/admin/content/knowledge/uploads",
+            directUpload(
+                "agreement.md",
+                "# Rule\nPlural subjects take plural verbs.\n# Example\nThey work together."),
+            publisher(),
+            202);
+    assertEquals("PROCESSING", saved.get("state"));
+    mvc.perform(get("/api/v1/content/knowledge").with(learner()))
+        .andExpect(jsonPath("$.items").isEmpty());
+    assertTrue(indexWorker.runOne());
+    var partial =
+        json.readTree(
+                mvc.perform(get("/api/v1/admin/content/knowledge/uploads").with(publisher()))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get(0);
+    assertEquals("PROCESSING", partial.path("state").asString());
+    assertEquals(1, partial.path("indexedChunks").asInt());
+    for (int n = 0; n < 5 && indexWorker.runOne(); n++) {}
+    var available =
+        json.readTree(
+                mvc.perform(get("/api/v1/admin/content/knowledge/uploads").with(publisher()))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get(0);
+    assertEquals("AVAILABLE", available.path("state").asString());
+    assertEquals(0L, db.sql("SELECT count(*) FROM review").query(Long.class).single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM source WHERE rights_status='ADMIN_UPLOADED' AND reviewer_id IS NULL AND checked_at IS NULL")
+            .query(Long.class)
+            .single());
+    mvc.perform(
+            get("/api/v1/content/knowledge")
+                .param("track", "General Training")
+                .param("skill", "speaking.fluency")
+                .with(learner()))
+        .andExpect(jsonPath("$.items").isEmpty());
+    var query =
+        new RagService.Query(
+            vector,
+            "text-embedding-3-small",
+            "General Training",
+            "speaking.fluency",
+            "vi",
+            "COACH",
+            "GUIDED",
+            3,
+            "plural subjects");
+    for (String policy : List.of("exact-v1", "hybrid-rrf-v1"))
+      assertEquals(2, search.search(query, policy, null).size());
+    var result = post("/internal/content/retrieval", query, actor("worker", "PERM_RETRIEVE"), 200);
+    assertEquals("FOUND", result.get("status"));
+    var hit = json.valueToTree(result.get("hits")).get(0);
+    var verify =
+        Map.of(
+            "retrievalId",
+            result.get("retrievalId"),
+            "citations",
+            List.of(
+                Map.of(
+                    "chunkId",
+                    hit.path("chunkId").asString(),
+                    "documentVersionId",
+                    hit.path("documentVersionId").asString())));
+    post(
+        "/internal/content/retrieval/verify",
+        verify,
+        actor("worker", "PERM_RETRIEVAL_VERIFY"),
+        200);
+    post(
+        "/api/v1/admin/content/knowledge/sources/" + saved.get("sourceId") + "/revoke",
+        Map.of("expectedVersion", 0, "reason", "Remove synthetic upload"),
+        publisher(),
+        200);
+    assertTrue(search.search(query, "exact-v1", null).isEmpty());
+    assertTrue(search.search(query, "hybrid-rrf-v1", null).isEmpty());
+    post(
+        "/internal/content/retrieval/verify",
+        verify,
+        actor("worker", "PERM_RETRIEVAL_VERIFY"),
+        422);
+    assertEquals(2L, db.sql("SELECT count(*) FROM chunk_embedding").query(Long.class).single());
+    var again =
+        post(
+            "/api/v1/admin/content/knowledge/uploads",
+            directUpload(
+                "agreement.md",
+                "# Rule\nPlural subjects take plural verbs.\n# Example\nThey work together."),
+            publisher(),
+            202);
+    assertNotEquals(saved.get("id"), again.get("id"));
+  }
+
+  @Test
+  void directUploadDeduplicatesAndNeverRequeuesUnknownOrFailedWorkAutomatically() throws Exception {
+    var input = directUpload("rules.md", "Plural subjects take plural verbs.");
+    UUID key = UUID.randomUUID();
+    var first = post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202, key);
+    assertEquals(
+        first.get("id"),
+        post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202, key).get("id"));
+    assertEquals(
+        first.get("id"),
+        post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202).get("id"));
+    post(
+        "/api/v1/admin/content/knowledge/uploads",
+        directUpload("rules.md", "Different contents"),
+        publisher(),
+        409,
+        key);
+    when(http.call(eq("POST"), contains("/internal/ai/embeddings"), any()))
+        .thenThrow(new RuntimeException("Synthetic unavailable provider"));
+    assertTrue(indexWorker.runOne());
+    var failed = post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202);
+    assertEquals("FAILED", failed.get("state"));
+    assertEquals(1L, db.sql("SELECT count(*) FROM ingestion_job").query(Long.class).single());
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM knowledge_document_version WHERE state='PUBLISHED'")
+            .query(Long.class)
+            .single());
+    when(http.call(eq("POST"), contains("/internal/ai/embeddings"), any()))
+        .thenReturn(
+            Map.of(
+                "vector",
+                vector,
+                "model",
+                "text-embedding-3-small",
+                "dimension",
+                1536,
+                "callId",
+                UUID.randomUUID()));
+    post(
+        "/api/v1/admin/content/knowledge/ingestion-jobs/" + failed.get("jobId") + "/retry",
+        Map.of(
+            "expectedVersion",
+            failed.get("jobVersion"),
+            "reason",
+            "Provider recovered in synthetic test"),
+        publisher(),
+        202);
+    for (int n = 0; n < 4 && indexWorker.runOne(); n++) {}
+    assertEquals(
+        "AVAILABLE",
+        post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202).get("state"));
+  }
+
+  @Test
+  void directUploadsRequirePublisherAndValidateBeforeCreatingSource() throws Exception {
+    var input = directUpload("safe.md", "Safe synthetic reference");
+    for (var who : List.of(author(), reviewer(), learner()))
+      post("/api/v1/admin/content/knowledge/uploads", input, who, 403);
+    mvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                    "/api/v1/admin/content/knowledge/uploads")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(input)))
+        .andExpect(status().isUnauthorized());
+    post(
+        "/api/v1/admin/content/knowledge/uploads",
+        Map.of("fileName", "safe.md", "format", "md", "base64", "not valid base64"),
+        publisher(),
+        422);
+    post(
+        "/api/v1/admin/content/knowledge/uploads",
+        directUpload("../unsafe.md", "Safe"),
+        publisher(),
+        422);
+    post("/api/v1/admin/content/knowledge/uploads", directUpload("empty.md", ""), publisher(), 422);
+    mvc.perform(get("/api/v1/admin/content/knowledge/uploads").with(author()))
+        .andExpect(status().isForbidden());
+    assertEquals(0L, db.sql("SELECT count(*) FROM source").query(Long.class).single());
+    verifyNoInteractions(http);
+  }
+
+  @Test
+  void removingQueuedUploadPreventsEmbeddingAndPreservesNoReviewClaim() throws Exception {
+    var saved =
+        post(
+            "/api/v1/admin/content/knowledge/uploads",
+            directUpload("queued.md", "Synthetic supporting knowledge"),
+            publisher(),
+            202);
+    post(
+        "/api/v1/admin/content/knowledge/sources/" + saved.get("sourceId") + "/revoke",
+        Map.of("expectedVersion", 0, "reason", "Remove queued document"),
+        publisher(),
+        200);
+    assertTrue(indexWorker.runOne());
+    verifyNoInteractions(http);
+    var status =
+        json.readTree(
+                mvc.perform(get("/api/v1/admin/content/knowledge/uploads").with(publisher()))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get(0);
+    assertEquals("REMOVED", status.path("state").asString());
+    assertEquals(0L, db.sql("SELECT count(*) FROM review").query(Long.class).single());
+  }
 }

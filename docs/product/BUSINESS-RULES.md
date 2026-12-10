@@ -598,3 +598,7 @@ Reuse ACCESS_DENIED for insufficient role, RESOURCE_NOT_FOUND for unowned/hidden
 | RAG_ROLLBACK_BLOCKED |409| Select a previously active, still-authorized complete revision under the running model. |
 
 M7 implementation/evidence mapping: [M7-HANDOFF](../engineering/M7-HANDOFF.md). No synthetic label or retrieval metric certifies human corpus quality or IELTS calibration.
+
+## Direct administrator knowledge upload exception — 10/12/2026
+
+Owner explicitly authorized upload → index → immediate supporting RAG without manual source/content review. Only an authenticated KNOWLEDGE_PUBLISHER may use the new uploads endpoint. The server creates traceable ADMIN_UPLOADED provenance without declaring VERIFIED rights or creating review evidence. Parsed immutable text is unavailable until a complete valid initial index atomically activates. Removal revokes both search branches and historical citation release. Scoped reviewed-source, grading, generation and calibration requirements remain for their existing workflows; direct uploads are general supporting knowledge and do not certify any of those gates. File/parser limits, quotas, idempotency, ownership and service boundaries remain mandatory. See RAG-DIRECT-UPLOAD-HANDOFF.md.
