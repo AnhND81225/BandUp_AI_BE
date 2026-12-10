@@ -33,7 +33,9 @@ export async function m9({browser,origin,admin,login,password,ui,signalReady,del
     const token=await (await targetContext.request.get(origin+'/api/v1/auth/csrf')).json();
     deletion=await targetContext.request.post(origin+'/api/v1/profile/privacy/requests',{data:{kind:'DELETE',confirmation:'DELETE MY ACCOUNT'},headers:{[token.headerName]:token.token,'Idempotency-Key':crypto.randomUUID()}});
   }else deletion=await post('/profile/privacy/requests',{kind:'DELETE',confirmation:'DELETE MY ACCOUNT'});
-  assert.equal(deletion.status(),200); const row=await deletion.json();
+  const row=await deletion.json();
+  const deletionCode=/^[A-Z_]+$/.test(row.code)?row.code:'UNKNOWN';
+  assert.equal(deletion.status(),200,`Privacy deletion HTTP ${deletion.status()}; code ${deletionCode}`);
   assert.equal((await post('/admin/privacy/requests/'+row.id+'/approve',{expectedVersion:row.version,reason:'Unauthorized synthetic approval'})).status(),403);
   const client=(await admin('/clients?clientId=bandup-admin'))[0];
   const role=await admin('/clients/'+client.id+'/roles/SECURITY_ADMIN');
