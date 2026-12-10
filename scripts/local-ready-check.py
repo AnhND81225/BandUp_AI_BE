@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
 import socket
 import tempfile
 import urllib.parse
@@ -20,6 +21,9 @@ ENV={k:v for k,v in os.environ.items() if k in ('PATH','HOME','DOCKER_HOST','DOC
 ENV.update(setup.values((ROOT/'.env.example').read_text()))
 assert ENV['OPENAI_API_KEY']==ENV['DEEPGRAM_API_KEY']==''
 project='bandup-ready-check-'+secrets.token_hex(4)
+BACKEND_ONLY='--backend-only' in sys.argv
+TARGETS=['gateway','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service','postgres','redis','keycloak','kafka','objectstore','mailpit'] if BACKEND_ONLY else []
+if BACKEND_ONLY: ENV.update(REGISTRY_PREFIX='bandup-ready-check',IMAGE_TAG=project)
 ENV.update(COMPOSE_BAKE='false',COMPOSE_PARALLEL_LIMIT='1')
 def port():
     with socket.socket() as probe:
@@ -54,9 +58,14 @@ try:
     assert not services['objectstore'].get('ports')
     for name in services:
         if name not in ('ai-tutor-service',):assert not services[name].get('environment',{}).get('DEEPGRAM_API_KEY')
-    compose('up','-d','--build','--wait','--wait-timeout','300')
-    with urllib.request.urlopen(origin+'/',timeout=10) as response:
-        assert response.status==200 and 'microphone=(self)' in response.headers['Permissions-Policy']
+    compose('up','-d','--build','--wait','--wait-timeout','300',*TARGETS)
+    if BACKEND_ONLY:
+        running=set(compose('ps','--services','--status','running').decode().split())
+        assert running==set(TARGETS) and 'frontend' not in running
+        assert request('http://localhost:'+str(gateway)+'/api/v1/auth/session')['authenticated'] is False
+    else:
+        with urllib.request.urlopen(origin+'/',timeout=10) as response:
+            assert response.status==200 and 'microphone=(self)' in response.headers['Permissions-Policy']
     request('http://localhost:'+str(mail)+'/api/v1/messages')
     token=request(identity_origin+'/realms/master/protocol/openid-connect/token',{'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'],'password':ENV['KEYCLOAK_ADMIN_PASSWORD']},form=True)['access_token']
     realm=request(identity_origin+'/admin/realms/bandup',token=token)
@@ -66,7 +75,14 @@ try:
     # Personal-local blank keys honestly select disabled STT/text instead of fake success.
     count=compose('exec','-T','postgres','psql','-U','postgres','-d','ai_db','-Atc','SELECT count(*) FROM ai_call_usage')
     assert count.strip()==b'0'
-    print('PASS personal-local Docker app, same-origin microphone/CSP, private S3 network, imported Mailpit SMTP, bounded fresh policies and blank provider keys; no paid calls')
+    if BACKEND_ONLY:
+        compose('stop',*TARGETS)
+        assert not compose('ps','--services','--status','running').strip()
+        compose('up','-d','--wait','--wait-timeout','300',*TARGETS)
+        assert request('http://localhost:'+str(gateway)+'/api/v1/auth/session')['authenticated'] is False
+        print('PASS backend-only: twelve healthy containers, no frontend, anonymous BFF, private S3, SMTP, blank keys/zero provider usage and stop/start with existing volumes',flush=True)
+    else:
+        print('PASS personal-local Docker app, same-origin microphone/CSP, private S3 network, imported Mailpit SMTP, bounded fresh policies and blank provider keys; no paid calls')
 finally:
     subprocess.run(COMPOSE+['down','--volumes','--remove-orphans'],env=ENV,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 

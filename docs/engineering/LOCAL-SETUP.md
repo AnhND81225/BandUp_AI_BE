@@ -1,6 +1,31 @@
 # Chạy local và nhập API key
 
-M10a chuẩn bị một stack local độc lập: FE, Gateway/BFF, Keycloak, năm domain service, PostgreSQL/pgvector, Redis, Kafka, kho audio S3 riêng tư và Mailpit. Cần Docker Desktop đang chạy và Python3. Hai repo `BandUp_AI_BE` và `BandUp_AI_FE` phải nằm cạnh nhau; mã BE vẫn import bằng Maven vào IntelliJ/JDK21 được. Launcher chạy các dependency và service trong Docker, không cần tự cấu hình từng Java process.
+M10a chuẩn bị một stack local độc lập: FE, Gateway/BFF, Keycloak, năm domain service, PostgreSQL/pgvector, Redis, Kafka, kho audio S3 riêng tư và Mailpit. Cần cài Docker Desktop và Python3. Với Full App, hai repo `BandUp_AI_BE` và `BandUp_AI_FE` nằm cạnh nhau; mã BE vẫn import bằng Maven vào IntelliJ/JDK21 được. Launcher chạy các dependency và service trong Docker, không cần tự cấu hình từng Java process.
+
+## Bấm Run trong IntelliJ
+
+Mở **thư mục `BandUp_AI_BE`** làm project. Trong danh sách Run configuration trên thanh công cụ, chọn **BandUp Backend**, rồi bấm **Run**. Các cấu hình chia sẻ có sẵn trong `.run/`; không cần nhập env hay chọn main class cho từng service.
+
+| Cấu hình | Thao tác |
+|---|---|
+| **BandUp Backend** | Build và chạy Gateway + 5 domain service, PostgreSQL, Redis, Keycloak, Kafka, S3 và Mailpit; chờ health check. FE không được khởi động, nên bạn có thể chạy FE riêng trên 3000. |
+| **BandUp Backend - Stop** | Dừng đúng các backend/dependency của project hiện tại; giữ container FE và mọi volume dữ liệu/audio. |
+| **BandUp Full App** | Chạy cả FE và BE như lệnh `./scripts/run-local.sh` trước đây. Cần repo FE nằm cạnh BE. |
+
+Trên macOS, Start tự mở Docker Desktop nếu daemon chưa chạy rồi chờ nó sẵn sàng. Python3 và Docker/Compose phải được cài; launcher hỗ trợ PATH của Homebrew khi IDE được mở từ Finder. Lần build đầu có thể lâu do tải image/dependency.
+
+Khi Run báo `Backend ready: http://localhost:8080`, backend đã sẵn sàng; Keycloak 8081 và Mailpit 8025. Lệnh Run kết thúc với exit code 0, còn các service tiếp tục chạy trong Docker. Để dừng stack, dùng **BandUp Backend - Stop**; nút Stop đỏ của IDE chỉ dừng tiến trình launcher đang chạy. Không chạy thêm các class Spring Boot trên cùng cổng 8080 khi stack đã dùng cổng đó.
+
+Đây là cấu hình [Shell Script của IntelliJ](https://www.jetbrains.com/help/idea/run-debug-configuration-shell-script.html) với plugin Shell scripts có sẵn; không cần plugin EnvFile. Nếu project đã mở trước khi nhận các file `.run`, reload project để IDE nhận cấu hình. Script dùng `.env` hiện tại qua Docker, không source/in giá trị và không sửa file có sẵn; không lưu key vào XML hoặc `.idea/workspace.xml`.
+
+Chạy cùng các cấu hình đó từ terminal:
+
+```sh
+./scripts/run-local.sh --backend-only
+./scripts/run-local.sh --stop-backend
+```
+
+Các cấu hình này là lệnh người dùng chạy. Agent/CI chỉ dùng bản sao tạm với Docker giả lập hoặc `local-ready-check.py --backend-only` cùng fixture sinh trong bộ nhớ, không chạy launcher với `.env` của người dùng.
 
 ## Lần đầu
 
