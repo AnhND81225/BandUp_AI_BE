@@ -81,3 +81,14 @@ call made. FE verification uses envDir:false. Real provider operation, content c
 grading/corpus calibration are not self-certified by these synthetic checks. The owner applies
 the reviewed release and V8 through the usual startup/deployment process; no owner launch,
 merge or deployment was performed by the agent.
+
+## CI follow-up — 11/12/2026
+
+BE PR24 run48598878724 passed direct upload/index/retrieval/removal but failed the later
+native privacy deletion assertion. That assertion now reports only HTTP status and an
+allowlisted problem code, retaining strict HTTP200 and all privacy/reauthentication checks.
+The original error did not reproduce: all four jobs passed on bd40e3f in
+[run48601648975](https://github.com/AnhND81225/BandUp_AI_BE/actions/runs/48601648975),
+including complete native Docker/Chrome, operations and Speaking acceptance. Root cause
+is unconfirmed; this is a successful rerun with better diagnostics, not a proven fix for
+an identified privacy defect. See current PR checks for the final documentation head.

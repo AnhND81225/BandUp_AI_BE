@@ -71,3 +71,12 @@ Final auth/admin local reports:160 Java tests,0 failures/errors/skips;20 Python 
 ## Direct RAG upload follow-up — 10/12/2026
 
 IMPLEMENTED / LOCAL_VERIFIED — owner approved file-only administrator upload, automatic index/publication and no manual source/content review for this path. Paired codex/rag-direct-upload branches from merged BE23/FE29.164 Java current reports (full reactor plus final Content rerun),20 Python,54 FE checks,14 OpenAPI descriptions and responsive synthetic UI checks pass. Content V8 is forward-only; no applied migration rewrite or owner volume/account/stack change. ADMIN_UPLOADED is explicitly distinct from independent review. Native CI rehearsal is extended; exact-head CI and PR receipts are required at handoff. See RAG-DIRECT-UPLOAD-HANDOFF. No env access, paid calls, merge/deployment or M10b.
+
+CI follow-up11/12/2026: BE PR24 initially failed the native deletion request assertion in
+`scripts/browser/m9.mjs:36`; direct RAG upload had passed in that run48598878724. Added
+HTTP status and allowlisted problem-code diagnostics without response bodies or secrets.
+All four checks passed on bd40e3f in run48601648975, including the complete isolated
+Docker/Chrome operations and Speaking rehearsal. The original failure did not reproduce;
+its root cause remains unconfirmed, and no privacy/authentication guard was weakened.
+Local20 Python checks, secret-boundary check, Node syntax and diff checks passed.
+Final PR check status belongs to its current head; no env access, paid calls or merge/deploy.
