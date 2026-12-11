@@ -1,5 +1,7 @@
 # BandUp AI agent instructions
 
+Owner follow-up (11/12/2026): remove typed Writing publication reasons on paired `writing-publish-confirmation` branches from merged solo-admin mains. Keep both explicit acknowledgements and generate version/hash confirmation evidence on the server using existing audit/review tables. No new migration, live owner-stack operation, env access, paid call or merge/deploy.
+
 Latest owner authorization (11/12/2026): simplify solo operation to Admin/Learner presentation. An explicitly provisioned composite `bandup-admin.ADMIN` groups existing human grants; legacy realm ADMIN alone remains insufficient. Allow the owner to import, inspect and explicitly confirm/publish Writing practice under OWNER_APPROVAL, distinct from independent corpus/rights/calibration review. Preserve learner ownership, paid-usage admission, internal service grants, existing data/migrations and all independent graded-bank/evaluation/calibration gates. No secret-env access, owner-stack launch, live grant mutation, paid calls, merge or deployment. Work on paired `solo-admin` branches and stop at PR/evidence handoff. Branch naming rule: do not use the `codex/` prefix for new branches.
 
 Read [docs/MASTER.md](docs/MASTER.md) first. It is the navigation entry point, not a giant context dump. Select exactly one milestone and read its required documents. Read nearest existing repository instructions before edits. If this file already exists, merge these project-specific directions rather than overwriting existing instructions.

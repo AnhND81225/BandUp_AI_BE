@@ -270,18 +270,16 @@ class ContentIntegrationTest {
             + "/publish";
     var confirmation =
         new LinkedHashMap<String, Object>(
-            Map.of(
-                "expectedVersion",
-                0,
-                "contentReviewed",
-                false,
-                "permittedDisplay",
-                true,
-                "reason",
-                "Synthetic owner confirmation, not real corpus review"));
+            Map.of("expectedVersion", 0, "contentReviewed", false, "permittedDisplay", true));
     postJson(publish, confirmation, owner("owner"), 422);
     confirmation.put("contentReviewed", true);
     confirmation.put("permittedDisplay", false);
+    postJson(publish, confirmation, owner("owner"), 422);
+    confirmation.put("permittedDisplay", true);
+    confirmation.remove("contentReviewed");
+    postJson(publish, confirmation, owner("owner"), 422);
+    confirmation.put("contentReviewed", true);
+    confirmation.remove("permittedDisplay");
     postJson(publish, confirmation, owner("owner"), 422);
     confirmation.put("permittedDisplay", true);
     postJson(publish, confirmation, owner("another-owner"), 404);
@@ -304,6 +302,29 @@ class ContentIntegrationTest {
     assertEquals(
         0L,
         db.sql("SELECT count(*) FROM review WHERE approval_policy='INDEPENDENT_REVIEW'")
+            .query(Long.class)
+            .single());
+    var evidence =
+        parse(
+            db.sql("SELECT evidence FROM review WHERE target_id=:id")
+                .param("id", UUID.fromString(row.get("versionId").toString()))
+                .query(String.class)
+                .single());
+    assertEquals(true, evidence.get("contentReviewed"));
+    assertEquals(true, evidence.get("permittedDisplay"));
+    assertEquals(row.get("versionId"), evidence.get("contentVersionId"));
+    assertEquals(0, evidence.get("expectedVersion"));
+    assertEquals(
+        db.sql("SELECT content_hash FROM content_version WHERE id=:id")
+            .param("id", UUID.fromString(row.get("versionId").toString()))
+            .query(String.class)
+            .single(),
+        evidence.get("contentHash"));
+    assertEquals(
+        2L,
+        db.sql(
+                "SELECT count(*) FROM content_audit WHERE operation IN ('OWNER_DISPLAY_CONFIRMATION','OWNER_PRACTICE_PUBLISH') AND actor_id='owner' AND created_at IS NOT NULL AND reason::jsonb->>'contentVersionId'=:version")
+            .param("version", row.get("versionId").toString())
             .query(Long.class)
             .single());
     assertEquals(
@@ -349,6 +370,18 @@ class ContentIntegrationTest {
             "Synthetic owner confirmation only"),
         owner("owner"),
         200);
+    assertTrue(
+        db.sql("SELECT evidence FROM review WHERE target_id=:id")
+            .param("id", UUID.fromString(writing.get("versionId").toString()))
+            .query(String.class)
+            .single()
+            .contains("contentReviewed"));
+    assertFalse(
+        db.sql("SELECT evidence FROM review WHERE target_id=:id")
+            .param("id", UUID.fromString(writing.get("versionId").toString()))
+            .query(String.class)
+            .single()
+            .contains("Synthetic owner confirmation only"));
     var verified = source(true);
     var bank = new LinkedHashMap<String, Object>();
     bank.put("sourceId", verified.get("id"));

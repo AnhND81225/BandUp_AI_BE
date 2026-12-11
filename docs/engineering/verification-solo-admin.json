@@ -122,5 +122,46 @@
     "paid provider calls",
     "merge/deployment",
     "corpus/independent review or score calibration approval"
-  ]
+  ],
+  "publicationReasonFollowUp": {
+    "date": "2026-12-11",
+    "branch": "writing-publish-confirmation",
+    "base": {
+      "backend": "a07e7ce",
+      "frontend": "143be8c"
+    },
+    "results": {
+      "contentJavaTests": 43,
+      "frontendApiTests": 47,
+      "existingMigrationsUnchanged": 32
+    },
+    "commands": [
+      {
+        "cwd": "BE",
+        "command": "JAVA_HOME=<JDK21> ./mvnw -B -pl services/content-service -am spotless:apply verify",
+        "result": "PASS"
+      },
+      {
+        "cwd": "BE/scripts/browser",
+        "command": "npm run contracts",
+        "result": "PASS; 14 descriptions; 23 existing warnings"
+      },
+      {
+        "cwd": "FE",
+        "command": "npm run format:check && npm run lint && npm run test:api",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node --input-type=module -e 'import { build } from \"vite\"; await build({envDir:false});'",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/solo-practice-ui.mjs",
+        "result": "PASS; 390/768/1440; no typed reason; both confirmations required; synthetic API"
+      }
+    ],
+    "behavior": "No typed publication reason. Existing audit/review columns retain actual actor/time and server-generated confirmation flags/version/hash. Bounded legacy reason input accepted but ignored as evidence. No new migration, historical audit rewrite or owner-stack update."
+  }
 }
