@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-11",
+  "scope": "solo-admin",
+  "branches": {
+    "backend": "solo-admin",
+    "frontend": "solo-admin"
+  },
+  "base": {
+    "backend": "5785d89",
+    "frontend": "7c1c2e2"
+  },
+  "results": {
+    "java": 169,
+    "python": 20,
+    "frontendApi": 47,
+    "frontendAdmin": 7,
+    "frontendLegacy": 4,
+    "existingMigrationsUnchanged": 31,
+    "openApiDescriptions": 14,
+    "openApiWarnings": 23
+  },
+  "commands": [
+    {
+      "cwd": "BE",
+      "command": "JAVA_HOME=<JDK21> ./mvnw -B spotless:apply verify",
+      "result": "PASS"
+    },
+    {
+      "cwd": "BE",
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+      "result": "PASS"
+    },
+    {
+      "cwd": "BE",
+      "command": "python3 scripts/check-secret-boundaries.py",
+      "result": "PASS"
+    },
+    {
+      "cwd": "BE",
+      "command": "python3 scripts/check-identity-native.py",
+      "result": "PASS; isolated Keycloak 26.8.2; no owner stack"
+    },
+    {
+      "cwd": "BE/scripts/browser",
+      "command": "npm run contracts",
+      "result": "PASS; 23 warnings"
+    },
+    {
+      "cwd": "FE",
+      "command": "npm run format:check && npm run lint && npm run test:api && npm run test:admin && npm run test:legacy",
+      "result": "PASS"
+    },
+    {
+      "cwd": "FE",
+      "command": "node --input-type=module -e 'import { build } from \"vite\"; await build({envDir:false});'",
+      "result": "PASS"
+    },
+    {
+      "cwd": "FE",
+      "command": "node tests/solo-practice-ui.mjs",
+      "result": "PASS; 390/768/1440; synthetic APIs"
+    },
+    {
+      "cwd": "FE",
+      "command": "node tests/identity-ui.mjs",
+      "result": "PASS; 390/768/1440; synthetic APIs"
+    },
+    {
+      "cwd": "FE",
+      "command": "node tests/rag-upload-ui.mjs",
+      "result": "PASS; synthetic APIs"
+    },
+    {
+      "cwd": "FE",
+      "command": "node tests/admin-style-ui.mjs",
+      "result": "PASS; 320/390/768/1440; synthetic APIs"
+    }
+  ],
+  "browserEnvironment": {
+    "BANDUP_PLAYWRIGHT_MODULE": "<BE>/scripts/browser/node_modules/playwright/index.mjs",
+    "BANDUP_TEST_CHROME": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  },
+  "preservedMigrationSha256": {
+    "services/ai-tutor-service/src/main/resources/db/migration/V1__ai_jobs_usage_and_coach.sql": "e319ab59b26d42cfed3eb081e0479383d1627693fede93f1de4aa732e7f7f714",
+    "services/ai-tutor-service/src/main/resources/db/migration/V2__knowledge_generation.sql": "789ce24df96ff2150100abecf586bf8746bd0f106f8fc797207ed30ac2d2852b",
+    "services/ai-tutor-service/src/main/resources/db/migration/V3__operational_incidents.sql": "cbb3c8b2c94dbfa321e1230d1b6ed3d03ebdc3a4145c47d7f6790ae26eb02848",
+    "services/ai-tutor-service/src/main/resources/db/migration/V4__privacy_erasure_guards.sql": "8e7385a6327b93b310070b1eb06a024cbfbfd5b413ef71343852bedaddc6138f",
+    "services/ai-tutor-service/src/main/resources/db/migration/V5__indexed_privacy_guard.sql": "625a15cfc775d89276e26b260cef4e294db05d557c535143f9534e39dc098e38",
+    "services/ai-tutor-service/src/main/resources/db/migration/V6__speech_transcription_and_usage.sql": "718abdc4b414fd3e8974e7bba84a7340bbe10d57e098cc19cd6d9bf3bdfa48a0",
+    "services/assessment-service/src/main/resources/db/migration/V1__assessment_jobs.sql": "54e2328e3aef5ef2c35c411cd2e5d75f1740f550854531e526349727f87d67dd",
+    "services/assessment-service/src/main/resources/db/migration/V2__objective_assessment_context.sql": "fd565bdf494934ee558173cbfcb46e9925b4a8f1b745bbdd3444be723a4050ac",
+    "services/assessment-service/src/main/resources/db/migration/V3__privacy_erasure_guards.sql": "9bca685aa88b67864bdeba9a1c6df54b337597d5df21c878ea11b84d0f2b6f3c",
+    "services/assessment-service/src/main/resources/db/migration/V4__indexed_privacy_guard.sql": "625a15cfc775d89276e26b260cef4e294db05d557c535143f9534e39dc098e38",
+    "services/content-service/src/main/resources/db/migration/V1__content_registry.sql": "e36b9673866d32ce91d5e61023c02d0371798964ee0b39a33168d17943018884",
+    "services/content-service/src/main/resources/db/migration/V2__writing_skills.sql": "cfac96bd8b023236e00f63a529ec6cc9698d4418792ca92dd864edcab1a5eb73",
+    "services/content-service/src/main/resources/db/migration/V3__knowledge_vector_index.sql": "0c8d98a80e47e8d7d728bd47c29465de64673b32a0b209baff9b4ef2292b5bc3",
+    "services/content-service/src/main/resources/db/migration/V4__reviewed_diagnostic_and_transfer_bank.sql": "5c3cde48f74fd2b0ddf0feb52e8e0c7010fb80b912078300c277fa615cc63e17",
+    "services/content-service/src/main/resources/db/migration/V5__advanced_rag_pipeline.sql": "865ae4eb0c8abf5e082d1a917f7f21de060022af45221ff1321aaeb5f059f304",
+    "services/content-service/src/main/resources/db/migration/V6__privacy_erasure_guards.sql": "5ffa21c630a5ff0b4c014beb9031c1073dff1cd0ea15805cc3cff77b000f2a71",
+    "services/content-service/src/main/resources/db/migration/V7__indexed_privacy_guard.sql": "625a15cfc775d89276e26b260cef4e294db05d557c535143f9534e39dc098e38",
+    "services/content-service/src/main/resources/db/migration/V8__direct_admin_knowledge_upload.sql": "d1b1ab36b401d4d74aa133c087d42f3a58f05ba2e84f97de83ba85f1b5207c74",
+    "services/learning-profile-service/src/main/resources/db/migration/V1__learner_preferences.sql": "4519b936c4b620c165a324df1ca0b5194136d06f0d27fbbef11687050a70cc07",
+    "services/learning-profile-service/src/main/resources/db/migration/V2__self_reported_level.sql": "18ef48f2c7d490bee3b3c80a39fb60096aede1716f877cc30d15b8f30179bf91",
+    "services/learning-profile-service/src/main/resources/db/migration/V3__onboarding_and_import.sql": "e74066b1518e0c521e9673c9a58680fbeea814a820c3aa504110f612189af5be",
+    "services/learning-profile-service/src/main/resources/db/migration/V4__adaptive_learning.sql": "f77e82a97f981fccc23d00d30b0ce0d50c9b05bb2d7919bcbfababcb9669d84f",
+    "services/learning-profile-service/src/main/resources/db/migration/V5__privacy_requests.sql": "5363871b5b4ee2b12f57fbb3747d5e329f0616c41f39d0c9e9f972c44ad26abe",
+    "services/learning-profile-service/src/main/resources/db/migration/V6__privacy_erasure_guards.sql": "19983e93c1894a59a4f199b5ca4ed949bf3c16d5d624494f894d72990116e6fb",
+    "services/learning-profile-service/src/main/resources/db/migration/V7__indexed_privacy_guard.sql": "625a15cfc775d89276e26b260cef4e294db05d557c535143f9534e39dc098e38",
+    "services/practice-service/src/main/resources/db/migration/V1__practice_and_outbox.sql": "4414c7cb31cfada1ad5c83963231162607a5600ea052ed8c9657eb5c0732f848",
+    "services/practice-service/src/main/resources/db/migration/V2__revision_checks_and_text_speaking.sql": "e7c2917ee5bfe84aac321c3a285436b34cca7b77348baed29afd7da8ec2a8d19",
+    "services/practice-service/src/main/resources/db/migration/V3__diagnostic_answer_evidence.sql": "5af92ba5a45d393be136224d571626faa968944af307a3bdd3188a2c73116be2",
+    "services/practice-service/src/main/resources/db/migration/V4__privacy_erasure_guards.sql": "a7041c974c454d46f0627c23bb29c978d98d0a240152c18c22d76fee11bdea2e",
+    "services/practice-service/src/main/resources/db/migration/V5__indexed_privacy_guard.sql": "625a15cfc775d89276e26b260cef4e294db05d557c535143f9534e39dc098e38",
+    "services/practice-service/src/main/resources/db/migration/V6__private_speaking_media.sql": "e035d7b956e66615db1eabf4648a3ec1da7868843e1c9a73bd24f8dc2b9554d4"
+  },
+  "addedMigration": "services/content-service/src/main/resources/db/migration/V9__owner_approved_writing_practice.sql",
+  "notPerformed": [
+    "live owner provisioning",
+    "live Writing import/publication",
+    "owner-stack launch",
+    "secret env access",
+    "paid provider calls",
+    "merge/deployment",
+    "corpus/independent review or score calibration approval"
+  ]
+}

@@ -12,7 +12,9 @@ class ImportRequestLimitTest {
   void chunkedBodyCannotBypassTheStreamLimit() throws Exception {
     for (String path :
         java.util.List.of(
-            "/api/v1/admin/content/knowledge/imports", "/api/v1/admin/content/knowledge/uploads")) {
+            "/api/v1/admin/content/knowledge/imports",
+            "/api/v1/admin/content/knowledge/uploads",
+            "/api/v1/admin/content/practice/imports")) {
       var request =
           new MockHttpServletRequest("POST", path) {
             @Override

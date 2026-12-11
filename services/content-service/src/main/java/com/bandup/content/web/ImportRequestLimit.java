@@ -29,6 +29,7 @@ public class ImportRequestLimit extends OncePerRequestFilter {
     return !request.getMethod().equals("POST")
         || !java.util.Set.of(
                 "/api/v1/admin/content/knowledge/imports",
+                "/api/v1/admin/content/practice/imports",
                 "/api/v1/admin/content/knowledge/uploads")
             .contains(request.getRequestURI());
   }

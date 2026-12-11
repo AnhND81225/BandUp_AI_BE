@@ -15,7 +15,7 @@ class IdentityAccessTest {
   IdentityAccess access;
   final ObjectMapper json = new ObjectMapper();
   final UUID actor = UUID.randomUUID(), target = UUID.randomUUID();
-  final Set<String> grants = new HashSet<>();
+  final Set<String> grants = new HashSet<>(), adminGrants = new HashSet<>();
   final List<String> operations = new ArrayList<>();
   boolean operator = true, auditAvailable = true, inherited = false, finalized = false;
 
@@ -47,11 +47,13 @@ class IdentityAccessTest {
             status = auditAvailable ? 200 : 503;
           } else if (!method.equals("GET")) {
             operations.add(method + ":" + path);
-            if (path.endsWith("/role-mappings/clients/content")) {
+            if (path.endsWith("/role-mappings/clients/content")
+                || path.endsWith("/role-mappings/clients/admin")) {
               var input = json.readTree(exchange.getRequestBody().readAllBytes());
               String name = input.get(0).path("name").asString();
-              if (method.equals("POST")) grants.add(name);
-              else grants.remove(name);
+              var targetGrants = path.endsWith("/admin") ? adminGrants : grants;
+              if (method.equals("POST")) targetGrants.add(name);
+              else targetGrants.remove(name);
             }
             status = 204;
           } else if (path.endsWith("/clients")) {
@@ -66,7 +68,7 @@ class IdentityAccessTest {
           } else if (path.endsWith("/clients/admin/composite") && path.contains(actor.toString())) {
             body = operator ? List.of(Map.of("name", "SECURITY_ADMIN")) : List.of();
           } else if (path.endsWith("/clients/admin/composite")) {
-            body = List.of();
+            body = adminGrants.stream().map(n -> Map.of("name", n)).toList();
           } else if (path.endsWith("/clients/content/composite")) {
             var names = new HashSet<>(grants);
             if (inherited) names.add("KNOWLEDGE_PUBLISHER");
@@ -79,7 +81,11 @@ class IdentityAccessTest {
                     "clientMappings",
                     Map.of(
                         "bandup-content",
-                        Map.of("mappings", grants.stream().map(n -> Map.of("name", n)).toList())));
+                        Map.of("mappings", grants.stream().map(n -> Map.of("name", n)).toList()),
+                        "bandup-admin",
+                        Map.of(
+                            "mappings",
+                            adminGrants.stream().map(n -> Map.of("name", n)).toList())));
           } else if (path.contains("/roles/")) {
             String name = path.substring(path.lastIndexOf('/') + 1);
             body = Map.of("id", UUID.randomUUID().toString(), "name", name);
@@ -146,6 +152,29 @@ class IdentityAccessTest {
             .find("synthetic-token", actor(), "synthetic+rag@example.invalid")
             .block()
             .get("email"));
+  }
+
+  @Test
+  void compositeAdminGrantUsesTheSameObservedAuditAndSelfProtection() {
+    var change = new IdentityAccess.Change("ADMIN", true, "Synthetic solo Admin assignment");
+    var result =
+        access.change("synthetic-token", actor(), target, UUID.randomUUID(), change).block();
+    assertTrue(((List<?>) result.get("roles")).contains("ADMIN"));
+    assertEquals(List.of("ADMIN"), result.get("availableRoles"));
+    assertEquals("AUDIT:REQUESTED", operations.getFirst());
+    assertEquals("AUDIT:VERIFIED", operations.getLast());
+    access
+        .change(
+            "synthetic-token",
+            actor(),
+            target,
+            UUID.randomUUID(),
+            new IdentityAccess.Change("ADMIN", false, "Synthetic solo Admin removal"))
+        .block();
+    assertTrue(adminGrants.isEmpty());
+    assertThrows(
+        ResponseStatusException.class,
+        () -> access.change("synthetic-token", actor(), actor, UUID.randomUUID(), change).block());
   }
 
   @Test

@@ -42,7 +42,12 @@ class RealmPolicyTest {
       else assertFalse(scope.path("roles").toString().contains("MEDIA_READ"));
     }
     var roles = realm.get("roles").get("client");
-    assertEquals(4, roles.get("bandup-admin").size());
+    assertEquals(5, roles.get("bandup-admin").size());
+    var owner = roles.get("bandup-admin").get(4);
+    assertEquals("ADMIN", owner.path("name").asString());
+    assertTrue(owner.path("composite").asBoolean());
+    assertFalse(owner.path("composites").toString().contains("EMBED_INGEST"));
+    assertTrue(owner.path("composites").path("realm").toString().contains("LEARNER"));
     assertTrue(roles.get("bandup-content").toString().contains("RETRIEVAL_VERIFY"));
     assertEquals("EMBED_INGEST", roles.get("bandup-ai-tutor").get(0).get("name").asString());
     var mapper = realm.get("clients").get(0).get("protocolMappers");

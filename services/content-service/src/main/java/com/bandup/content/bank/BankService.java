@@ -95,7 +95,8 @@ public class BankService {
                 422, "VALIDATION_FAILED", "A transfer task measures one comparable micro-skill.");
           if (input.writingTask() != null) {
             var w = catalog.item(input.writingTask().id(), input.writingTask().versionId());
-            if (!Set.of("WRITING_TASK_1", "WRITING_TASK_2").contains(w.get("type"))
+            if (!"INDEPENDENT_REVIEW".equals(w.get("approvalPolicy"))
+                || !Set.of("WRITING_TASK_1", "WRITING_TASK_2").contains(w.get("type"))
                 || !input.track().equals(w.get("track"))
                 || input.minutes() < ((Number) w.get("minutes")).intValue())
               throw ContentStore.problem(

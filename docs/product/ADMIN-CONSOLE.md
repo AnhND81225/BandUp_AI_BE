@@ -1,6 +1,22 @@
 # Admin Console — AI Operations & Governance
 Version 4.0 | 02/12/2026 | Backend integration specification
 
+## Solo operation — 11/12/2026
+
+Permissions & RBAC presents one Admin toggle; new accounts remain Learners. Existing
+fine-grained grants are retained internally and visible under advanced details. An owner
+runs the existing hidden-credential bootstrap to provision the composite after review.
+
+Content has two separate inputs: Documents for AI uploads supporting RAG context, while
+Writing practice imports task packs. Download the ten-prompt starter JSON, select it,
+preview prompts, import drafts, then open each saved draft and explicitly confirm content,
+permitted display and a reason before publication. No second human account is required for
+this owner-confirmed practice. Published owner practice retains Retire revision under
+Advanced content workflows. Learning Hub labels it Owner-confirmed practice. A successful
+RAG upload never creates a Writing task. Quotas, operational audit, ownership and independently
+reviewed measurement/calibration gates remain unchanged.
+
+
 ## Baseline and scope
 Owner reports Admin Console UI added to the existing BandUp AI sidebar, with usage/cost monitoring, jobs (retry/cancel/payload), plan quotas, incidents, RBAC preview switch and operation logs. The original audit describes 16 learner routes before this addition. Exact admin route, UI DTOs and actual behavior are not independently verified; M0 must inspect the new frontend commit and capture fixtures. Preserve current design and existing learner routes; no need to redesign the console. Admin is a separate protected navigation area, not a learner feature. Do not interpret UI completion as live administrative functionality.
 

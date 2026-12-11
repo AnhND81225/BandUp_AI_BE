@@ -44,7 +44,20 @@ def configure(api, email):
     admin, content, bff, management = (client(n) for n in
                                       ('bandup-admin', 'bandup-content', 'bandup-bff', 'realm-management'))
     security = api('GET', base + '/clients/' + admin + '/roles/SECURITY_ADMIN')
-    publisher = api('GET', base + '/clients/' + content + '/roles/KNOWLEDGE_PUBLISHER')
+    # A dedicated client role leaves legacy realm ADMIN and existing users unchanged.
+    composites = [security]
+    composites += [api('GET', base + '/clients/' + admin + '/roles/' + role)
+                   for role in ('AI_VIEWER', 'AI_OPERATOR', 'AI_BUDGET_MANAGER')]
+    composites += [api('GET', base + '/clients/' + content + '/roles/' + role)
+                   for role in ('KNOWLEDGE_AUTHOR', 'KNOWLEDGE_REVIEWER', 'KNOWLEDGE_PUBLISHER')]
+    composites += [api('GET', base + '/roles/' + role)
+                   for role in ('LEARNER', 'CONTENT_AUTHOR', 'CONTENT_REVIEWER')]
+    roles_path = base + '/clients/' + admin + '/roles'
+    existing_admin = [r for r in api('GET', roles_path) if r.get('name') == 'ADMIN']
+    if not existing_admin:
+        api('POST', roles_path, {'name': 'ADMIN', 'description': 'BandUp solo administrator'})
+    owner_role = api('GET', roles_path + '/ADMIN')
+    api('POST', roles_path + '/ADMIN/composites', composites)
     scopes = [scope for scope in api('GET', base + '/client-scopes') if scope.get('name') == 'kc-admin-api']
     if len(scopes) != 1:
         raise ValueError('Keycloak must provide its built-in kc-admin-api scope before delegation.')
@@ -62,9 +75,10 @@ def configure(api, email):
     api('PUT', base, {'loginTheme': 'bandup', 'displayName': 'BandUp AI',
                       'adminEventsEnabled': True, 'adminEventsDetailsEnabled': True})
     mapping = base + '/users/' + user['id'] + '/role-mappings/clients/'
-    api('POST', mapping + admin, [security])
-    api('POST', mapping + content, [publisher])
-    for client_id, role in ((admin, 'SECURITY_ADMIN'), (content, 'KNOWLEDGE_PUBLISHER')):
+    api('POST', mapping + admin, [owner_role])
+    for client_id, role in ((admin, 'ADMIN'), (admin, 'SECURITY_ADMIN'),
+                            (admin, 'AI_BUDGET_MANAGER'), (content, 'KNOWLEDGE_AUTHOR'),
+                            (content, 'KNOWLEDGE_REVIEWER'), (content, 'KNOWLEDGE_PUBLISHER')):
         effective = api('GET', mapping + client_id + '/composite')
         if not any(r.get('name') == role for r in effective):
             raise ValueError('Access was not verified. Inspect saved mappings before retrying.')
@@ -87,7 +101,7 @@ def main():
         parser.error('Use an HTTPS identity origin, or loopback HTTP for local development.')
     if not sys.stdin.isatty():
         parser.error('Run interactively. Administrator credentials must be entered privately.')
-    print('This grants SECURITY_ADMIN and RAG publisher access to the selected existing owner account.')
+    print('This grants full BandUp Admin application access to the selected existing owner account.')
     print('It also enables delegated Keycloak user administration for existing SECURITY_ADMIN holders.')
     if input('Type the owner email again to confirm: ').strip() != args.email:
         parser.error('Owner confirmation did not match; nothing changed.')

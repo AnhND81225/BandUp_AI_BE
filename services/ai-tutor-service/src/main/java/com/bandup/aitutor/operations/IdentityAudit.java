@@ -22,7 +22,7 @@ class IdentityAudit {
       @NotNull
           @Pattern(
               regexp =
-                  "AI_VIEWER|AI_OPERATOR|AI_BUDGET_MANAGER|KNOWLEDGE_AUTHOR|KNOWLEDGE_REVIEWER|KNOWLEDGE_PUBLISHER")
+                  "ADMIN|AI_VIEWER|AI_OPERATOR|AI_BUDGET_MANAGER|KNOWLEDGE_AUTHOR|KNOWLEDGE_REVIEWER|KNOWLEDGE_PUBLISHER")
           String role,
       @NotNull Boolean granted,
       Boolean observedGranted,

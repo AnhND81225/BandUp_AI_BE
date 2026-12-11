@@ -49,6 +49,31 @@
               ]
             }
           }
+        },
+        {
+          "name": "ADMIN",
+          "description": "Explicitly provisioned BandUp solo administrator; no worker grants",
+          "composite": true,
+          "composites": {
+            "realm": [
+              "LEARNER",
+              "CONTENT_AUTHOR",
+              "CONTENT_REVIEWER"
+            ],
+            "client": {
+              "bandup-admin": [
+                "AI_VIEWER",
+                "AI_OPERATOR",
+                "AI_BUDGET_MANAGER",
+                "SECURITY_ADMIN"
+              ],
+              "bandup-content": [
+                "KNOWLEDGE_AUTHOR",
+                "KNOWLEDGE_REVIEWER",
+                "KNOWLEDGE_PUBLISHER"
+              ]
+            }
+          }
         }
       ],
       "bandup-content": [
