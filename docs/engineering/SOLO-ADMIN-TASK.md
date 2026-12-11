@@ -12,7 +12,8 @@ requirements only for the new OWNER_APPROVAL practice path. It is not M10b or a 
   checks when granting/revoking Admin to another human account.
 - Import at most 20 bounded Writing Task 1/2 prompts as immutable owner drafts. No provider
   calls. Show full prompt previews; publication requires explicit content and permitted-display
-  confirmations with reason, optimistic version and idempotency. Record the actual owner,
+  confirmations, optimistic version and idempotency. Confirmation evidence is generated server-side;
+  no typed publication reason is required. Record the actual owner,
   version/hash and OWNER_APPROVAL; never create independent-review evidence.
 - Add Content V9 only. Existing migrations/volumes, immutable history, original sources,
   published indexes and private learner data remain preserved. Owner-confirmed practice is

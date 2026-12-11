@@ -3,6 +3,14 @@
 Paired branches: `solo-admin`, based on BE main5785d89 and FE origin/main7c1c2e2.
 This is the owner-approved simplification follow-up, not M10b. No merge/deployment is included.
 
+Owner follow-up 11/12/2026: BE25 / main a07e7ce and FE34 / main143be8c are merged.
+Paired `writing-publish-confirmation` branches remove typed reasons for Writing publication.
+Both explicit acknowledgements remain required. The server automatically records confirmation
+flags and content version/hash in review/audit evidence; actor and timestamp remain in their
+existing columns. Optional legacy reason input is bounded and ignored as evidence, retaining
+old-client compatibility. No new migration or historical audit rewrite is needed. This follow-up
+still stops before merge/deployment or live owner-stack operations.
+
 ## Delivered behavior
 
 - Admin/Learner account presentation, backed by additive client composite `bandup-admin.ADMIN`.
@@ -15,7 +23,7 @@ This is the owner-approved simplification follow-up, not M10b. No merge/deployme
   previews and explicit import. The bundled starter pack has 8 Task 2 and 2 text-only Task 1
   prompts copied from original pending-review seeds; no official/independent approval is claimed.
 - Each immutable saved draft requires explicit human content and permitted-display confirmations,
-  a reason, expected version and idempotency key. One actual owner may confirm their own draft;
+  expected version and idempotency key. One actual owner may confirm their own draft;
   another owner cannot publish it. Evidence records OWNER_APPROVAL, actual owner and content hash.
   Source rights become OWNER_CONFIRMED, not VERIFIED. Revoked sources cannot be republished.
 - Published practice appears in Learning Hub, labeled Owner-confirmed practice. Advanced content
@@ -46,7 +54,7 @@ assigns it only to the selected account. Sign out/in afterward. No account eleva
 against the owner's current stack by this coding task.
 
 Then Admin → Content → Download starter pack → select JSON → inspect prompts → Import practice
-drafts → Preview each saved prompt → personally acknowledge both checks and enter a reason →
+drafts → Preview each saved prompt → personally acknowledge both checks →
 Confirm and publish practice. Each publication is a real owner decision. The ten prompts were
 not imported or self-approved in the live owner database by the agent.
 

@@ -10,7 +10,7 @@ runs the existing hidden-credential bootstrap to provision the composite after r
 Content has two separate inputs: Documents for AI uploads supporting RAG context, while
 Writing practice imports task packs. Download the ten-prompt starter JSON, select it,
 preview prompts, import drafts, then open each saved draft and explicitly confirm content,
-permitted display and a reason before publication. No second human account is required for
+permitted display before publication. Audit evidence is recorded automatically. No second human account is required for
 this owner-confirmed practice. Published owner practice retains Retire revision under
 Advanced content workflows. Learning Hub labels it Owner-confirmed practice. A successful
 RAG upload never creates a Writing task. Quotas, operational audit, ownership and independently

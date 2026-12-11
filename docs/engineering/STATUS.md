@@ -1,5 +1,13 @@
 # BandUp implementation status
 
+Follow-up 11/12/2026: solo-admin BE25 and FE34 are merged. Owner approved removing typed Writing
+publication reasons. Paired `writing-publish-confirmation` branches retain both acknowledgements
+and generate confirmation evidence server-side; existing audit actor/time and version/hash
+history remain. No migration, live account/content changes, owner-stack launch or deployment.
+Scoped verification PASS: 43 Content Java tests, 47 FE API tests, formatter/TypeScript/envDir:false
+build, Chrome solo-practice fixture and 14 OpenAPI descriptions (23 existing warnings). All 32
+existing migration files are unchanged; compatibility includes legacy reason input.
+
 Updated 11/12/2026: scoped solo-administrator follow-up implemented on paired `solo-admin`
 branches, pending owner review/merge/deployment. Composite Admin and explicit owner-confirmed
 Writing practice reuse existing services. Local verification: 169 Java tests, 20 Python tests,

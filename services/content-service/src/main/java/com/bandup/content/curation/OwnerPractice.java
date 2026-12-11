@@ -35,11 +35,12 @@ class OwnerPractice {
       @NotBlank @Size(max = 1000) String attribution,
       @NotEmpty @Size(max = 20) List<@NotNull @Valid Task> tasks) {}
 
+  // Accept legacy reason fields, but generate authoritative confirmation evidence on the server.
   record Publication(
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotNull @AssertTrue Boolean contentReviewed,
       @NotNull @AssertTrue Boolean permittedDisplay,
-      @NotBlank @Size(min = 10, max = 2000) String reason) {}
+      @Size(max = 2000) String reason) {}
 
   private final ContentStore store;
   private final JdbcClient db;
@@ -155,6 +156,15 @@ class OwnerPractice {
             throw problem(404, "RESOURCE_NOT_FOUND", "Owner practice draft unavailable.");
           store.version(draft, "version", input.expectedVersion());
           store.state(draft, "DRAFT");
+          String evidence =
+              store.json(
+                  Map.of(
+                      "approvalPolicy", "OWNER_APPROVAL",
+                      "contentReviewed", input.contentReviewed(),
+                      "permittedDisplay", input.permittedDisplay(),
+                      "contentVersionId", version,
+                      "contentHash", draft.get("content_hash"),
+                      "expectedVersion", input.expectedVersion()));
           UUID source = UUID.fromString(draft.get("source_id").toString());
           var rights =
               store.one(
@@ -174,14 +184,14 @@ class OwnerPractice {
                     "UPDATE source SET rights_status='OWNER_CONFIRMED',checked_at=now(),revision=revision+1 WHERE id=:id")
                 .param("id", source)
                 .update();
-            store.audit(actor, "OWNER_DISPLAY_CONFIRMATION", source, input.reason());
+            store.audit(actor, "OWNER_DISPLAY_CONFIRMATION", source, evidence);
           }
           db.sql(
                   "INSERT INTO review(id,target_id,kind,reviewer_id,decision,evidence,content_hash,approval_policy) VALUES(:id,:target,'CONTENT',:actor,'APPROVED',:reason,:hash,'OWNER_APPROVAL')")
               .param("id", UUID.randomUUID())
               .param("target", version)
               .param("actor", actor.getSubject())
-              .param("reason", input.reason())
+              .param("reason", evidence)
               .param("hash", draft.get("content_hash"))
               .update();
           db.sql("SELECT id FROM content_item WHERE id=:id FOR UPDATE")
@@ -195,7 +205,7 @@ class OwnerPractice {
           db.sql("UPDATE content_version SET state='PUBLISHED',version=version+1 WHERE id=:id")
               .param("id", version)
               .update();
-          store.audit(actor, "OWNER_PRACTICE_PUBLISH", version, input.reason());
+          store.audit(actor, "OWNER_PRACTICE_PUBLISH", version, evidence);
           return Map.of(
               "id",
               item,
