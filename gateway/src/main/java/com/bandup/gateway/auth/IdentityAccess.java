@@ -22,6 +22,8 @@ class IdentityAccess {
   private final String realmPath, keycloakOrigin;
   static final Map<String, String> ROLES =
       Map.of(
+          "ADMIN",
+          "bandup-admin",
           "AI_VIEWER",
           "bandup-admin",
           "AI_OPERATOR",
@@ -221,7 +223,7 @@ class IdentityAccess {
               "roles",
               AdminController.roles(claims).stream().filter(ROLES::containsKey).toList(),
               "availableRoles",
-              ROLES.keySet().stream().sorted().toList());
+              List.of("ADMIN"));
         });
   }
 

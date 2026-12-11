@@ -216,6 +216,211 @@ class ContentIntegrationTest {
     return row;
   }
 
+  private RequestPostProcessor owner(String subject) {
+    return identity(
+        subject,
+        "PERM_ADMIN",
+        "ROLE_CONTENT_AUTHOR",
+        "PERM_KNOWLEDGE_AUTHOR",
+        "PERM_KNOWLEDGE_PUBLISHER");
+  }
+
+  private Map<String, Object> ownerImport() {
+    var task = new LinkedHashMap<String, Object>();
+    task.put("title", "Synthetic owner practice");
+    task.put("objective", "Compare two ways to reduce waste");
+    task.put("type", "WRITING_TASK_2");
+    task.put("skillId", "writing.task2");
+    task.put("track", "Academic");
+    task.put("language", "en");
+    task.put(
+        "prompt", "Should a city invest in repair services or recycling? Discuss both options.");
+    task.put("minutes", 40);
+    task.put("minWords", 250);
+    return Map.of(
+        "title",
+        "Synthetic owner import",
+        "sourceUri",
+        "urn:test:owner-practice",
+        "attribution",
+        "Synthetic fixture only",
+        "tasks",
+        List.of(task));
+  }
+
+  private Map<String, Object> importedDraft(Map<String, Object> result) {
+    return parse(mapper.valueToTree(result).path("drafts").get(0).toString());
+  }
+
+  @Test
+  void ownerPracticeRequiresExplicitConfirmationAndKeepsIndependentEvidenceSeparate()
+      throws Exception {
+    var batch =
+        postJson("/api/v1/admin/content/practice/imports", ownerImport(), owner("owner"), 200);
+    var row = importedDraft(batch);
+    assertEquals("DRAFT", row.get("state"));
+    assertEquals(0L, db.sql("SELECT count(*) FROM review").query(Long.class).single());
+    mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
+        .andExpect(status().isNotFound());
+    String publish =
+        "/api/v1/admin/content/practice/items/"
+            + row.get("id")
+            + "/versions/"
+            + row.get("versionId")
+            + "/publish";
+    var confirmation =
+        new LinkedHashMap<String, Object>(
+            Map.of(
+                "expectedVersion",
+                0,
+                "contentReviewed",
+                false,
+                "permittedDisplay",
+                true,
+                "reason",
+                "Synthetic owner confirmation, not real corpus review"));
+    postJson(publish, confirmation, owner("owner"), 422);
+    confirmation.put("contentReviewed", true);
+    confirmation.put("permittedDisplay", false);
+    postJson(publish, confirmation, owner("owner"), 422);
+    confirmation.put("permittedDisplay", true);
+    postJson(publish, confirmation, owner("another-owner"), 404);
+    UUID key = UUID.randomUUID();
+    for (int i = 0; i < 2; i++)
+      mvc.perform(
+              post(publish)
+                  .with(owner("owner"))
+                  .header("Idempotency-Key", key)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(mapper.writeValueAsString(confirmation)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.approvalPolicy").value("OWNER_APPROVAL"));
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM review WHERE approval_policy='OWNER_APPROVAL' AND reviewer_id='owner'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM review WHERE approval_policy='INDEPENDENT_REVIEW'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        "OWNER_CONFIRMED",
+        db.sql("SELECT rights_status FROM source WHERE id=:id")
+            .param("id", UUID.fromString(batch.get("sourceId").toString()))
+            .query(String.class)
+            .single());
+    mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.approvalPolicy").value("OWNER_APPROVAL"))
+        .andExpect(jsonPath("$.prompt").isNotEmpty())
+        .andExpect(jsonPath("$.reviewer_id").doesNotExist());
+    postJson(publish, confirmation, owner("owner"), 409);
+    db.sql("UPDATE source SET rights_status='REVOKED',revision=revision+1 WHERE id=:id")
+        .param("id", UUID.fromString(batch.get("sourceId").toString()))
+        .update();
+    mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void ownerConfirmedWritingCannotBeUsedAsAnIndependentMeasurementBankTask() throws Exception {
+    var batch =
+        postJson("/api/v1/admin/content/practice/imports", ownerImport(), owner("owner"), 200);
+    var writing = importedDraft(batch);
+    String endpoint =
+        "/api/v1/admin/content/practice/items/"
+            + writing.get("id")
+            + "/versions/"
+            + writing.get("versionId")
+            + "/publish";
+    postJson(
+        endpoint,
+        Map.of(
+            "expectedVersion",
+            0,
+            "contentReviewed",
+            true,
+            "permittedDisplay",
+            true,
+            "reason",
+            "Synthetic owner confirmation only"),
+        owner("owner"),
+        200);
+    var verified = source(true);
+    var bank = new LinkedHashMap<String, Object>();
+    bank.put("sourceId", verified.get("id"));
+    bank.put("reviewerId", "reviewer");
+    bank.put("type", "DIAGNOSTIC");
+    bank.put("title", "Synthetic independently measured bank");
+    bank.put("skillId", "grammar.agreement");
+    bank.put("track", "Academic");
+    bank.put("objective", "Synthetic agreement coverage");
+    bank.put("difficulty", "A2");
+    bank.put("minutes", 40);
+    bank.put("coverageReviewRef", "Synthetic fixture, not real quality evidence");
+    bank.put("reviewAfterDays", 30);
+    bank.put("prerequisites", List.of());
+    bank.put(
+        "questions",
+        List.of(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "grammar.agreement",
+                "patternKey",
+                "agreement",
+                "prompt",
+                "Students ___ together.",
+                "choices",
+                List.of("work", "works"),
+                "answer",
+                0,
+                "explanation",
+                "Synthetic explanation",
+                "critical",
+                false)));
+    bank.put("writingTask", Map.of("id", writing.get("id"), "versionId", writing.get("versionId")));
+    postJson("/api/v1/admin/content/bank", bank, author(), 422);
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM content_version WHERE type IN ('DIAGNOSTIC','TRANSFER')")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        0L,
+        db.sql("SELECT count(*) FROM review WHERE approval_policy='INDEPENDENT_REVIEW'")
+            .query(Long.class)
+            .single());
+  }
+
+  @Test
+  void ownerImportDeniesLegacyAdminsAndPublishersAndDeduplicatesRealDrafts() throws Exception {
+    String path = "/api/v1/admin/content/practice/imports";
+    for (var who :
+        List.of(
+            learner(), author(), reviewer(), publisher(), identity("legacy-admin", "ROLE_ADMIN")))
+      postJson(path, ownerImport(), who, 403);
+    var first = postJson(path, ownerImport(), owner("owner"), 200);
+    var second = postJson(path, ownerImport(), owner("owner"), 200);
+    assertEquals(first.get("sourceId"), second.get("sourceId"));
+    assertEquals(1L, db.sql("SELECT count(*) FROM content_version").query(Long.class).single());
+    var invalid = new LinkedHashMap<>(ownerImport());
+    invalid.put("tasks", Collections.nCopies(21, ((List<?>) invalid.get("tasks")).getFirst()));
+    postJson(path, invalid, owner("owner"), 422);
+    assertEquals(1L, db.sql("SELECT count(*) FROM content_version").query(Long.class).single());
+    UUID version = UUID.fromString(importedDraft(first).get("versionId").toString());
+    assertThrows(
+        org.springframework.dao.DataIntegrityViolationException.class,
+        () ->
+            db.sql("UPDATE content_version SET approval_policy='INDEPENDENT_REVIEW' WHERE id=:id")
+                .param("id", version)
+                .update());
+  }
+
   @Test
   void rightsAndIndependentReviewGatePublishedCatalogAndPreventAnswerLeakage() throws Exception {
     var src = source(false);

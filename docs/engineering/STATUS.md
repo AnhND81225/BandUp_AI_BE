@@ -1,5 +1,13 @@
 # BandUp implementation status
 
+Updated 11/12/2026: scoped solo-administrator follow-up implemented on paired `solo-admin`
+branches, pending owner review/merge/deployment. Composite Admin and explicit owner-confirmed
+Writing practice reuse existing services. Local verification: 169 Java tests, 20 Python tests,
+47 FE API + 7 Admin + 4 legacy tests; isolated native Keycloak and four Chrome UI suites pass.
+All 31 existing migration files are byte-identical; Content V9 is additive. See
+[SOLO-ADMIN-HANDOFF](SOLO-ADMIN-HANDOFF.md) and [verification-solo-admin.json](verification-solo-admin.json).
+No live account provisioning, owner-stack update, paid call or corpus/calibration approval.
+
 Updated 10/12/2026. M10a engineering is merged through BE PR20/main 35eff8b and FE PR21/main 61835ed. Current owner-requested follow-up: one-click IntelliJ backend startup on dev-intellij-run, retaining existing local Docker/env/data boundaries. Stop with the scoped PR before merge/deploy or M10b. See INTELLIJ-RUN-HANDOFF and LOCAL-SETUP; historical checkpoint notes below remain evidence.
 
 | Milestone | Status | Evidence / remaining work |

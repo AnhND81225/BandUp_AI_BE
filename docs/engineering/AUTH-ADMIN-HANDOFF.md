@@ -5,6 +5,10 @@ inside Admin. Scoped auth/admin follow-up, not M10b or an identity-service rewri
 Branches: `codex/bandup-auth-admin` in both repositories. Existing startup and public-entry
 changes are merged (BE22/main45e0d6d and FE28/mainb8696a8).
 
+Latest follow-up 11/12/2026: the paired `solo-admin` change supersedes the role-picker
+and initial grants described below. The additive bootstrap now provisions composite Admin;
+see [SOLO-ADMIN-HANDOFF](SOLO-ADMIN-HANDOFF.md). Historical evidence below remains valid.
+
 ## Delivered behavior
 
 - Preserve BandUp's existing public/login screen. A separate Create account action enters

@@ -64,7 +64,8 @@ public class SecurityConfig {
           && resources.get("bandup-admin") instanceof Map<?, ?> admin
           && admin.get("roles") instanceof Collection<?> roles) {
         roles.stream()
-            .filter(r -> Set.of("AI_VIEWER", "AI_OPERATOR", "AI_BUDGET_MANAGER").contains(r))
+            .filter(
+                r -> Set.of("ADMIN", "AI_VIEWER", "AI_OPERATOR", "AI_BUDGET_MANAGER").contains(r))
             .forEach(r -> grants.add(new SimpleGrantedAuthority("PERM_" + r)));
       }
       return grants;
@@ -116,6 +117,8 @@ public class SecurityConfig {
                                 .anyMatch(g -> g.getAuthority().equals("PERM_RETRIEVE"))
                             && auth.get().getPrincipal() instanceof Jwt j
                             && "ai-tutor-worker".equals(j.getClaimAsString("azp"))))
+                .requestMatchers("/api/v1/admin/content/practice/**")
+                .hasAuthority("PERM_ADMIN")
                 .requestMatchers("/api/v1/admin/content/rag/metrics")
                 .hasAnyAuthority(
                     "PERM_KNOWLEDGE_PUBLISHER",

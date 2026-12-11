@@ -1,7 +1,6 @@
 package com.bandup.content.curation;
 
 import static com.bandup.content.persistence.ContentStore.*;
-import static com.bandup.content.persistence.ContentStore.RIGHTS;
 
 import com.bandup.content.persistence.ContentStore;
 import jakarta.validation.constraints.*;
@@ -104,7 +103,7 @@ public class PublishedCatalog {
     SELECT jsonb_build_object('id',i.id,'versionId',v.id,'revision',v.revision,'title',v.title,
       'type',v.type,'track',v.track,'language',v.language,'skillId',v.skill_id,'objective',v.objective,
       'prompt',v.body->>'prompt','minutes',v.body->'minutes','minWords',v.body->'minWords',
-      'difficulty',v.difficulty,'policyVersion',v.body->>'policyVersion','prerequisites',COALESCE(v.body->'prerequisites','[]'::jsonb),'writingTask',v.body->'writingTask',
+      'difficulty',v.difficulty,'approvalPolicy',v.approval_policy,'policyVersion',v.body->>'policyVersion','prerequisites',COALESCE(v.body->'prerequisites','[]'::jsonb),'writingTask',v.body->'writingTask',
       'questions',(SELECT jsonb_agg(q-'answer'-'explanation' ORDER BY q->>'id') FROM jsonb_array_elements(COALESCE(v.body->'questions','[]'::jsonb)) q),
       'source',jsonb_build_object('id',s.id,'label',s.title,'attribution',s.attribution),'contentHash',v.content_hash)::text
     FROM content_item i JOIN content_version v ON v.id=i.active_version_id JOIN source s ON s.id=v.source_id
@@ -112,6 +111,10 @@ public class PublishedCatalog {
   }
 
   private String publicWhere() {
-    return "v.state='PUBLISHED' AND " + RIGHTS + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb";
+    return "v.state='PUBLISHED' AND ((v.approval_policy='INDEPENDENT_REVIEW' AND "
+        + RIGHTS
+        + ") OR (v.approval_policy='OWNER_APPROVAL' AND s.rights_status='OWNER_CONFIRMED' "
+        + "AND s.checked_at IS NOT NULL AND (s.expires_at IS NULL OR s.expires_at>now()))) "
+        + "AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb";
   }
 }

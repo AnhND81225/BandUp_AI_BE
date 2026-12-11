@@ -19,6 +19,7 @@ public class AdminController {
 
   static final Map<String, Set<String>> GRANTS =
       Map.of(
+          "ADMIN", Set.of("admin:access", "content:owner-publish"),
           "AI_VIEWER",
               Set.of(
                   "admin:access",

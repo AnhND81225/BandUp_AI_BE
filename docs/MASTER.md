@@ -2,6 +2,15 @@
 Version 4.0 | 02/12/2026 | Single entry point for coding agents.
 
 
+## Solo administrator follow-up — 11/12/2026
+
+The owner-approved follow-up uses paired `solo-admin` branches (no branch prefix).
+Account management presents Admin/Learner. The explicitly provisioned client composite
+`bandup-admin.ADMIN` expands into existing human application grants and learner/content
+realm roles; the old realm ADMIN alone remains insufficient. Existing granular assignments
+remain compatible and are not automatically revoked. See
+[SOLO-ADMIN-HANDOFF](engineering/SOLO-ADMIN-HANDOFF.md) for scope and verification.
+
 Latest owner RAG decision10/12/2026: administrator files can upload → index → become supporting RAG context without manual source/content review. See [RAG-DIRECT-UPLOAD-HANDOFF](engineering/RAG-DIRECT-UPLOAD-HANDOFF.md). Existing human calibration/evaluation and reviewed-bank gates remain; no env/paid calls/merge/deploy.
 
 Latest owner auth/admin follow-up 10/12/2026: keep Keycloak, brand native login/registration and manage application grants inside BandUp Admin. See [AUTH-ADMIN-HANDOFF](engineering/AUTH-ADMIN-HANDOFF.md). No env access, owner bootstrap/launcher execution, merge/deploy or M10b.

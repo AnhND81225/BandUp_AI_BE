@@ -83,7 +83,7 @@ class ContentMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(4, upgrade.migrate().migrationsExecuted);
+    assertEquals(5, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
     assertEquals(0, upgrade.migrate().migrationsExecuted);
     assertEquals(
@@ -113,5 +113,120 @@ class ContentMigrationCompatibilityTest {
             .single());
     assertEquals(
         "exact-v1", db.sql("SELECT active_policy FROM rag_control").query(String.class).single());
+  }
+
+  @Test
+  void populatedV8WritingAndDirectUploadsKeepTheirPayloadsAndReviewPolicy() {
+    String schema = "owner_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+    var admin =
+        new DriverManagerDataSource(
+            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+    JdbcClient.create(admin).sql("CREATE SCHEMA " + schema).update();
+    var datasource =
+        new DriverManagerDataSource(
+            postgres.getJdbcUrl() + "&currentSchema=" + schema + ",public",
+            postgres.getUsername(),
+            postgres.getPassword());
+    var old =
+        Flyway.configure()
+            .dataSource(datasource)
+            .schemas(schema)
+            .defaultSchema(schema)
+            .target("8")
+            .load();
+    assertEquals(8, old.migrate().migrationsExecuted);
+    var db = JdbcClient.create(datasource);
+    UUID source = UUID.randomUUID(),
+        item = UUID.randomUUID(),
+        version = UUID.randomUUID(),
+        upload = UUID.randomUUID(),
+        doc = UUID.randomUUID(),
+        docVersion = UUID.randomUUID();
+    db.sql(
+            "INSERT INTO source(id,uri,title,author,rights_status,license,terms,allowed_uses,permission_ref,attribution,checked_at,created_by) VALUES(:id,'urn:test:old-writing','Old writing','Fixture','VERIFIED','test','test','[\"DISPLAY\"]','test','test',now(),'author')")
+        .param("id", source)
+        .update();
+    db.sql("INSERT INTO content_item(id) VALUES(:id)").param("id", item).update();
+    db.sql(
+            "INSERT INTO content_version(id,item_id,revision,source_id,skill_id,type,track,language,title,objective,difficulty,body,content_hash,state,author_id,reviewer_id) VALUES(:id,:item,1,:source,'writing.task2','WRITING_TASK_2','Academic','en','Old writing','Preserve history','uncalibrated-practice','{\"prompt\":\"Old immutable prompt\",\"minutes\":40,\"minWords\":250}',:hash,'PUBLISHED','author','reviewer')")
+        .param("id", version)
+        .param("item", item)
+        .param("source", source)
+        .param("hash", ContentStore.hash("immutable fixture"))
+        .update();
+    db.sql("UPDATE content_item SET active_version_id=:version WHERE id=:id")
+        .param("version", version)
+        .param("id", item)
+        .update();
+    db.sql(
+            "INSERT INTO review(id,target_id,kind,reviewer_id,decision,evidence,content_hash) VALUES(:id,:target,'CONTENT','reviewer','APPROVED','Synthetic old fixture',:hash)")
+        .param("id", UUID.randomUUID())
+        .param("target", version)
+        .param("hash", ContentStore.hash("immutable fixture"))
+        .update();
+    db.sql(
+            "INSERT INTO source(id,uri,title,author,rights_status,license,terms,allowed_uses,permission_ref,attribution,created_by) VALUES(:id,'urn:test:old-upload','Old upload','Administrator','ADMIN_UPLOADED','Not verified','Admin upload','[\"DISPLAY\",\"TEACH\",\"EMBED\"]','owner-policy:admin-upload-v1','test','owner')")
+        .param("id", upload)
+        .update();
+    db.sql("INSERT INTO knowledge_document(id,source_id) VALUES(:id,:source)")
+        .param("id", doc)
+        .param("source", upload)
+        .update();
+    db.sql(
+            "INSERT INTO knowledge_document_version(id,document_id,revision,skill_id,track,language,title,objective,markdown,content_hash,state,author_id,reviewer_id,publication_policy,general_context) VALUES(:id,:doc,1,NULL,'Academic','und','Old upload','General context','Old uploaded text',:hash,'PUBLISHED','owner',NULL,'ADMIN_UPLOAD',true)")
+        .param("id", docVersion)
+        .param("doc", doc)
+        .param("hash", ContentStore.hash("uploaded text"))
+        .update();
+    String beforeWriting =
+        db.sql("SELECT to_jsonb(v)::text FROM content_version v WHERE id=:id")
+            .param("id", version)
+            .query(String.class)
+            .single();
+    String beforeUpload =
+        db.sql("SELECT to_jsonb(v)::text FROM knowledge_document_version v WHERE id=:id")
+            .param("id", docVersion)
+            .query(String.class)
+            .single();
+    var upgrade =
+        Flyway.configure().dataSource(datasource).schemas(schema).defaultSchema(schema).load();
+    assertEquals(1, upgrade.migrate().migrationsExecuted);
+    upgrade.validate();
+    assertEquals(
+        beforeWriting,
+        db.sql("SELECT (to_jsonb(v)-'approval_policy')::text FROM content_version v WHERE id=:id")
+            .param("id", version)
+            .query(String.class)
+            .single());
+    assertEquals(
+        beforeUpload,
+        db.sql("SELECT to_jsonb(v)::text FROM knowledge_document_version v WHERE id=:id")
+            .param("id", docVersion)
+            .query(String.class)
+            .single());
+    assertEquals(
+        "INDEPENDENT_REVIEW",
+        db.sql("SELECT approval_policy FROM content_version WHERE id=:id")
+            .param("id", version)
+            .query(String.class)
+            .single());
+    assertEquals(
+        "INDEPENDENT_REVIEW",
+        db.sql("SELECT approval_policy FROM review WHERE target_id=:id")
+            .param("id", version)
+            .query(String.class)
+            .single());
+    assertEquals(
+        version,
+        db.sql("SELECT active_version_id FROM content_item WHERE id=:id")
+            .param("id", item)
+            .query(UUID.class)
+            .single());
+    assertEquals(
+        "ADMIN_UPLOADED",
+        db.sql("SELECT rights_status FROM source WHERE id=:id")
+            .param("id", upload)
+            .query(String.class)
+            .single());
   }
 }

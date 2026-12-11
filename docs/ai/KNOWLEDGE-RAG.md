@@ -2,6 +2,17 @@
 
 Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 
+## Owner practice is separate from RAG — 11/12/2026
+
+Administrator document uploads remain ADMIN_UPLOAD / ADMIN_UPLOADED provenance and supply
+supporting retrieval context after indexing. The new Writing JSON flow imports task prompts,
+not embeddings. Each prompt remains a draft until the actual owner confirms its content and
+permitted display. Publication records OWNER_APPROVAL and OWNER_CONFIRMED source rights;
+neither is VERIFIED rights, independent review, an IELTS score calibration receipt or permission
+to enter an independently reviewed diagnostic/transfer bank. Existing independent sources,
+objective-bank review, evaluation corpus and numeric grading gates remain unchanged.
+
+
 ## Knowledge and content strategy
 
 Three data classes: verified knowledge (rules, methods, learning goals), practice content (passages, questions, answers), private learning memory (attempts, mistakes, preferences). Never mix private student data into shared retrieval.

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp delegated identity administration",
-    "version": "1.0.0",
-    "description": "Gateway-controlled Keycloak administration. Native branded login, registration, reset and verification retain OIDC/PKCE. Existing AI operations owns the durable audit ledger; its append endpoint is not publicly routed."
+    "version": "1.1.0",
+    "description": "Gateway-controlled Keycloak administration. Native branded login, registration, reset and verification retain OIDC/PKCE. Existing AI operations owns the durable audit ledger; its append endpoint is not publicly routed. Solo management exposes composite bandup-admin.ADMIN. Legacy realm ADMIN grants no application administration."
   },
   "servers": [
     {
@@ -131,7 +131,7 @@
       "post": {
         "operationId": "changeIdentityRole",
         "summary": "Grant or revoke one allowlisted application role",
-        "description": "Fresh delegated SECURITY_ADMIN. No self, worker or SECURITY_ADMIN changes. Commit audit intent before mutation and verify afterward. Timeouts require inspection, never automatic retry. Inherited grants remain controlled at their source. A finalized request key cannot reapply a prior change; inspect current roles after a 409.",
+        "description": "Fresh delegated SECURITY_ADMIN. No self, worker or SECURITY_ADMIN changes. Commit audit intent before mutation and verify afterward. Timeouts require inspection, never automatic retry. Inherited grants remain controlled at their source. A finalized request key cannot reapply a prior change; inspect current roles after a 409. ADMIN grants/revokes the provisioned human composite including content, AI operations, budgets, security administration and learner access. Initial owner setup remains owner-operated. availableRoles advertises ADMIN only; granular changes remain compatible.",
         "parameters": [
           {
             "name": "id",
@@ -383,6 +383,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "ADMIN",
                 "AI_VIEWER",
                 "AI_OPERATOR",
                 "AI_BUDGET_MANAGER",
@@ -398,6 +399,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "ADMIN",
                 "AI_VIEWER",
                 "AI_OPERATOR",
                 "AI_BUDGET_MANAGER",
@@ -413,6 +415,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "ADMIN",
                 "AI_VIEWER",
                 "AI_OPERATOR",
                 "AI_BUDGET_MANAGER",
@@ -436,6 +439,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "ADMIN",
               "AI_VIEWER",
               "AI_OPERATOR",
               "AI_BUDGET_MANAGER",
@@ -544,6 +548,7 @@
           "role": {
             "type": "string",
             "enum": [
+              "ADMIN",
               "AI_VIEWER",
               "AI_OPERATOR",
               "AI_BUDGET_MANAGER",

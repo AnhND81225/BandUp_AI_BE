@@ -26,8 +26,11 @@ class IdentitySetupTest(unittest.TestCase):
                 return []
             if path.endswith('/client-scopes'):
                 return [{'name': 'kc-admin-api', 'id': 'synthetic-admin-api-scope'}]
+            if path == '/admin/realms/bandup/clients/bandup-admin/roles':
+                return [{'name': 'ADMIN', 'id': 'synthetic-role'}]
             if path.endswith('/composite'):
-                return [{'name': 'SECURITY_ADMIN'}, {'name': 'KNOWLEDGE_PUBLISHER'}]
+                return [{'name': r} for r in ('ADMIN', 'SECURITY_ADMIN', 'AI_BUDGET_MANAGER',
+                                              'KNOWLEDGE_AUTHOR', 'KNOWLEDGE_REVIEWER', 'KNOWLEDGE_PUBLISHER')]
             return {'name': path.rsplit('/', 1)[1], 'id': 'synthetic-role'}
 
         setup.configure(api, 'owner@example.invalid')
@@ -35,7 +38,7 @@ class IdentitySetupTest(unittest.TestCase):
         realm = [body for method, path, body in writes if path == '/admin/realms/bandup'][0]
         self.assertEqual({'loginTheme', 'displayName', 'adminEventsEnabled', 'adminEventsDetailsEnabled'}, set(realm))
         self.assertFalse(any('credentials' in str(body) or 'secret' in str(body) for _, _, body in writes))
-        self.assertEqual(['SECURITY_ADMIN', 'KNOWLEDGE_PUBLISHER'],
+        self.assertEqual(['ADMIN'],
                          [body[0]['name'] for _, path, body in writes if '/users/synthetic-owner/role-mappings/' in path])
 
     def test_missing_disabled_unverified_and_service_account_are_never_modified(self):

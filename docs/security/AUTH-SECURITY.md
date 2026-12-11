@@ -2,6 +2,23 @@
 
 Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 
+## Solo account policy — 11/12/2026
+
+The product now presents Admin/Learner. `bandup-admin.ADMIN` is an explicit composite of
+SECURITY_ADMIN, AI_VIEWER, AI_OPERATOR, AI_BUDGET_MANAGER; bandup-content KNOWLEDGE_AUTHOR,
+KNOWLEDGE_REVIEWER, KNOWLEDGE_PUBLISHER; and realm LEARNER, CONTENT_AUTHOR, CONTENT_REVIEWER.
+It grants no worker/service permissions or implicit access to another learner's private data.
+Legacy realm ADMIN is distinct and stays inert for privileged mutations. Existing granular
+assignments remain valid internally; the account UI advertises only the Admin toggle.
+Removing Admin preserves independently assigned grants, shown in advanced account details.
+Self changes, inherited-role protection, fresh identity verification, CSRF and durable audit
+remain required. Existing accounts are never automatically elevated.
+
+Only the new owner-practice path permits author=reviewer, with explicit content/display
+confirmation and OWNER_APPROVAL evidence. It cannot supply independent review, diagnostic/
+transfer bank eligibility or grading/calibration approval. See ../engineering/SOLO-ADMIN-HANDOFF.md.
+
+
 ## Authentication and Authorization implementation specification (M1–M2)
 
 Architecture decision: keep **Keycloak as Identity Provider** rather than building a custom password/JWT issuer. Spring Security validates identity and enforces policy at the Gateway and every resource service. This is a mandatory prerequisite for enabling any paid AI API. Keycloak owns users, credential hashes, verification, reset tokens, refresh sessions and roles; Learning Profile owns application data. Do not duplicate password, user credentials or refresh tokens in each domain DB. Five domain services remain unchanged.

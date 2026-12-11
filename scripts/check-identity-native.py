@@ -137,7 +137,10 @@ def run():
             claims = json.loads(base64.urlsafe_b64decode(token.split('.')[1] + '==='))
             assert claims.get('auth_time') and claims['azp'] == 'bandup-bff'
             assert 'kc-admin-api' in claims['scope'].split()
-            assert 'SECURITY_ADMIN' in claims['resource_access']['bandup-admin']['roles']
+            assert {'ADMIN', 'SECURITY_ADMIN', 'AI_VIEWER', 'AI_OPERATOR', 'AI_BUDGET_MANAGER'} <= set(claims['resource_access']['bandup-admin']['roles'])
+            assert {'KNOWLEDGE_AUTHOR', 'KNOWLEDGE_REVIEWER', 'KNOWLEDGE_PUBLISHER'} <= set(claims['resource_access']['bandup-content']['roles'])
+            assert {'LEARNER', 'CONTENT_AUTHOR', 'CONTENT_REVIEWER'} <= set(claims['realm_access']['roles'])
+            assert not {'EMBED_INGEST', 'EVALUATE'} & set(claims.get('resource_access', {}).get('bandup-ai-tutor', {}).get('roles', []))
             assert 'manage-users' in claims['resource_access']['realm-management']['roles']
             target = api('GET', '/admin/realms/bandup/users?email=target%40example.invalid&exact=true')[0]
             clients = request('GET', '/admin/realms/bandup/clients?clientId=bandup-content', token=token)
