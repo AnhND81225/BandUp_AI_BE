@@ -5,6 +5,7 @@
 [FE PR 38](https://github.com/AnhND81225/BandUp_AI_FE/pull/38) on `ui-redesign` builds on merged FE37.
 The redesign covers shared presentation, saved Writing, diagnostic availability, exam history,
 Settings disclosures and Admin job filtering, quota and publication controls.
+The copy follow-up removes duplicate headings and helper text across seven workspaces. Writing Studio retains its device recovery warnings and Admin retains all confirmations.
 Local FE checks passed for formatting, TypeScript, 47 API + 7 Admin + 4 legacy tests and
 Vite with envDir disabled. Chrome fixtures exercised 18 routes at 320/390/768/1024/1280/1680,
 all seven Admin tabs, account protections, Writing batch recovery, RAG uploads, Learning Journey

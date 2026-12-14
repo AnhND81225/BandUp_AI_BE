@@ -10,6 +10,8 @@ Shared control corners are 10–12px and surfaces 16–20px. Preserve visible ke
 reduced motion, semantic status colours and native link behavior. Keep primary actions
 distinct from refresh, navigation and destructive operations.
 
+Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
+
 Prioritize saved writing and published tasks, then assessment history. Display empty,
 loading and failure states separately. Hide empty diagnostic history controls without
 blocking saved attempts or implying an overall score. Keep unavailable exams secondary.
