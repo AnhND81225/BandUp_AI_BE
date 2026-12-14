@@ -111,4 +111,6 @@ Core states: loading, first-use/empty, offline, incomplete, processing, retryabl
 
 Show the summary and next action first. Keep band availability visible and disclose uncertainty on demand. Let learners select one criterion to compare the assessment with improvement guidance.
 
+Offer a shortcut from the summary to the current comment when comments exist. Under each criterion, link only to comments explicitly assigned to that criterion. On small screens use labelled icon buttons for back and refresh.
+
 Preserve the submitted essay and its paragraph breaks. A highlighted passage opens its comment, and “Show in essay” returns focus to that passage. Previous and next controls must reach all comments, including overlapping evidence. Switching comments keeps each correction draft for the current review. On wide screens, keep the comment alongside the essay without stretching the shorter panel. Stack them on narrow screens. Keep hints and cited sources accessible through keyboard-operable disclosures.
