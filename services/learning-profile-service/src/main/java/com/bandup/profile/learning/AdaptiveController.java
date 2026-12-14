@@ -107,7 +107,7 @@ class AdaptiveController {
             Map.of("id", id, "owner", owner));
     var evidence =
         s.rows(
-            "SELECT jsonb_build_object('evaluationId',e.evaluation_id,'attemptId',e.attempt_id,'findingId',f.finding_id,'finding',f.body,'submittedAt',e.body->'context'->>'submittedAt','provisional',e.body->>'measurement'<>'REVIEWED_OBJECTIVE')::text FROM mistake_evidence f JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE f.mistake_id=:id AND e.owner_id=:owner ORDER BY e.received_at DESC LIMIT 30",
+            "SELECT jsonb_build_object('evaluationId',e.evaluation_id,'attemptId',e.attempt_id,'findingId',f.finding_id,'finding',f.body,'submittedAt',e.body->'context'->>'submittedAt','provisional',e.body->>'measurement'<>'REVIEWED_OBJECTIVE')::text FROM grouped_mistake_evidence f JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE f.mistake_id=:id AND e.owner_id=:owner ORDER BY e.received_at DESC LIMIT 30",
             Map.of("id", id, "owner", owner));
     var checked = new HashMap<String, Boolean>();
     for (var item : evidence) {

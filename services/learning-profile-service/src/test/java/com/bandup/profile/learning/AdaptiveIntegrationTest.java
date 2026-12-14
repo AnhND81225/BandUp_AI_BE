@@ -211,6 +211,176 @@ class AdaptiveIntegrationTest {
     return s.db.sql("SELECT count(*) FROM " + table).query(Long.class).single();
   }
 
+  @Autowired WritingPatternRepair repair;
+
+  @Test
+  void writingCategoriesSeparateWithoutGrantingIndependentCredit() throws Exception {
+    var r =
+        result(
+            UUID.randomUUID(), UUID.randomUUID(), 1, Instant.now(), "writing", false, true, false);
+    var findings = new ArrayList<Map<String, Object>>();
+    for (String criterion :
+        List.of(
+            "TASK_RESPONSE",
+            "COHERENCE_COHESION",
+            "LEXICAL_RESOURCE",
+            "GRAMMATICAL_RANGE_ACCURACY",
+            "TASK_RESPONSE")) {
+      findings.add(
+          Map.of(
+              "id",
+              UUID.randomUUID(),
+              "skillId",
+              "writing.task2",
+              "category",
+              criterion.replace('_', ' '),
+              "criterion",
+              criterion,
+              "quote",
+              "Synthetic sentence"));
+    }
+    r.put("feedback", Map.of("findings", findings));
+    apply(r);
+    assertEquals(4, count("mistake"));
+    assertEquals(5, count("mistake_evidence"));
+    mvc.perform(get("/api/v1/profile/mistakes").with(learner("alice")))
+        .andExpect(jsonPath("$.items.length()").value(4))
+        .andExpect(
+            jsonPath(
+                "$.items[*].patternKey",
+                org.hamcrest.Matchers.containsInAnyOrder(
+                    "task_response",
+                    "coherence_cohesion",
+                    "lexical_resource",
+                    "grammatical_range_accuracy")))
+        .andExpect(
+            jsonPath(
+                "$.items[*].attemptCount",
+                org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(1))))
+        .andExpect(
+            jsonPath(
+                "$.items[*].independentAttemptCount",
+                org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(0))));
+    assertEquals(0, count("skill_achievement"));
+    assertEquals(
+        "unclassified",
+        AdaptiveRules.pattern(
+            s.json.valueToTree(
+                Map.of(
+                    "category", "bad value", "criterion", "UNKNOWN", "skillId", "writing.task2"))));
+    assertEquals(
+        "word_choice",
+        AdaptiveRules.pattern(
+            s.json.valueToTree(
+                Map.of(
+                    "category",
+                    "WORD_CHOICE",
+                    "criterion",
+                    "LEXICAL_RESOURCE",
+                    "skillId",
+                    "writing.task2"))));
+  }
+
+  @Test
+  void legacyWritingSplitPreservesCorrectionAndIsIdempotent() throws Exception {
+    var r =
+        result(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            1,
+            Instant.now().minusSeconds(30),
+            "writing",
+            false,
+            true,
+            false);
+    var finding = UUID.randomUUID();
+    r.put("feedback", Map.of("findings", List.of()));
+    apply(r);
+    var original = projection.mistakeId("alice", "writing.task2", "unclassified");
+    for (String criterion : List.of("TASK_RESPONSE", "LEXICAL_RESOURCE")) {
+      var id = criterion.equals("TASK_RESPONSE") ? finding : UUID.randomUUID();
+      var item =
+          Map.of(
+              "id",
+              id,
+              "skillId",
+              "writing.task2",
+              "category",
+              criterion.replace('_', ' '),
+              "criterion",
+              criterion,
+              "quote",
+              "Legacy quote");
+      s.db
+          .sql(
+              "INSERT INTO mistake_evidence VALUES(:old,:evaluation,:finding,CAST(:body AS jsonb))")
+          .param("old", original)
+          .param("evaluation", UUID.fromString(r.get("id").toString()))
+          .param("finding", id)
+          .param("body", s.json(item))
+          .update();
+    }
+    var check = UUID.randomUUID();
+    var body = Map.of("assessmentId", r.get("id"), "findingId", finding);
+    s.db
+        .sql(
+            "INSERT INTO correction_evidence(check_id,owner_id,state,body) VALUES(:id,'alice','APPLIED',CAST(:body AS jsonb))")
+        .param("id", check)
+        .param("body", s.json(body))
+        .update();
+    s.db
+        .sql(
+            "INSERT INTO transfer_request(id,owner_id,mistake_id,check_id,source_attempt_id,source_content_hash,due_at) SELECT :id,'alice',id,:check,:attempt,'writing',now() FROM mistake")
+        .param("id", UUID.randomUUID())
+        .param("check", check)
+        .param("attempt", UUID.fromString(r.get("attempt_id").toString()))
+        .update();
+    projection.mistakeId("alice", "writing.task2", "task_response");
+    repair.repair();
+    long transitions = count("mistake_transition");
+    repair.repair();
+    assertEquals(transitions, count("mistake_transition"));
+    assertEquals(
+        2,
+        s.db
+            .sql("SELECT count(*) FROM mistake_evidence WHERE mistake_id=:old")
+            .param("old", original)
+            .query(Integer.class)
+            .single());
+    UUID target =
+        s.db
+            .sql("SELECT id FROM mistake WHERE pattern_key='task_response'")
+            .query(UUID.class)
+            .single();
+    mvc.perform(get("/api/v1/profile/mistakes/" + target).with(learner("alice")))
+        .andExpect(jsonPath("$.evidence.length()").value(1))
+        .andExpect(jsonPath("$.evidence[0].findingId").value(finding.toString()));
+    assertEquals(2, count("mistake_evidence"));
+    assertEquals(1, count("processed_events"));
+    assertEquals(1, count("transfer_request"));
+    assertEquals(
+        "task_response",
+        s.db
+            .sql(
+                "SELECT pattern_key FROM mistake JOIN transfer_request t ON mistake.id=t.mistake_id WHERE state='REPAIRING'")
+            .query(String.class)
+            .single());
+    assertEquals(
+        "DETECTED",
+        s.db
+            .sql("SELECT state FROM mistake WHERE pattern_key='lexical_resource'")
+            .query(String.class)
+            .single());
+    assertEquals(
+        "WITHDRAWN",
+        s.db
+            .sql("SELECT state FROM mistake WHERE pattern_key='unclassified'")
+            .query(String.class)
+            .single());
+    mvc.perform(get("/api/v1/profile/mistakes").with(learner("bob")))
+        .andExpect(jsonPath("$.items.length()").value(0));
+  }
+
   @Test
   void replayConcurrentAndMultipleSpansCountDistinctAttemptsOnly() throws Exception {
     var r =
