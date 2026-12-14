@@ -1,5 +1,14 @@
 # BandUp implementation status
 
+Owner follow-up 14/12/2026 — IN_REVIEW on `writing-bulk-publish`: Writing multi-selection with
+up to 20 saved drafts, full fresh previews and explicit content/display confirmations. Reuse
+single-item publication endpoints sequentially; stop on the first unconfirmed result, show per-item
+outcomes and require saved-state inspection before another attempt. FE checks PASS: 47 API +
+7 Admin + 4 legacy tests, format/TypeScript/envDir:false build, responsive solo-practice and
+Admin-style Chrome fixtures. BE runtime/API/schema unchanged; all 32 migration files unchanged.
+See SOLO-ADMIN-HANDOFF and multiSelectionFollowUp in verification-solo-admin.json. No owner-stack
+launch, live publication, paid call or merge/deployment by this task.
+
 Follow-up 11/12/2026: solo-admin BE25 and FE34 are merged. Owner approved removing typed Writing
 publication reasons. Paired `writing-publish-confirmation` branches retain both acknowledgements
 and generate confirmation evidence server-side; existing audit actor/time and version/hash

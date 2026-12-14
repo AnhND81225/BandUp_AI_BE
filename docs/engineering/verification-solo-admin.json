@@ -163,5 +163,49 @@
       }
     ],
     "behavior": "No typed publication reason. Existing audit/review columns retain actual actor/time and server-generated confirmation flags/version/hash. Bounded legacy reason input accepted but ignored as evidence. No new migration, historical audit rewrite or owner-stack update."
+  },
+  "multiSelectionFollowUp": {
+    "date": "2026-12-14",
+    "branch": "writing-bulk-publish",
+    "base": {
+      "backend": "4a8cd09",
+      "frontend": "ef8eaf0"
+    },
+    "results": {
+      "frontendApiTests": 47,
+      "frontendAdminTests": 7,
+      "frontendLegacyTests": 4,
+      "existingMigrationsUnchanged": 32
+    },
+    "commands": [
+      {
+        "cwd": "FE",
+        "command": "npm run format:check && npm run lint && npm run test:api",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "npm run test:admin && npm run test:legacy",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node --input-type=module -e 'import { build } from \"vite\"; await build({envDir:false});'",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/solo-practice-ui.mjs",
+        "result": "PASS; 390/768/1440; single/bulk, 20-item bound, changed selection/state, partial confirmation, response lost after commit, no replay"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/admin-style-ui.mjs",
+        "result": "PASS; 320/390/768/1440"
+      }
+    ],
+    "runtimeBackendChange": false,
+    "noNewDependenciesOrMigrations": true,
+    "notes": "Existing per-item publish APIs remain authoritative. Sequential requests stop on first unconfirmed result. Both acknowledgements apply to freshly displayed saved versions. No owner-stack/data/provider/env access or merge/deployment; BE changes are documentation only."
   }
 }

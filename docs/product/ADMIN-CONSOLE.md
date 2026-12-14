@@ -11,7 +11,11 @@ Content has two separate inputs: Documents for AI uploads supporting RAG context
 Writing practice imports task packs. Download the ten-prompt starter JSON, select it,
 preview prompts, import drafts, then open each saved draft and explicitly confirm content,
 permitted display before publication. Audit evidence is recorded automatically. No second human account is required for
-this owner-confirmed practice. Published owner practice retains Retire revision under
+this owner-confirmed practice. Select individual saved drafts or select all (up to 20), review
+the full saved prompts, acknowledge both checks for the displayed set, then publish the selection.
+Requests run sequentially and stop at the first unconfirmed result; per-item results distinguish
+confirmed publication, unknown/failure and items not attempted. Changing selection resets the
+preview and acknowledgements. Reopen saved state before a new attempt. Published owner practice retains Retire revision under
 Advanced content workflows. Learning Hub labels it Owner-confirmed practice. A successful
 RAG upload never creates a Writing task. Quotas, operational audit, ownership and independently
 reviewed measurement/calibration gates remain unchanged.
