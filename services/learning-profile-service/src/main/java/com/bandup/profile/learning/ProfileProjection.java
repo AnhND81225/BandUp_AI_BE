@@ -92,24 +92,7 @@ public class ProfileProjection {
           for (var f : e.path("feedback").path("findings")) {
             String skill = AdaptiveRules.skill(f), pattern = AdaptiveRules.pattern(f);
             if (skill.isBlank() || skill.length() > 80) continue;
-            UUID proposed = UUID.randomUUID();
-            s.db
-                .sql(
-                    "INSERT INTO mistake(id,owner_id,skill_id,pattern_key,state,body) VALUES(:id,:owner,:skill,:pattern,'DETECTED','{}') ON CONFLICT(owner_id,skill_id,pattern_key) DO NOTHING")
-                .param("id", proposed)
-                .param("owner", owner)
-                .param("skill", skill)
-                .param("pattern", pattern)
-                .update();
-            UUID mistake =
-                s.db
-                    .sql(
-                        "SELECT id FROM mistake WHERE owner_id=:owner AND skill_id=:skill AND pattern_key=:pattern")
-                    .param("owner", owner)
-                    .param("skill", skill)
-                    .param("pattern", pattern)
-                    .query(UUID.class)
-                    .single();
+            UUID mistake = mistakeId(owner, skill, pattern);
             s.db
                 .sql(
                     "INSERT INTO mistake_evidence VALUES(:mistake,:evaluation,:finding,CAST(:body AS jsonb)) ON CONFLICT DO NOTHING")
@@ -124,6 +107,26 @@ public class ProfileProjection {
           checkpoint(owner, eventId, null);
           return true;
         }));
+  }
+
+  UUID mistakeId(String owner, String skill, String pattern) {
+    UUID proposed = UUID.randomUUID();
+    s.db
+        .sql(
+            "INSERT INTO mistake(id,owner_id,skill_id,pattern_key,state,body) VALUES(:id,:owner,:skill,:pattern,'DETECTED','{}') ON CONFLICT(owner_id,skill_id,pattern_key) DO NOTHING")
+        .param("id", proposed)
+        .param("owner", owner)
+        .param("skill", skill)
+        .param("pattern", pattern)
+        .update();
+    return s.db
+        .sql(
+            "SELECT id FROM mistake WHERE owner_id=:owner AND skill_id=:skill AND pattern_key=:pattern")
+        .param("owner", owner)
+        .param("skill", skill)
+        .param("pattern", pattern)
+        .query(UUID.class)
+        .single();
   }
 
   public boolean correction(Map<String, Object> event, Map<String, Object> check) {
@@ -166,7 +169,7 @@ public class ProfileProjection {
       var step = s.json.valueToTree(receipt.get("body"));
       var m =
           s.rows(
-              "SELECT jsonb_build_object('id',m.id,'hash',e.body->'context'->>'contentHash')::text FROM mistake m JOIN mistake_evidence f ON f.mistake_id=m.id JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE m.owner_id=:owner AND e.evaluation_id=:assessment AND f.finding_id=:finding AND e.attempt_id=:attempt",
+              "SELECT jsonb_build_object('id',m.id,'hash',e.body->'context'->>'contentHash')::text FROM mistake m JOIN grouped_mistake_evidence f ON f.mistake_id=m.id JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE m.owner_id=:owner AND e.evaluation_id=:assessment AND f.finding_id=:finding AND e.attempt_id=:attempt",
               Map.of(
                   "owner",
                   owner,
@@ -255,6 +258,10 @@ public class ProfileProjection {
   // ponytail: recompute owned history on supersession; use incremental aggregates only when
   // measured learner-history latency requires them.
   void recompute(String owner) {
+    recompute(owner, Set.of());
+  }
+
+  void recompute(String owner, Set<UUID> repairIds) {
     var p = policy();
     ZoneId zone =
         ZoneId.of(
@@ -281,11 +288,12 @@ public class ProfileProjection {
             Map.of("owner", owner));
     for (var mistake : mistakes) {
       UUID id = UUID.fromString(mistake.get("id").toString());
+      if (!repairIds.isEmpty() && !repairIds.contains(id)) continue;
       String skill = mistake.get("skill_id").toString(),
           pattern = mistake.get("pattern_key").toString();
       var occurrences =
           s.rows(
-              "SELECT jsonb_build_object('evaluationId',e.evaluation_id,'attemptId',e.attempt_id,'findingId',f.finding_id,'finding',f.body,'context',e.body->'context','measurement',e.body->>'measurement')::text FROM mistake_evidence f JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE f.mistake_id=:id ORDER BY e.body->'context'->>'submittedAt',f.finding_id",
+              "SELECT jsonb_build_object('evaluationId',e.evaluation_id,'attemptId',e.attempt_id,'findingId',f.finding_id,'finding',f.body,'context',e.body->'context','measurement',e.body->>'measurement')::text FROM grouped_mistake_evidence f JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.active WHERE f.mistake_id=:id ORDER BY e.body->'context'->>'submittedAt',f.finding_id",
               Map.of("id", id));
       var independent = new HashSet<String>();
       var failedHashes = new HashSet<String>();
@@ -402,6 +410,7 @@ public class ProfileProjection {
             .param("reason", body.get("reasonCode"))
             .update();
     }
+    if (!repairIds.isEmpty()) return;
     var groups = new TreeMap<String, List<AdaptiveRules.Trial>>();
     for (var t : trials)
       groups.computeIfAbsent(t.skill() + ":" + t.comparison(), k -> new ArrayList<>()).add(t);

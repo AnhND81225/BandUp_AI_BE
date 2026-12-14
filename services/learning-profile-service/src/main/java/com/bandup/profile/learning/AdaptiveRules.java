@@ -36,7 +36,19 @@ final class AdaptiveRules {
             .path("patternKey")
             .asString(finding.path("category").asString())
             .toLowerCase(Locale.ROOT);
-    return value.matches("[a-z0-9_.-]{1,80}") ? value : "unclassified";
+    if (value.matches("[a-z0-9_.-]{1,80}") && !value.equals("unclassified")) return value;
+    if (finding.hasNonNull("patternKey")
+        || !Set.of("writing.task1", "writing.task2").contains(finding.path("skillId").asString("")))
+      return "unclassified";
+    // AI categories can be prose. Only use a known rubric criterion as a fallback.
+    return switch (finding.path("criterion").asString("")) {
+      case "TASK_RESPONSE" -> "task_response";
+      case "TASK_ACHIEVEMENT" -> "task_achievement";
+      case "COHERENCE_COHESION" -> "coherence_cohesion";
+      case "LEXICAL_RESOURCE" -> "lexical_resource";
+      case "GRAMMATICAL_RANGE_ACCURACY" -> "grammatical_range_accuracy";
+      default -> "unclassified";
+    };
   }
 
   static List<Trial> trials(List<JsonNode> evidence) {
