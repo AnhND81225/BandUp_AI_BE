@@ -111,6 +111,12 @@ class PracticeAiController {
             "SELECT to_jsonb(s)::text FROM session_step_attempt s WHERE id=:id AND owner_id=:owner",
             Map.of("id", id, "owner", jwt.getSubject()));
     var job = call(jwt, "GET", "/api/v1/ai/jobs/" + step.get("ai_job_id"), null, null);
+    if (!step.get("ai_job_id").equals(job.get("id"))
+        || !step.get("attempt_id").equals(job.get("attemptId"))
+        || !"REVISION".equals(job.get("feature"))) {
+      throw error(
+          502, "SERVICE_TEMPORARILY_UNAVAILABLE", "Unable to verify the correction result.");
+    }
     String state = job.get("state").toString();
     if (Set.of("COMPLETED", "FAILED", "REVIEW_NEEDED", "CANCELLED").contains(state))
       tx.executeWithoutResult(status -> {
@@ -161,7 +167,18 @@ class PracticeAiController {
         }
       });
     return Map.of(
-        "id", id, "aiJobId", step.get("ai_job_id"), "state", state, "job", job, "assisted", true);
+        "id",
+        id,
+        "revision",
+        step.get("revision_text"),
+        "aiJobId",
+        step.get("ai_job_id"),
+        "state",
+        state,
+        "job",
+        job,
+        "assisted",
+        true);
   }
 
   record Speaking(@NotNull UUID contextAttemptId) {}
