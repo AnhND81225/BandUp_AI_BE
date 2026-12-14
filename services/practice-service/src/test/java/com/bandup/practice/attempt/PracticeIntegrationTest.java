@@ -1,10 +1,15 @@
 package com.bandup.practice.attempt;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.bandup.practice.client.AiClient;
 import com.bandup.practice.client.ContentClient;
 import com.bandup.practice.config.StagingSafety;
 import com.bandup.practice.exception.PracticeProblem;
@@ -55,6 +60,7 @@ class PracticeIntegrationTest {
   @Autowired OutboxRelay relay;
   @Autowired org.springframework.transaction.PlatformTransactionManager manager;
   @MockitoBean ContentClient content;
+  @MockitoBean AiClient ai;
   final UUID contentId = UUID.randomUUID(), versionId = UUID.randomUUID();
 
   private RequestPostProcessor learner(String subject) {
@@ -141,6 +147,89 @@ class PracticeIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString());
+  }
+
+  @Test
+  void correctionResultsStayBoundToEachSubmittedRevision() throws Exception {
+    var attempt = start("alice");
+    var attemptId = attempt.get("id").toString();
+    save(attemptId, "A saved response", 0, "alice", 200);
+    postJson("/attempts/" + attemptId + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    var session = attempt.get("sessionId");
+    var finding = UUID.randomUUID();
+    var assessment = UUID.randomUUID();
+    var job1 = UUID.randomUUID().toString();
+    var job2 = UUID.randomUUID().toString();
+    when(ai.call(any(), eq("POST"), eq("/api/v1/ai/revision-checks"), any(), any()))
+        .thenReturn(Map.of("id", job1))
+        .thenReturn(Map.of("id", job2));
+    var revisions = List.of("Many students go.\n", "Many students goes.");
+    var ids = new ArrayList<String>();
+    for (var revision : revisions) {
+      var response =
+          postJson(
+              "/sessions/" + session + "/steps/" + finding + "/check",
+              Map.of(
+                  "attemptId",
+                  attemptId,
+                  "assessmentId",
+                  assessment,
+                  "findingId",
+                  finding,
+                  "revision",
+                  revision),
+              "alice",
+              202);
+      ids.add(response.get("id").toString());
+    }
+    var base = "/api/v1/practice/step-checks/";
+    mvc.perform(get(base + ids.get(0)).with(learner("bob"))).andExpect(status().isNotFound());
+    Map<String, Object> passed =
+        Map.of(
+            "id",
+            job1,
+            "attemptId",
+            attemptId,
+            "feature",
+            "REVISION",
+            "state",
+            "COMPLETED",
+            "result",
+            Map.of("passed", true));
+    var failed = new HashMap<>(passed);
+    failed.put("id", job2);
+    failed.put("result", Map.of("passed", false));
+    var otherAttempt = new HashMap<>(failed);
+    otherAttempt.put("attemptId", UUID.randomUUID().toString());
+    var otherFeature = new HashMap<>(failed);
+    otherFeature.put("feature", "COACH");
+    when(ai.call(any(), eq("GET"), eq("/api/v1/ai/jobs/" + job2), isNull(), isNull()))
+        .thenReturn(passed)
+        .thenReturn(otherAttempt)
+        .thenReturn(otherFeature)
+        .thenReturn(failed);
+    for (int mismatch = 0; mismatch < 3; mismatch++) {
+      mvc.perform(get(base + ids.get(1)).with(learner("alice"))).andExpect(status().isBadGateway());
+    }
+    assertEquals(
+        "QUEUED",
+        db.sql("SELECT state FROM session_step_attempt WHERE id=:id")
+            .param("id", UUID.fromString(ids.get(1)))
+            .query(String.class)
+            .single());
+    when(ai.call(any(), eq("GET"), eq("/api/v1/ai/jobs/" + job1), isNull(), isNull()))
+        .thenReturn(passed);
+    for (int i : List.of(1, 0, 0)) {
+      mvc.perform(get(base + ids.get(i)).with(learner("alice")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.revision").value(revisions.get(i)))
+          .andExpect(jsonPath("$.job.result.passed").value(i == 0));
+    }
+    assertEquals(
+        1,
+        db.sql("SELECT count(*) FROM outbox_event WHERE event_type LIKE 'correction.completed:%'")
+            .query(Integer.class)
+            .single());
   }
 
   @Test

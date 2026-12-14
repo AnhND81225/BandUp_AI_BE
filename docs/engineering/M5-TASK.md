@@ -11,3 +11,9 @@ Paid execution defaults disabled. Runtime key is only required for opt-in OpenAI
 Migrations: new Assessment/AI DBs and additive Practice/Content versions; preserve prior checksums. Keep PostgreSQL17.12 Alpine/volume layout while building pinned pgvector extension, admin installs extension in content_db only. Rehearse backup/restore with disposable prior-version data. Existing deployments use explicit additive DB/client/grant provisioning and reviewed backout; no live changes here.
 
 Acceptance: Java21 clean verify with real PG/pgvector/Kafka; event duplicate/crash recovery, ownership/service identities, rubric/evidence/schema negatives, RAG revoked/no-context/wrong-model/injection, atomic concurrent quota and unknown usage, retry/cancel/lease; typed FE tests and actual browser end-to-end fake-provider flow. Contract lint/security scans, exact-head CI and paired PR handoff. Report actual latency/usage for test environment separately from paid/provider quality. No invented human gold or calibration.
+
+## Correction result binding · 14 December 2026
+
+An owned GET /api/v1/practice/step-checks/{id} returns revision as the exact text submitted for that check. Practice verifies the returned AI job ID, attempt ID and REVISION feature before returning a result or recording completion. A mismatched job returns HTTP 502 without changing the step or publishing an event.
+
+Display the check only while the editor matches its submitted text exactly. A different local draft survives reload and is marked unchecked. Restoring the checked text can show its result again without another submission. The check remains assisted practice.

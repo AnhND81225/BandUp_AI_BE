@@ -996,6 +996,7 @@
                   "additionalProperties": false,
                   "required": [
                     "id",
+                    "revision",
                     "aiJobId",
                     "state",
                     "job",
@@ -1005,6 +1006,10 @@
                     "id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "description": "Exact correction text submitted for this check."
                     },
                     "aiJobId": {
                       "type": "string",

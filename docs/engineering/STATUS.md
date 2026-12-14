@@ -143,3 +143,9 @@ Docker/Chrome operations and Speaking rehearsal. The original failure did not re
 its root cause remains unconfirmed, and no privacy/authentication guard was weakened.
 Local20 Python checks, secret-boundary check, Node syntax and diff checks passed.
 Final PR check status belongs to its current head; no env access, paid calls or merge/deploy.
+
+## 14 December 2026 · Correction results and edited drafts
+
+Paired with [FE PR 43](https://github.com/AnhND81225/BandUp_AI_FE/pull/43) on fix-correction-revision. Practice reads the stored correction text and verifies AI job binding. No schema or event changes. The frontend supports older responses using the known submitted text for the check ID.
+
+Local verification with Java 21 and isolated containers passed all 28 Practice tests using ./mvnw -o -B -pl services/practice-service spotless:apply test. Coverage includes separate submissions, mismatched job/attempt/feature, ownership and repeat reads. The Practice OpenAPI JSON parsed successfully. FE 9e80a2a passed lint, format, Vite build with envDir disabled, 58 API/admin/legacy tests and settings-ui.mjs --all-routes. Local Chrome at 390 and 1280 px verified that edits and reload hide the previous result and restoring the original text shows it without a new POST. Browser HTTP responses and AI jobs were simulated. No live provider or owner stack.
