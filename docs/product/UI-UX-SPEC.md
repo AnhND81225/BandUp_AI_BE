@@ -106,3 +106,9 @@ flowchart TD
 ```
 
 Core states: loading, first-use/empty, offline, incomplete, processing, retryable failure, permission denied, low-confidence feedback, stale plan, archived content. Include accessible inline validation, skeletons and descriptive retry. Design a real prototype before coding final UI; verify with user tests.
+
+## Writing feedback readability
+
+Show the summary and next action first. Keep band availability visible and disclose uncertainty on demand. Let learners select one criterion to compare the assessment with improvement guidance.
+
+Preserve the submitted essay and its paragraph breaks. A highlighted passage opens its comment, and “Show in essay” returns focus to that passage. Previous and next controls must reach all comments, including overlapping evidence. Switching comments keeps each correction draft for the current review. On wide screens, keep the comment alongside the essay without stretching the shorter panel. Stack them on narrow screens. Keep hints and cited sources accessible through keyboard-operable disclosures.

@@ -1,5 +1,11 @@
 # BandUp implementation status
 
+## 14 December 2026 · Writing feedback readability in review
+
+[FE PR 42](https://github.com/AnhND81225/BandUp_AI_FE/pull/42) adds criterion selection, passage-linked comments and draft retention across comment switches. Backend behavior and citation selection are unchanged.
+
+Local FE checks passed with synthetic data at 5d2eb93. TypeScript, Prettier, an isolated Vite build with envDir disabled, 58 API/admin/legacy tests and the all-routes browser suite passed. The suite covers 18 routes at six widths from 320 to 1680 px and seven Admin tabs. At 390 px it checks keyboard navigation, draft retention and source expansion. No paid provider call or owner-stack run.
+
 ## 14 December 2026 · Workspace redesign in review
 
 [FE PR 38](https://github.com/AnhND81225/BandUp_AI_FE/pull/38) on `ui-redesign` builds on merged FE37.
