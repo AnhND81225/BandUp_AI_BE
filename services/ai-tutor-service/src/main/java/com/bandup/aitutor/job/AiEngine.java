@@ -414,6 +414,12 @@ public class AiEngine {
             + " Return exactly "
             + rubric.size()
             + " supplied criteria. Quotes in findings must match UTF-16 offsets in essay. Cite only selected chunk/version IDs with exact source excerpts. A correction check is assisted, never mastery. For text-only speaking do not claim WPM or audio analysis. Scores remain null until a qualified benchmark is accepted.";
+    if (feature.equals("ASSESSMENT"))
+      instructions +=
+          " For each finding copy skillId exactly from the input and criterion exactly from rubric."
+              + " Quote a unique verbatim passage of essay, preserving whitespace, spelling and punctuation."
+              + " Use zero-based UTF-16 start inclusive and end exclusive in the decoded essay."
+              + " Include explanation, hint1, hint2, category and confidence between 0 and 1.";
     String data = s.json(input);
     var reservation =
         ledger.reserve(
@@ -445,6 +451,8 @@ public class AiEngine {
       if (revisionText.equals(snapshot.get("text").toString().trim()))
         throw new ProviderFailure("AI_EVIDENCE_INVALID", answer.usage());
     }
+    if (feature.equals("ASSESSMENT"))
+      resolveWritingOffsets(answer.body(), snapshot.get("text").toString());
     var result = validate(answer.body(), snapshot, rubric, selected);
     verify(retrieval.get("retrievalId"), result.get("citations"));
     result.put("learnerContextNotice", contextNotice);
@@ -572,6 +580,25 @@ public class AiEngine {
     return value;
   }
 
+  // Resolve only provider coordinates. Never edit a quote or guess among repeated passages.
+  private static void resolveWritingOffsets(Feedback body, String essay) {
+    if (body == null || body.findings == null || body.findings.size() > 30) return;
+    for (var finding : body.findings) {
+      if (finding == null
+          || blank(finding.quote)
+          || finding.start < 0
+          || finding.end <= finding.start
+          || finding.end > essay.length()) continue;
+      String quote = finding.quote;
+      if (finding.end - finding.start == quote.length() && essay.startsWith(quote, finding.start))
+        continue;
+      int start = essay.indexOf(quote);
+      if (start < 0 || essay.indexOf(quote, start + 1) >= 0) continue;
+      finding.start = start;
+      finding.end = start + quote.length();
+    }
+  }
+
   static Map<String, Object> validate(
       Feedback body,
       Map<String, Object> snapshot,
@@ -607,19 +634,26 @@ public class AiEngine {
     String essay = snapshot.get("text").toString();
     var findings = new ArrayList<Map<String, Object>>();
     for (var f : body.findings) {
-      if (!rubric.contains(f.criterion)
-          || !snapshot.get("skillId").equals(f.skillId)
+      if (f == null
+          || f.criterion == null
+          || !rubric.contains(f.criterion)
+          || !snapshot.get("skillId").equals(f.skillId)) throw invalidEvidence("rubric_or_skill");
+      if (f.quote == null
+          || f.quote.isBlank()
           || f.start < 0
           || f.end <= f.start
           || f.end > essay.length()
           || !essay.substring(f.start, f.end).equals(f.quote)
-          || blank(f.explanation)
+          || Character.isLowSurrogate(f.quote.charAt(0))
+          || Character.isHighSurrogate(f.quote.charAt(f.quote.length() - 1)))
+        throw invalidEvidence("quote_or_span");
+      if (blank(f.explanation)
           || blank(f.hint1)
           || blank(f.hint2)
           || !Double.isFinite(f.confidence)
           || f.confidence < 0
           || f.confidence > 1
-          || blank(f.category)) throw new ProviderFailure("AI_EVIDENCE_INVALID", null);
+          || blank(f.category)) throw invalidEvidence("finding_details");
       var value = new LinkedHashMap<String, Object>();
       value.put("id", UUID.randomUUID());
       value.put("criterion", f.criterion);
@@ -668,6 +702,12 @@ public class AiEngine {
     result.put("citations", citations);
     result.put("groundingStatus", "GROUNDED");
     return result;
+  }
+
+  private static ProviderFailure invalidEvidence(String reason) {
+    org.slf4j.LoggerFactory.getLogger(AiEngine.class)
+        .warn("AI evidence rejected: reason={}", reason);
+    return new ProviderFailure("AI_EVIDENCE_INVALID", null);
   }
 
   private static boolean blank(String value) {
