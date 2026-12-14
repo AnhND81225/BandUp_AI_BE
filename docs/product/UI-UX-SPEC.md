@@ -2,6 +2,17 @@
 
 Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
 
+## Owner presentation follow-up — 14/12/2026
+
+Across the production FE, navigation/download links use the shared rounded button treatment
+and no underline. Preserve href, native download, new-tab behavior, keyboard focus and skip
+navigation. Label task types as Writing Task 1/2 and render statuses with readable text plus
+semantic colour: draft blue; pending/review/unconfirmed amber; running/indexing violet;
+published/completed green; failed/revoked red; retired/cancelled/unassessed/unknown grey.
+Text contrast is at least4.5:1 and colour never carries meaning alone. Unknown data is not
+promoted to success. API enums, option values, state checks, IDs, audit and raw diagnostic
+receipts remain unchanged. No new service, dependency, data migration or business milestone.
+
 ## UI/UX direction
 
 ### Design principles

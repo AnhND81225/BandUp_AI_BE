@@ -11,6 +11,18 @@ existing columns. Optional legacy reason input is bounded and ignored as evidenc
 old-client compatibility. No new migration or historical audit rewrite is needed. This follow-up
 still stops before merge/deployment or live owner-stack operations.
 
+Owner follow-up 14/12/2026: owner requested selecting multiple Writing drafts together. The
+`writing-bulk-publish` FE change reuses existing publication endpoints; this BE branch updates
+scope/spec/status/evidence only. BE26/main4a8cd09 and FE35/main ef8eaf0 are merged baselines.
+Select drafts (up to 20), Review selected, inspect all saved prompts and acknowledge both
+checks for the displayed set before publication. Selection/preview changes reset confirmations.
+Each write keeps its own authorization, expected version, idempotency and audit receipt.
+Stop on the first unconfirmed result and distinguish Published / Not confirmed / Not attempted;
+refresh saved state before retrying remaining drafts. Published/retired rows are not selectable.
+There is no new batch API, all-or-nothing transaction, migration or automatic write replay.
+Local FE checks: 58 tests plus responsive practice/Admin Chrome suites pass. No backend Java
+rerun is claimed for this documentation-only change. Existing 32 migration bytes remain unchanged.
+
 ## Delivered behavior
 
 - Admin/Learner account presentation, backed by additive client composite `bandup-admin.ADMIN`.
