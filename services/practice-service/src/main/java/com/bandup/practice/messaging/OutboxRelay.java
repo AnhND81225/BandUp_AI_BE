@@ -92,9 +92,11 @@ public class OutboxRelay implements AutoCloseable {
               new ProducerRecord<>(
                   body.path("type").asString().equals("correction.completed")
                       ? "bandup.practice.corrections.v1"
-                      : body.path("schemaVersion").asInt() == 2
-                          ? "bandup.practice.events.v2"
-                          : TOPIC,
+                      : body.path("schemaVersion").asInt() == 3
+                          ? "bandup.practice.events.v3"
+                          : body.path("schemaVersion").asInt() == 2
+                              ? "bandup.practice.events.v2"
+                              : TOPIC,
                   body.get("ownerId").asString(),
                   envelope))
           .get(10, TimeUnit.SECONDS);

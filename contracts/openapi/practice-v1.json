@@ -2307,7 +2307,8 @@
               "WRITING_TASK_1",
               "WRITING_TASK_2",
               "DIAGNOSTIC",
-              "TRANSFER"
+              "TRANSFER",
+              "READING"
             ]
           },
           "content": {
@@ -2447,7 +2448,8 @@
               "WRITING_TASK_1",
               "WRITING_TASK_2",
               "DIAGNOSTIC",
-              "TRANSFER"
+              "TRANSFER",
+              "READING"
             ]
           },
           "title": {

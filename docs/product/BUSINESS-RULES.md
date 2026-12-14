@@ -227,6 +227,8 @@ Proposed states UNASSESSED → LEARNING → DEVELOPING → MASTERED; REVIEW_DUE 
 | BR-RD-01 | Reading start | Versioned reviewed passage/questions; answer key withheld, answers initially blank. |
 | BR-RD-02 | Reading submit | Grade exact key or reviewed normalization policy; explanations point to actual passage evidence. |
 | BR-RD-03 | Vocabulary click/save | Persist idempotently by user+lemma+sense+language; preserve source context. |
+| BR-RD-04 | Independent Reading review | Mark unanswered choices as skipped with no credit. Reveal reviewed explanations and unique passage quotes for paraphrases or distractors only after submission. No band or mastery credit. |
+| BR-RD-05 | Basic Vocabulary | Resolve an index in the owner’s completed Reading glossary on the server. Keep the first saved context, include cards in account export and deletion, and end manual review at the last card. Scheduling belongs to M10e. |
 | BR-LST-01 | Listening task | Licensed/original audio and timed transcript; transcript reveal controlled by mode. |
 | BR-LST-02 | Dictation/quiz submit | Grade by approved normalization and rubric; distinguish missing answer vs inaccurate answer. |
 | BR-LST-03 | Shadowing | Require real recording/consent; never imply recording/scoring from visual toggle alone. |

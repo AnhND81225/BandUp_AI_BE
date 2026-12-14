@@ -27,7 +27,8 @@ public class PublishedCatalog {
         || limit > 50
         || !Set.of("Academic", "General Training").contains(track)
         || type != null
-            && !Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER").contains(type))
+            && !Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER", "READING")
+                .contains(type))
       throw problem(422, "VALIDATION_FAILED", "Check the catalog filters.");
     var params = new HashMap<String, Object>();
     params.put("limit", limit + 1);
@@ -88,8 +89,10 @@ public class PublishedCatalog {
     String fingerprint =
         hash(
             parts.isEmpty() ? normalize(body.path("prompt").asString()) : String.join("\n", parts));
+    if ("READING".equals(item.get("type")))
+      fingerprint = hash(body.path("prompt").asString() + "\n" + fingerprint);
     item.put("taskFingerprint", fingerprint);
-    if (Set.of("DIAGNOSTIC", "TRANSFER").contains(item.get("type")))
+    if (Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(item.get("type")))
       item.put("contentHash", fingerprint);
     return item;
   }
@@ -104,7 +107,7 @@ public class PublishedCatalog {
       'type',v.type,'track',v.track,'language',v.language,'skillId',v.skill_id,'objective',v.objective,
       'prompt',v.body->>'prompt','minutes',v.body->'minutes','minWords',v.body->'minWords',
       'difficulty',v.difficulty,'approvalPolicy',v.approval_policy,'policyVersion',v.body->>'policyVersion','prerequisites',COALESCE(v.body->'prerequisites','[]'::jsonb),'writingTask',v.body->'writingTask',
-      'questions',(SELECT jsonb_agg(q-'answer'-'explanation' ORDER BY q->>'id') FROM jsonb_array_elements(COALESCE(v.body->'questions','[]'::jsonb)) q),
+      'questions',(SELECT jsonb_agg(CASE WHEN v.type='READING' THEN q-'answer'-'explanation'-'patternKey'-'critical' ELSE q-'answer'-'explanation' END ORDER BY q->>'id') FROM jsonb_array_elements(COALESCE(v.body->'questions','[]'::jsonb)) q),
       'source',jsonb_build_object('id',s.id,'label',s.title,'attribution',s.attribution),'contentHash',v.content_hash)::text
     FROM content_item i JOIN content_version v ON v.id=i.active_version_id JOIN source s ON s.id=v.source_id
     """;

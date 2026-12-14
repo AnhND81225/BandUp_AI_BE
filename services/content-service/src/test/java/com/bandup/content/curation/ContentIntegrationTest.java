@@ -191,6 +191,10 @@ class ContentIntegrationTest {
 
   private Map<String, Object> publish(Map<String, Object> src) throws Exception {
     var row = postJson("/api/v1/admin/content/items", draft(src.get("id"), null), author(), 200);
+    return publishVersion(row);
+  }
+
+  private Map<String, Object> publishVersion(Map<String, Object> row) throws Exception {
     String path = versionPath(row);
     postJson(
         path + "/submit",
@@ -791,7 +795,7 @@ class ContentIntegrationTest {
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
             .load();
     assertEquals(0, f.migrate().migrationsExecuted);
-    assertEquals(9L, db.sql("SELECT count(*) FROM skill").query(Long.class).single());
+    assertEquals(10L, db.sql("SELECT count(*) FROM skill").query(Long.class).single());
   }
 
   @Test
@@ -1250,5 +1254,83 @@ class ContentIntegrationTest {
         200);
     mvc.perform(get("/internal/content/bank/" + row.get("versionId") + "/key").with(grader))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void readingRequiresPassageEvidenceAndConcealsReviewUntilGrading() throws Exception {
+    var bank = new LinkedHashMap<String, Object>();
+    bank.put("sourceId", source(true).get("id"));
+    bank.put("reviewerId", "reviewer");
+    bank.put("type", "READING");
+    bank.put("title", "Synthetic reading");
+    bank.put("skillId", "reading");
+    bank.put("track", "Academic");
+    bank.put("objective", "Match paraphrases");
+    bank.put("difficulty", "A2");
+    bank.put("minutes", 5);
+    bank.put("coverageReviewRef", "Test only");
+    bank.put("reviewAfterDays", 30);
+    bank.put("prerequisites", List.of());
+    bank.put(
+        "questions",
+        List.of(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "reading",
+                "patternKey",
+                "paraphrase",
+                "prompt",
+                "What opened?",
+                "choices",
+                List.of("Library", "Museum"),
+                "answer",
+                0,
+                "explanation",
+                "Synthetic explanation",
+                "critical",
+                false)));
+    String path = "/api/v1/admin/content/bank";
+    postJson(path, bank, author(), 422);
+    var reading = new HashMap<String, Object>();
+    bank.put("reading", reading);
+    reading.put("passage", "The library opened.");
+    reading.put(
+        "vocabulary",
+        List.of(
+            Map.of(
+                "lemma", "library", "sense", "book collection", "context", "The library opened.")));
+    reading.put("evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "Invented")));
+    postJson(path, bank, author(), 422);
+    reading.put(
+        "evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "The library opened.")));
+    var row = publishVersion(postJson(path, bank, author(), 200));
+    mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.prompt").value("The library opened."))
+        .andExpect(jsonPath("$.questions[0].answer").doesNotExist())
+        .andExpect(jsonPath("$.questions[0].explanation").doesNotExist())
+        .andExpect(jsonPath("$.vocabulary").doesNotExist())
+        .andExpect(jsonPath("$.evidence").doesNotExist());
+    String key = "/internal/content/bank/" + row.get("versionId") + "/key";
+    mvc.perform(get(key).with(learner())).andExpect(status().isForbidden());
+    var worker =
+        jwt()
+            .jwt(j -> j.subject("test-worker").claim("azp", "assessment-worker"))
+            .authorities(new SimpleGrantedAuthority("PERM_GRADE_BANK"));
+    var delivery =
+        parse(
+            mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    mvc.perform(get(key).with(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.contentHash").value(delivery.get("contentHash")))
+        .andExpect(jsonPath("$.body.questions[0].answer").value(0));
+    mvc.perform(get("/api/v1/content/items").param("type", "READING").with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].type").value("READING"));
   }
 }

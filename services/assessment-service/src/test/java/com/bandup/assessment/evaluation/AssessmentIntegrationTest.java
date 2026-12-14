@@ -400,8 +400,9 @@ class AssessmentIntegrationTest {
     assertEquals(2L, s.db.sql("SELECT count(*) FROM assessment_job").query(Long.class).single());
   }
 
-  @Test
-  void deterministicBankAssessmentNeedsNoAiAndPreservesUnansweredCoverage() {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void deterministicBankAssessmentNeedsNoAiAndPreservesUnansweredCoverage(boolean reading) {
     UUID version = UUID.randomUUID();
     var questions =
         List.of(
@@ -409,7 +410,7 @@ class AssessmentIntegrationTest {
                 "id",
                 "q1",
                 "skillId",
-                "grammar.agreement",
+                reading ? "reading" : "grammar.agreement",
                 "patternKey",
                 "agreement",
                 "prompt",
@@ -424,7 +425,7 @@ class AssessmentIntegrationTest {
                 "id",
                 "q2",
                 "skillId",
-                "grammar.agreement",
+                reading ? "reading" : "grammar.agreement",
                 "patternKey",
                 "agreement",
                 "prompt",
@@ -459,6 +460,7 @@ class AssessmentIntegrationTest {
             "submittedAt",
             Instant.now().toString()));
     snapshot.put("assisted", false);
+    if (reading) snapshot.put("contentType", "READING");
     when(http.get(contains("/internal/practice/attempts/"))).thenReturn(snapshot);
     when(http.get(contains("/internal/content/bank/")))
         .thenReturn(
@@ -467,12 +469,22 @@ class AssessmentIntegrationTest {
                 version.toString(),
                 "contentHash",
                 "hash",
+                "type",
+                reading ? "READING" : "DIAGNOSTIC",
                 "reviewRef",
                 UUID.randomUUID(),
                 "body",
                 Map.of(
                     "policyVersion",
                     "exact-choice-v1",
+                    "evidence",
+                    Map.of(
+                        "q1",
+                        Map.of("quote", "Synthetic", "kind", "DISTRACTOR"),
+                        "q2",
+                        Map.of("quote", "check", "kind", "PARAPHRASE")),
+                    "vocabulary",
+                    List.of(),
                     "coverageReviewRef",
                     "Test-only coverage",
                     "reviewAfterDays",
@@ -481,9 +493,10 @@ class AssessmentIntegrationTest {
                     questions)));
     var e = new HashMap<>(envelope(event));
     var payload = new HashMap<>(s.parse(s.json(e.get("payload"))));
-    payload.put("contentType", "DIAGNOSTIC");
+    payload.put("contentType", reading ? "READING" : "DIAGNOSTIC");
     payload.put("policyVersion", "exact-choice-v1");
-    e.put("schemaVersion", 2);
+    if (reading) payload.put("skillId", "reading");
+    e.put("schemaVersion", reading ? 3 : 2);
     payload.put("mode", "INDEPENDENT");
     e.put("payload", payload);
     assertTrue(consumer.accept(s.json(e), "alice"));
@@ -493,6 +506,10 @@ class AssessmentIntegrationTest {
     var f =
         s.json.readTree(
             s.db.sql("SELECT feedback::text FROM evaluation").query(String.class).single());
+    if (reading) {
+      assertEquals("Synthetic", f.path("readingReview").get(0).path("quote").asString());
+      assertEquals(0, f.path("readingReview").get(0).path("answer").asInt());
+    }
     assertEquals("PARTIAL", f.path("status").asString());
     assertEquals(1, f.path("findings").size());
     assertFalse(f.path("coverage").get(1).path("answered").asBoolean());

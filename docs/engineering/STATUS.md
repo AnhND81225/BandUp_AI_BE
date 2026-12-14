@@ -1,5 +1,14 @@
 # BandUp implementation status
 
+## 15 December 2026 · M10b Reading Studio and basic Vocabulary in review
+
+[BE PR 34](https://github.com/AnhND81225/BandUp_AI_BE/pull/34) (implementation 42970ed) and [FE PR 50](https://github.com/AnhND81225/BandUp_AI_FE/pull/50) (2028bdf) on m10b-reading.
+[Handoff](M10B-HANDOFF.md) covers the bank payload, forward migrations, Kafka v3, rollback and verification commands.
+
+- JDK 21 offline reactor passed Profile 33, Content 44, Practice 29 and Assessment 11 with zero failures, errors or skips. Spotless passed. OpenAPI validated with 25 warnings.
+- FE lint, format, isolated Vite build and 58 tests passed. Chrome passed synthetic Reading and vocabulary flows, public UI, 18 routes at six widths and seven Admin tabs on mobile and desktop.
+- Pending integrated stack verification, Kafka topic and ACLs, independently approved passages and release approval. No merge or deployment. Grammar and scheduled reviews remain planned for M10e.
+
 ## 14 December 2026 · Workspace redesign in review
 
 [FE PR 38](https://github.com/AnhND81225/BandUp_AI_FE/pull/38) on `ui-redesign` builds on merged FE37.

@@ -1,4 +1,6 @@
 # BandUp AI — Master Navigation
+15 December 2026 · The owner authorized [M10b Reading Studio and basic Vocabulary](engineering/M10B-HANDOFF.md) only. Earlier M10b holds are historical. Grammar and scheduled vocabulary reviews remain on the [M10 roadmap](milestones/M10-SKILL-EXPANSION.md).
+
 Version 4.0 | 02/12/2026 | Single entry point for coding agents.
 
 
@@ -71,7 +73,7 @@ Read only the selected milestone, required linked specs, and applicable reposito
 | merged | [M7 — Knowledge Rag](milestones/M7-KNOWLEDGE-RAG.md) | Hybrid retrieval, quality gates, ingestion & generation |
 |  | [M8 — Fe Integration](milestones/M8-FE-INTEGRATION.md) | Real-data learner flow and Admin Console |
 | merged engineering; release gates open | [M9 — Production](milestones/M9-PRODUCTION.md) | Secure observable writing pilot with restore |
-| | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Real speaking, reading, listening, exam and SRS |
+| | [M10 — Skill Expansion](milestones/M10-SKILL-EXPANSION.md) | Speaking, Reading, Vocabulary, Listening, Exam, Grammar and SRS |
 
 ## Working rules
 1. Read root AGENTS.md (merge with repository-specific instructions if already present), this index, selected milestone and linked specs.

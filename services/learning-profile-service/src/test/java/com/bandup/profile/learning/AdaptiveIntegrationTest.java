@@ -59,7 +59,7 @@ class AdaptiveIntegrationTest {
   void fixture() {
     s.db
         .sql(
-            "TRUNCATE correction_evidence,skill_achievement,learner_preference,skill_definition,assessment_evidence,mistake,skill_state,processed_events,rejected_events,projection_checkpoint,mistake_transition,transfer_request,learning_plan,plan_task,adaptive_command CASCADE")
+            "TRUNCATE vocabulary_card,correction_evidence,skill_achievement,learner_preference,skill_definition,assessment_evidence,mistake,skill_state,processed_events,rejected_events,projection_checkpoint,mistake_transition,transfer_request,learning_plan,plan_task,adaptive_command CASCADE")
         .update();
     results.clear();
     when(http.get(contains("/projection?")))
@@ -1155,5 +1155,37 @@ class AdaptiveIntegrationTest {
     assertFalse((Boolean) after.get("refreshPending"));
     assertTrue(
         ((Number) after.get("version")).longValue() > ((Number) before.get("version")).longValue());
+  }
+
+  @Test
+  void readingCardsAreOwnedAndIdempotent() throws Exception {
+    var id = UUID.randomUUID().toString();
+    var word =
+        Map.of("lemma", "Library", "sense", "a collection", "context", "The library opened.");
+    results.put(
+        id,
+        Map.of(
+            "owner_id",
+            "alice",
+            "id",
+            id,
+            "status",
+            "COMPLETED",
+            "context",
+            Map.of("contentType", "READING", "contentVersionId", UUID.randomUUID()),
+            "feedback",
+            Map.of("vocabulary", List.of(word))));
+    String url = "/api/v1/profile/vocabulary";
+    String body = s.json(Map.of("evaluationId", id, "index", 0));
+    for (boolean first : List.of(true, false))
+      mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(body))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.created").value(first));
+    mvc.perform(post(url).with(learner("bob")).contentType("application/json").content(body))
+        .andExpect(status().isNotFound());
+    mvc.perform(get(url).with(learner("bob"))).andExpect(jsonPath("$.items.length()").value(0));
+    mvc.perform(get(url).with(learner("alice")))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].lemma").value("library"));
   }
 }

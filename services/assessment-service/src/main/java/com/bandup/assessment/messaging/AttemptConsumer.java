@@ -45,7 +45,9 @@ public class AttemptConsumer implements AutoCloseable {
     consumer = new KafkaConsumer<>(p);
     metrics = new io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics(consumer);
     metrics.bindTo(registry);
-    consumer.subscribe(List.of("bandup.practice.events.v1", "bandup.practice.events.v2"));
+    consumer.subscribe(
+        List.of(
+            "bandup.practice.events.v1", "bandup.practice.events.v2", "bandup.practice.events.v3"));
   }
 
   @Scheduled(fixedDelayString = "${bandup.consumer.delay-ms:1000}")
@@ -130,16 +132,23 @@ public class AttemptConsumer implements AutoCloseable {
           || !Set.of("Academic", "General Training").contains(payload.path("track").asString()))
         throw new IllegalArgumentException();
       if (!"attempt.submitted".equals(event.get("type"))
-          || !Integer.valueOf(Set.of("DIAGNOSTIC", "TRANSFER").contains(type) ? 2 : 1)
+          || !Integer.valueOf(
+                  "READING".equals(type)
+                      ? 3
+                      : Set.of("DIAGNOSTIC", "TRANSFER").contains(type) ? 2 : 1)
               .equals(event.get("schemaVersion"))
+          || ("READING".equals(type)
+              && (!"reading".equals(payload.path("skillId").asString())
+                  || !"INDEPENDENT".equals(payload.path("mode").asString())))
           || owner.isBlank()
           || owner.length() > 255
           || !owner.equals(key)
           || revision < 1
           || !attempt.toString().equals(payload.path("attemptId").asString())
-          || !Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER").contains(type)
+          || !Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER", "READING")
+              .contains(type)
           || !Set.of("GUIDED", "INDEPENDENT").contains(payload.path("mode").asString())
-          || !(Set.of("DIAGNOSTIC", "TRANSFER").contains(type)
+          || !(Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(type)
                   ? "exact-choice-v1"
                   : "writing-practice-v1")
               .equals(payload.path("policyVersion").asString()))
@@ -164,7 +173,7 @@ public class AttemptConsumer implements AutoCloseable {
                   .update()
               == 0) return false;
           String rubric =
-              Set.of("DIAGNOSTIC", "TRANSFER").contains(type)
+              Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(type)
                   ? "exact-choice-v1"
                   : type.equals("WRITING_TASK_1") ? "writing-task1-v1" : "writing-task2-v1";
           UUID evaluation = UUID.randomUUID();
@@ -179,7 +188,9 @@ public class AttemptConsumer implements AutoCloseable {
                   .param(
                       "scorer",
                       rubric.equals("exact-choice-v1")
-                          ? "objective-exact-choice-v1"
+                          ? ("READING".equals(type)
+                              ? "reading-exact-choice-v1"
+                              : "objective-exact-choice-v1")
                           : "grounded-writing-v1")
                   .param("rubric", rubric)
                   .update();

@@ -160,7 +160,8 @@
                 "WRITING_TASK_1",
                 "WRITING_TASK_2",
                 "DIAGNOSTIC",
-                "TRANSFER"
+                "TRANSFER",
+                "READING"
               ]
             }
           },
@@ -3865,7 +3866,8 @@
               "WRITING_TASK_1",
               "WRITING_TASK_2",
               "DIAGNOSTIC",
-              "TRANSFER"
+              "TRANSFER",
+              "READING"
             ]
           },
           "track": {
@@ -3970,6 +3972,14 @@
               },
               {
                 "type": "null"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "$ref": "adaptive-v1.json#/components/schemas/ReadingQuestion"
+                }
               }
             ]
           },
