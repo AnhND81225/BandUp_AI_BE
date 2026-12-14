@@ -207,5 +207,69 @@
     "runtimeBackendChange": false,
     "noNewDependenciesOrMigrations": true,
     "notes": "Existing per-item publish APIs remain authoritative. Sequential requests stop on first unconfirmed result. Both acknowledgements apply to freshly displayed saved versions. No owner-stack/data/provider/env access or merge/deployment; BE changes are documentation only."
+  },
+  "presentationFollowUp": {
+    "date": "2026-12-14",
+    "frontendBranch": "content-status-ui",
+    "frontendBase": "17da484",
+    "backendBranch": "writing-bulk-publish",
+    "backendRuntimeChange": false,
+    "results": {
+      "frontendApi": 47,
+      "frontendAdmin": 7,
+      "frontendLegacy": 4,
+      "routes": 18,
+      "viewportWidths": [
+        1680,
+        1280,
+        1024,
+        768,
+        390,
+        320
+      ]
+    },
+    "commands": [
+      {
+        "cwd": "FE",
+        "command": "npm run format:check && npm run lint && npm run test:api && npm run test:admin && npm run test:legacy",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node --input-type=module -e 'import { build } from \"vite\"; await build({envDir:false});'",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/settings-ui.mjs --all-routes",
+        "result": "PASS; settings + all18 routes/six widths; link targets/no underlines; readable badge labels/contrast"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/solo-practice-ui.mjs",
+        "result": "PASS; real ten-prompt starter download; friendly task/state labels; single/bulk publication and recovery; neutral unknown state"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/rag-upload-ui.mjs",
+        "result": "PASS; all four upload states; rendered badge contrast"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/public-ui.mjs",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/admin-style-ui.mjs",
+        "result": "PASS"
+      },
+      {
+        "cwd": "FE",
+        "command": "node tests/journey-ui.mjs",
+        "result": "PASS"
+      }
+    ],
+    "semantics": "All rendered navigation/download anchors retain native href/download/target/rel/keyboard semantics and use shared button presentation. State/type labels are display-only; payload values, comparisons, authorization, consent, idempotency and audit unchanged. Unknown states remain neutral; diagnostic/provenance data retained. No runtime BE, dependency, migration, owner stack, env or paid provider changes."
   }
 }

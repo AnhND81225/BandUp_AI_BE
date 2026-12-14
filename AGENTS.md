@@ -1,5 +1,7 @@
 # BandUp AI agent instructions
 
+Owner UI follow-up (14/12/2026): style hyperlinks as buttons across all production FE routes and show readable enum labels with semantic status colours. FE content-status-ui contains presentation-only changes; this writing-bulk-publish branch extends open BE27 with spec/status/evidence. Preserve native navigation/download/accessibility, API values and all authorization/confirmation gates. No BE runtime/schema changes, env access, live owner data/provider calls, owner-stack launch or merge/deploy.
+
 Owner follow-up (14/12/2026): support multi-selection and publication of up to 20 owner Writing drafts per explicit batch confirmation. FE reuses existing single-item APIs and server-generated audit/version checks. Show fresh full previews, require both acknowledgements for the displayed set, stop on first unconfirmed result, and report confirmed/unconfirmed/not-attempted items without replay. `writing-bulk-publish` branches; no BE runtime/schema/API change, env access, owner-stack launch, paid calls or merge/deploy.
 
 Owner follow-up (11/12/2026): remove typed Writing publication reasons on paired `writing-publish-confirmation` branches from merged solo-admin mains. Keep both explicit acknowledgements and generate version/hash confirmation evidence on the server using existing audit/review tables. No new migration, live owner-stack operation, env access, paid call or merge/deploy.
