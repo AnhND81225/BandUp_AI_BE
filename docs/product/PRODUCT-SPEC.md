@@ -60,8 +60,8 @@ Khảo sát 50–100 người và phỏng vấn 5–10 người thuộc nhóm m�
 | Writing Studio | Writing Task 2, hints, brainstorm, active correction, revision history, rubric feedback | P0 |
 | Speaking Studio | Voice recording, transcript, follow-up, roleplay, targeted feedback | P0 |
 | Progress | Mistake DNA, skill map, evidence, gap and learning trends | P0 |
-| Knowledge Hub | Personal vocabulary, contextual dictionary, flashcards, review queue | P1 |
-| Reading Studio | Click word/sentence, paraphrase, evidence map, timed and assisted modes | P1 |
+| Knowledge Hub | Reading vocabulary and contextual flashcards (M10b), scheduled review and Grammar lessons with drills (M10e), contextual dictionary planned | P1 |
+| Reading Studio | Independent passage questions, evidence review and curated word saves (M10b), timed and assisted modes planned | P1 |
 | Listening Studio | Segment playback, transcript, distractor drills, shadowing | P1 |
 | Learning Hub | Filtered lessons, grammar playground, sentence builder, contextual practice | P1 |
 | Exam Center | Timed mock, exam readiness with uncertainty, review | P2 |

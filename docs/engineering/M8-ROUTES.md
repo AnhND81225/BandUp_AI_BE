@@ -12,11 +12,11 @@ Current implementation matrix; supersedes the historical M0 source inventory. Al
 | writing-studio | LIVE | Content exact version; Practice session/attempt/draft/submit; content-v1, practice-v1 | Task2; immutable submitted revision, explicit recovery and linked reattempt |
 | writing-task1 | LIVE | Same typed flow with WRITING_TASK_1 content | Requires reviewed Task1 stimuli; no fabricated example fallback |
 | speaking-studio | PARTIAL | Practice text speaking sessions/turns; practice-v1; AI jobs | Text only; Deepgram, microphone and pronunciation M10a |
-| reading-studio | UNAVAILABLE | No prototype data calls in production | Reviewed passages/evidence M10b |
+| reading-studio | PARTIAL | Reviewed Reading bank, independent draft and submission, exact review and glossary | Requires published passages. Timed and assisted modes deferred |
 | listening-studio | UNAVAILABLE | No prototype data calls in production | Licensed audio and durable grading M10c |
 | mistake-dna | LIVE | Profile mistakes/detail, assessment evidence; adaptive-v1, assessment-v1 | Assisted correction does not assert mastery |
 | my-progress | LIVE | Profile skills/dashboard; adaptive-v1 | Unknown/unmeasured skill remains unassessed |
-| knowledge-hub | PARTIAL | Content knowledge list/detail; knowledge-v1 | Cited reviewed library; vocabulary/SRS M10e |
+| knowledge-hub | PARTIAL | Content knowledge list/detail; knowledge-v1 | Cited library and private Reading flashcards via profile-v1. SRS and Grammar planned for M10e |
 | exam-center | PARTIAL | Assessment history; assessment-v1 | Real saved Writing history; full timed IELTS mock M10d |
 | learning-session | LIVE | Profile assigned plan task start/complete/skip; adaptive-v1; Practice attempt/step checks | Existing reviewed-bank path; no unapproved generated drills |
 | assessment | LIVE | Assessment by-attempt/id; assessment-v1; Practice correction/reattempt | Explicit pending/failure, immutable evidence, nullable calibrated scores |

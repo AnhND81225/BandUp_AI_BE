@@ -144,12 +144,25 @@ class PrivacyIntegrationTest {
         .sql("INSERT INTO learner_preference(owner_id) VALUES(:owner)")
         .param("owner", owner)
         .update();
+    String insert =
+        "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,'book','volume','en','a book',gen_random_uuid(),gen_random_uuid())";
+    s.db.sql(insert).param("owner", owner).update();
     s.db
         .sql("SELECT erase_privacy_subject(:id,:owner)")
         .param("id", request)
         .param("owner", owner)
         .query(String.class)
         .single();
+    assertEquals(
+        0L,
+        s.db
+            .sql("SELECT count(*) FROM vocabulary_card WHERE owner_id=:owner")
+            .param("owner", owner)
+            .query(Long.class)
+            .single());
+    assertThrows(
+        org.springframework.dao.DataAccessException.class,
+        () -> s.db.sql(insert).param("owner", owner).update());
     assertFalse(
         s.db
             .sql("SELECT EXISTS(SELECT FROM learner_preference WHERE owner_id=:owner)")

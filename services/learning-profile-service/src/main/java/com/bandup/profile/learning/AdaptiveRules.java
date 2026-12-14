@@ -56,6 +56,8 @@ final class AdaptiveRules {
     for (var e : evidence) {
       if (!e.path("measurement").asString().equals("REVIEWED_OBJECTIVE")) continue;
       var c = e.path("context");
+      // Passage results are practice feedback until separate Reading calibration.
+      if ("READING".equals(c.path("contentType").asString(""))) continue;
       var groups = new TreeMap<String, List<JsonNode>>();
       e.path("feedback")
           .path("coverage")

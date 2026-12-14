@@ -44,3 +44,12 @@ Bank submissions use contracts/events/attempt-submitted-v2.json on bandup.practi
 ## M10a implementation update —08/12/2026
 
 M10a does not publish raw audio, topic, transcript or voice snapshots into Kafka or shared retrieval vectors. Voice/STT jobs use owning-service persistent queues and bounded service-authenticated HTTP reads. Existing event schemas/outbox/dedup remain unchanged. See engineering/M10A-HANDOFF.md and engineering/LOCAL-SETUP.md via MASTER.
+
+## M10b Reading submissions
+
+Only READING uses [attempt-submitted-v3](../../contracts/events/attempt-submitted-v3.json)
+on `bandup.practice.events.v3`. Practice publishes after submission through the outbox.
+Assessment subscribes alongside v1 and v2, checks the envelope and retrieves the
+reviewed key internally. Keep v1 and v2 unchanged. Provision v3 with Practice
+write and Assessment read access before enabling Reading. Keep answers, keys,
+glossary and passage text out of the event.

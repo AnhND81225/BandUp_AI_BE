@@ -543,8 +543,10 @@ class PracticeIntegrationTest {
         .andExpect(status().isNotFound());
   }
 
-  @Test
-  void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce() throws Exception {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce(boolean reading)
+      throws Exception {
     var bank = new LinkedHashMap<String, Object>();
     bank.putAll(
         Map.of(
@@ -555,11 +557,11 @@ class PracticeIntegrationTest {
             "revision",
             1,
             "skillId",
-            "grammar.agreement",
+            reading ? "reading" : "grammar.agreement",
             "track",
             "Academic",
             "type",
-            "DIAGNOSTIC",
+            reading ? "READING" : "DIAGNOSTIC",
             "prompt",
             "Synthetic check",
             "title",
@@ -618,6 +620,11 @@ class PracticeIntegrationTest {
         .andExpect(status().isConflict());
     save(id, "forged JSON answer key", 1, "alice", 422);
     postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
+    assertEquals(
+        reading ? 3 : 2,
+        db.sql("SELECT (envelope->>'schemaVersion')::int FROM outbox_event")
+            .query(Integer.class)
+            .single());
     assertEquals(1L, db.sql("SELECT count(*) FROM diagnostic_answer").query(Long.class).single());
     assertTrue(db.sql("SELECT assisted FROM diagnostic_attempt").query(Boolean.class).single());
     assertThrows(

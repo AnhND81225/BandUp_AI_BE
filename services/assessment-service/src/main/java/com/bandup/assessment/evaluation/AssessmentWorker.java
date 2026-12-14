@@ -239,6 +239,8 @@ public class AssessmentWorker {
             parts.isEmpty()
                 ? normalize(content.path("prompt").asString())
                 : String.join("\n", parts));
+    if ("READING".equals(snapshot.get("contentType")))
+      fingerprint = AssessmentStore.hash(content.path("prompt").asString() + "\n" + fingerprint);
     result.put("contentHash", fingerprint);
     result.put("difficulty", content.path("difficulty").asString("UNSPECIFIED"));
     return result;
@@ -265,6 +267,8 @@ public class AssessmentWorker {
   static tools.jackson.databind.JsonNode grade(
       tools.jackson.databind.JsonNode snapshot, tools.jackson.databind.JsonNode key) {
     var json = new tools.jackson.databind.ObjectMapper();
+    boolean reading = "READING".equals(key.path("type").asString(""));
+    var review = new ArrayList<Map<String, Object>>();
     var answers = json.readTree(snapshot.path("text").asString()).path("answers");
     var coverage = new ArrayList<Map<String, Object>>();
     var findings = new ArrayList<Map<String, Object>>();
@@ -282,6 +286,29 @@ public class AssessmentWorker {
       c.put("reviewed", true);
       c.put("measurementPolicy", "exact-choice-v1");
       c.put("reviewAfterDays", key.path("body").path("reviewAfterDays").asInt());
+      if (reading) {
+        var span = key.path("body").path("evidence").path(q.path("id").asString());
+        String quote = span.path("quote").asString("");
+        if (quote.isBlank()
+            || !snapshot.path("content").path("prompt").asString("").contains(quote))
+          throw new IllegalArgumentException("READING_EVIDENCE_INVALID");
+        review.add(
+            Map.of(
+                "questionId",
+                q.path("id").asString(),
+                "answer",
+                q.path("answer").asInt(),
+                "quote",
+                quote,
+                "kind",
+                span.path("kind").asString(),
+                "explanation",
+                q.path("explanation").asString(),
+                "correct",
+                correct,
+                "answered",
+                answered));
+      }
       coverage.add(c);
       if (answered && !correct)
         findings.add(
@@ -307,6 +334,10 @@ public class AssessmentWorker {
     }
     var result = new LinkedHashMap<String, Object>();
     result.put("findings", findings);
+    if (reading) {
+      result.put("readingReview", review);
+      result.put("vocabulary", key.path("body").path("vocabulary"));
+    }
     result.put("coverage", coverage);
     result.put("reviewRef", key.path("reviewRef").asString());
     result.put("coverageReviewRef", key.path("body").path("coverageReviewRef").asString());

@@ -54,7 +54,7 @@ class SubmissionController {
                 """
                 SELECT jsonb_build_object('id',a.id,'sessionId',a.session_id,'ownerId',a.owner_id,'state',a.state,'revision',a.revision,
                  'contentId',a.content_id,'contentVersionId',a.content_version_id,'contentVersion',a.content_version,'skillId',a.skill_id,'track',a.track,'contentType',a.content_type,
-                 'content',a.content_snapshot,'mode',s.mode,'policyVersion',CASE WHEN a.content_type IN ('DIAGNOSTIC','TRANSFER') THEN 'exact-choice-v1' ELSE s.policy_version END,'text',r.text,'submittedAt',a.submitted_at,'assisted',COALESCE(d.assisted,s.mode='GUIDED'),'writingAttemptId',d.writing_attempt_id)::text
+                 'content',a.content_snapshot,'mode',s.mode,'policyVersion',CASE WHEN a.content_type IN ('DIAGNOSTIC','TRANSFER','READING') THEN 'exact-choice-v1' ELSE s.policy_version END,'text',r.text,'submittedAt',a.submitted_at,'assisted',COALESCE(d.assisted,s.mode='GUIDED'),'writingAttemptId',d.writing_attempt_id)::text
                 FROM attempt a JOIN practice_session s ON s.id=a.session_id JOIN response r ON r.attempt_id=a.id LEFT JOIN diagnostic_attempt d ON d.attempt_id=a.id WHERE a.id=:id AND a.owner_id=:owner
                 """)
             .param("id", id)

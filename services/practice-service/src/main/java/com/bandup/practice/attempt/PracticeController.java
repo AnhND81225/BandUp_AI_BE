@@ -104,15 +104,15 @@ class PracticeController {
           content.readiness(jwt, snapshot);
           if (!session.get("track").equals(snapshot.get("track")))
             throw problem(422, "VALIDATION_FAILED", "Choose content matching the session track.");
-          if (!Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER")
+          if (!Set.of("WRITING_TASK_1", "WRITING_TASK_2", "DIAGNOSTIC", "TRANSFER", "READING")
               .contains(snapshot.get("type")))
-            throw problem(422, "VALIDATION_FAILED", "This practice flow supports writing only.");
-          if (Set.of("DIAGNOSTIC", "TRANSFER").contains(snapshot.get("type"))
+            throw problem(422, "VALIDATION_FAILED", "Unsupported practice type.");
+          if (Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(snapshot.get("type"))
               && !session.get("mode").equals("INDEPENDENT"))
             throw problem(
                 409,
                 "PRACTICE_STEP_NOT_READY",
-                "Diagnostic and transfer tasks require an independent session; reported assistance is recorded separately.");
+                "Objective tasks require an independent session; reported assistance is recorded separately.");
           UUID id = UUID.randomUUID();
           db.sql(
                   """
@@ -161,7 +161,7 @@ class PracticeController {
     var row = owned(jwt, id, true);
     draft(row);
     revision(row, input.expectedRevision());
-    if (Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type")))
+    if (Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(row.get("content_type")))
       throw problem(422, "VALIDATION_FAILED", "Use the versioned diagnostic answer form.");
     db.sql("UPDATE response SET text=:text,updated_at=now() WHERE attempt_id=:id")
         .param("text", input.text())
@@ -202,7 +202,7 @@ class PracticeController {
                       jwt,
                       UUID.fromString(row.get("content_id").toString()),
                       UUID.fromString(row.get("content_version_id").toString()));
-              if (Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type")))
+              if (Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(row.get("content_type")))
                 submitAnswers(jwt, id, row, current, text, request);
               long next = ((Number) row.get("revision")).longValue() + 1;
               db.sql(
@@ -229,7 +229,7 @@ class PracticeController {
                       "mode",
                       row.get("mode"),
                       "policyVersion",
-                      Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type"))
+                      Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(row.get("content_type"))
                           ? "exact-choice-v1"
                           : row.get("policy_version"));
               var envelope =
@@ -239,7 +239,11 @@ class PracticeController {
                       "type",
                       "attempt.submitted",
                       "schemaVersion",
-                      Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type")) ? 2 : 1,
+                      "READING".equals(row.get("content_type"))
+                          ? 3
+                          : Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type"))
+                              ? 2
+                              : 1,
                       "occurredAt",
                       Instant.now().toString(),
                       "ownerId",
@@ -290,10 +294,12 @@ class PracticeController {
     var row = owned(jwt, id, true);
     draft(row);
     revision(row, input.expectedRevision());
-    if (!Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type")))
-      throw problem(422, "VALIDATION_FAILED", "This is not a diagnostic or transfer attempt.");
+    if (!Set.of("DIAGNOSTIC", "TRANSFER", "READING").contains(row.get("content_type")))
+      throw problem(422, "VALIDATION_FAILED", "Choose an objective task.");
     var snapshot = mapper.valueToTree(row.get("content_snapshot"));
     validateAnswers(snapshot, input.answers());
+    if ("READING".equals(row.get("content_type")) && !input.writing().isEmpty())
+      throw problem(422, "VALIDATION_FAILED", "Reading accepts choices only.");
     String old =
         db.sql("SELECT text FROM response WHERE attempt_id=:id")
             .param("id", id)
@@ -336,7 +342,7 @@ class PracticeController {
       HttpServletRequest request) {
     var data = mapper.readTree(text);
     if (!data.path("answers").isObject() || !data.path("assisted").isBoolean())
-      throw problem(422, "VALIDATION_FAILED", "Save the diagnostic answer form before submitting.");
+      throw problem(422, "VALIDATION_FAILED", "Save the answer form before submitting.");
     Map<String, Integer> answers =
         mapper.convertValue(
             data.path("answers"),
@@ -410,7 +416,7 @@ class PracticeController {
         SELECT jsonb_build_object('id',a.id,'sessionId',a.session_id,'state',a.state,'revision',a.revision,
         'contentId',a.content_id,'contentVersionId',a.content_version_id,'contentVersion',a.content_version,
         'skillId',a.skill_id,'track',a.track,'contentType',a.content_type,'content',a.content_snapshot,
-        'mode',s.mode,'policyVersion',CASE WHEN a.content_type IN ('DIAGNOSTIC','TRANSFER') THEN 'exact-choice-v1' ELSE s.policy_version END,'text',r.text,'startedAt',a.started_at,'submittedAt',a.submitted_at,'previousAttemptId',a.previous_attempt_id,
+        'mode',s.mode,'policyVersion',CASE WHEN a.content_type IN ('DIAGNOSTIC','TRANSFER','READING') THEN 'exact-choice-v1' ELSE s.policy_version END,'text',r.text,'startedAt',a.started_at,'submittedAt',a.submitted_at,'previousAttemptId',a.previous_attempt_id,
         'assessmentStatus',CASE WHEN a.state='SUBMITTED' THEN 'PENDING_ASSESSMENT' ELSE 'NOT_SUBMITTED' END,
         'publicationStatus',e.state,'eventId',e.id,'writingAttemptId',d.writing_attempt_id,'diagnosticStatus',CASE WHEN a.content_type IN ('DIAGNOSTIC','TRANSFER') THEN CASE WHEN a.state='DRAFT' THEN 'IN_PROGRESS' WHEN d.writing_attempt_id IS NULL THEN 'PENDING_ASSESSMENT' ELSE 'PENDING_ASSESSMENT' END ELSE NULL END)::text
         FROM attempt a JOIN practice_session s ON s.id=a.session_id JOIN response r ON r.attempt_id=a.id
