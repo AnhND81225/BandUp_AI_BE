@@ -5,6 +5,7 @@
 [FE PR 39](https://github.com/AnhND81225/BandUp_AI_FE/pull/39) merged.
 [FE PR 40](https://github.com/AnhND81225/BandUp_AI_FE/pull/40) removes overlapping progress labels.
 The synthetic Journey check passed at six widths, including empty and loading state checks.
+FE40 also restores Journey button spacing and insets single-select indicators. Synthetic checks passed for 18 routes at six widths, all seven Admin tabs and upload controls.
 The application now shares its brand components, gradient, palette and interaction styles
 with the public pages. This repository updates only the design spec and this status.
 

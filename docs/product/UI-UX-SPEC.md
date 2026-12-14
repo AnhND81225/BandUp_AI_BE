@@ -17,6 +17,8 @@ motion and keep entrance animations independent of polling.
 
 Show Journey progress only when a plan has tasks. Center the count inside the ring and keep its caption below. Use an inline count and caption on narrow layouts.
 
+Reserve space between pill borders, labels and arrows. Inset single-select indicators 14px and preserve native forced-colour controls.
+
 Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
 
 Prioritize saved writing and published tasks, then assessment history. Display empty,
