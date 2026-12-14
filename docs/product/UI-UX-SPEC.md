@@ -2,13 +2,18 @@
 
 Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
 
-## Workspace redesign · 14 December 2026
+## Landing and workspace branding · 14 December 2026
 
-These rules supersede older shape and typography guidance. Use local Plus Jakarta Sans,
-28–32px workspace headings, 14–16px body copy, #f7f8fc canvas and #6c5ce7 primary.
-Shared control corners are 10–12px and surfaces 16–20px. Preserve visible keyboard focus,
-reduced motion, semantic status colours and native link behavior. Keep primary actions
-distinct from refresh, navigation and destructive operations.
+Use the Landing Page as the reference for Login, Learner and Admin. Share the ↗ BandUp AI
+wordmark, Plus Jakarta Sans, medium or semibold headings, blue-to-lavender gradient and
+translucent navigation. Primary pills and selected navigation use #19191D. The primary
+action dot expands into a #2FE0D0 circle with an arrow on hover or keyboard focus.
+Use #6B55CD for accents. Preserve native link and submit behavior.
+
+Use 24–28px cards and white reading, editing and data surfaces. Use #FAEDCF, #D9E4FA
+and #E9E5F4 for supporting cards, including blue for Writing Task 1 and lilac for Task 2.
+Preserve semantic colours, red destructive actions and keyboard focus. Respect reduced
+motion and keep entrance animations independent of polling.
 
 Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
 

@@ -1,6 +1,19 @@
 # BandUp implementation status
 
-## 14 December 2026 · Workspace redesign in review
+## 14 December 2026 · Landing Page brand unification in review
+
+[FE PR 39](https://github.com/AnhND81225/BandUp_AI_FE/pull/39) at 1ddd85a builds on merged FE38.
+The application now shares its brand components, gradient, palette and interaction styles
+with the public pages. This repository updates only the design spec and this status.
+
+Local FE checks passed for formatting, TypeScript, the isolated Vite build and 58 tests.
+Synthetic Chrome checks passed across 18 routes at six widths and seven Admin tabs at
+four widths, including keyboard, reduced motion and targeted contrast checks. Journey,
+public auth, settings, identity, direct upload and batch publication suites passed.
+See FE docs/UI-ROUNDED-HANDOFF.md for commands and screenshot locations.
+No live integration, merge or deployment performed for this change.
+
+## 14 December 2026 · Workspace redesign merged
 
 [FE PR 38](https://github.com/AnhND81225/BandUp_AI_FE/pull/38) on `ui-redesign` builds on merged FE37.
 The redesign covers shared presentation, saved Writing, diagnostic availability, exam history,
