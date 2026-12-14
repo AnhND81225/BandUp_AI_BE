@@ -19,6 +19,8 @@ Show Journey progress only when a plan has tasks. Center the count inside the ri
 
 Reserve space between pill borders, labels and arrows. Inset single-select indicators 14px and preserve native forced-colour controls.
 
+In Assessment, display review status in plain language. Explain that unverifiable AI feedback is withheld and the submission is saved. Never imply a quota failure from an evidence error. Retry only on explicit action and follow the returned evaluation ID. Prefer an existing newer revision and respect the server limit of three evaluation revisions.
+
 Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
 
 Prioritize saved writing and published tasks, then assessment history. Display empty,

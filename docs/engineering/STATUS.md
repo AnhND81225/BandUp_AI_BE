@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## 14 December 2026 · Assessment feedback review
+
+[FE PR 41](https://github.com/AnhND81225/BandUp_AI_FE/pull/41) explains withheld feedback and follows the evaluation returned by an explicit retry. The local browser fixture checked that review triggers no automatic retry and one click opens the queued evaluation. The isolated build, TypeScript, formatting, 58 tests and 18-route checks passed. No provider request, live assessment inspection or change to evidence validation. The particular rejected evidence field remains unknown.
+
 ## 14 December 2026 · Landing Page brand unification and Journey follow-up
 
 [FE PR 39](https://github.com/AnhND81225/BandUp_AI_FE/pull/39) merged.
