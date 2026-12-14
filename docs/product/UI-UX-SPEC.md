@@ -15,6 +15,8 @@ and #E9E5F4 for supporting cards, including blue for Writing Task 1 and lilac fo
 Preserve semantic colours, red destructive actions and keyboard focus. Respect reduced
 motion and keep entrance animations independent of polling.
 
+Show Journey progress only when a plan has tasks. Center the count inside the ring and keep its caption below. Use an inline count and caption on narrow layouts.
+
 Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
 
 Prioritize saved writing and published tasks, then assessment history. Display empty,

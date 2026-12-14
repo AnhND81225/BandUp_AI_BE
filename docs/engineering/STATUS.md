@@ -1,8 +1,10 @@
 # BandUp implementation status
 
-## 14 December 2026 · Landing Page brand unification in review
+## 14 December 2026 · Landing Page brand unification and Journey follow-up
 
-[FE PR 39](https://github.com/AnhND81225/BandUp_AI_FE/pull/39) at 1ddd85a builds on merged FE38.
+[FE PR 39](https://github.com/AnhND81225/BandUp_AI_FE/pull/39) merged.
+[FE PR 40](https://github.com/AnhND81225/BandUp_AI_FE/pull/40) removes overlapping progress labels.
+The synthetic Journey check passed at six widths, including empty and loading state checks.
 The application now shares its brand components, gradient, palette and interaction styles
 with the public pages. This repository updates only the design spec and this status.
 
