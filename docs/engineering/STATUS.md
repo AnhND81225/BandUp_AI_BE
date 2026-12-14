@@ -91,6 +91,22 @@ Owner accepted M2 merge and authorized M3 on new branches, then STOP/report for 
 ## Latest owner checkpoint — M4 (04/12/2026)
 Owner explicitly requested M4 plus FE lazy loading. M3 is already merged on both mains; engineering scope may proceed while unreviewed corpus stays gated. Work only on new m4-practice branches, stop/report for review before M4 merge/deploy or M5. Prior milestone-only stop entries are historical.
 
+## Writing assessment evidence · 14 December 2026
+
+Branch `fix-writing-evidence` addresses BR-ASMT-06. An isolated fake-provider job returned
+AI_EVIDENCE_INVALID before the fix when a Unicode character shifted both offsets by one.
+For a valid range with mismatched text, AI Tutor now resolves a single verbatim occurrence
+on the submitted snapshot before strict validation. No fuzzy matching, additional provider
+request or automatic replay. Ambiguous passages still require review unless the supplied
+range is exact. Logs distinguish quote/span, rubric/skill and finding detail failures
+without recording learner text. The original live error alone cannot identify its cause.
+
+Java 21 verification passed all 54 AI Tutor and 10 Assessment tests with isolated PostgreSQL and Kafka containers and local providers.
+Run `./mvnw -o -pl services/ai-tutor-service,services/assessment-service verify`.
+The AI integration fixture disables the unrelated speech poller so it cannot access
+the disposed test database. No runtime configuration, API or migration changes.
+Revert the branch commit to roll back. Existing evaluations remain unchanged.
+
 ## Latest owner checkpoint — M5 (04/12/2026)
 M4 PR7 is merged in both repos. Owner authorized M5 and selected local real-provider verification with safe hidden key entry. M5-HANDOFF.md and verification-m5.json distinguish engineering, paid test and human quality gates. No agent secret-env/key access or paid calls. Stop before M5 merge/deploy/M6.
 

@@ -170,7 +170,7 @@ Attempt: DRAFT → SUBMITTED (immutable) or ABANDONED, assessment state separate
 | BR-ASMT-03 | Evaluating writing | Use correct task-specific rubric version; Task 2 categories Task Response, Coherence/Cohesion, Lexical Resource, Grammatical Range/Accuracy; Task 1 uses appropriate separate rubric. |
 | BR-ASMT-04 | AI returns structured score | Enforce schema, finite band interval and allowed increment, rationale, criterion and evidence; report estimate not official result. |
 | BR-ASMT-05 | Essay insufficient or unreliable | Return feedback with null estimate/low confidence as appropriate; no invented score. |
-| BR-ASMT-06 | Finding includes excerpt/offset | Verify exact UTF-16 span against immutable submitted text, positive range and matching quote; invalid span excluded/flagged, not fabricated. |
+| BR-ASMT-06 | Finding includes excerpt/offset | Verify the positive, in-bounds UTF-16 span against the immutable submission. For Writing assessments, a mismatched in-bounds span may be relocated only to a unique, exact, nonblank quote. Keep exact offsets for repeated quotes. Reject missing, ambiguous or split-character evidence. Never rewrite the quote. |
 | BR-ASMT-07 | Feedback displayed | Explain why, show actionable correction, hint levels and relevant skill. Avoid wholesale rewrite before learner attempt. |
 | BR-ASMT-08 | Model refusal, invalid JSON, timeout | Mark FAILED/REVIEW_NEEDED with safe reason, bounded retry only; no blank-success JSON. |
 | BR-ASMT-09 | Reassess same attempt | New evaluation version, retain prior history; only latest accepted revision affects projections, not double count. |

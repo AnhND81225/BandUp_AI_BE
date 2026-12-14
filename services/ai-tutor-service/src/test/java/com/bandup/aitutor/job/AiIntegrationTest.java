@@ -18,6 +18,8 @@ import com.bandup.aitutor.usage.UsageLedger;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -35,6 +37,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
       "AI_PROVIDER=fake",
       "OPENAI_TEXT_MODEL=test-text-v1",
       "bandup.ai.worker.enabled=false",
+      "bandup.speech.worker.enabled=false",
       "bandup.security.issuer=https://identity.example",
       "bandup.security.jwk-set-uri=https://identity.example/jwks"
     })
@@ -171,6 +174,92 @@ class AiIntegrationTest {
             .query(Long.class)
             .single());
     verify(http).call(eq("POST"), contains("/retrieval/verify"), any());
+  }
+
+  @Test
+  void assessmentResolvesUniqueVerbatimQuoteWithoutAnotherProviderCall() {
+    doAnswer(
+            invocation -> {
+              var answer = (AiProvider.Text) invocation.callRealMethod();
+              var finding = answer.body().findings.getFirst();
+              // Counting the emoji as one code point instead of two UTF-16 units.
+              finding.start--;
+              finding.end--;
+              return answer;
+            })
+        .when(provider)
+        .generate(anyString(), anyString(), anyString(), anyInt());
+
+    UUID id = enqueue();
+    assertTrue(engine.runOne());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("COMPLETED", job.get("state"));
+    var finding = s.json.valueToTree(job.get("result")).path("findings").get(0);
+    assertEquals(8, finding.path("start").asInt());
+    assertEquals(20, finding.path("end").asInt());
+    assertEquals("student goes", finding.path("quote").asString());
+    verify(provider, times(1)).generate(anyString(), anyString(), anyString(), anyInt());
+    verify(http).call(eq("POST"), contains("/retrieval/verify"), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "absent",
+        "repeated",
+        "overlapping",
+        "blank",
+        "splitEmoji",
+        "skill",
+        "criterion",
+        "hint",
+        "confidence",
+        "negative",
+        "outOfRange"
+      })
+  void uncertainOrInvalidEvidenceStillRequiresReview(String problem) {
+    snapshot.put("text", "😀 Many student goes. aaa.");
+    doAnswer(
+            invocation -> {
+              var answer = (AiProvider.Text) invocation.callRealMethod();
+              var f = answer.body().findings.getFirst();
+              f.start--;
+              f.end--;
+              switch (problem) {
+                case "absent" -> f.quote = "student  goes";
+                case "repeated" -> f.quote = "e";
+                case "overlapping" -> f.quote = "aa";
+                case "blank" -> f.quote = " ";
+                case "splitEmoji" -> f.quote = "😀".substring(0, 1);
+                case "skill" -> f.skillId = "writing.task1";
+                case "criterion" -> f.criterion = "TASK_ACHIEVEMENT";
+                case "hint" -> f.hint1 = "";
+                case "confidence" -> f.confidence = 1.1;
+                case "negative" -> f.start = -1;
+                case "outOfRange" -> f.end = Integer.MAX_VALUE;
+                default -> fail(problem);
+              }
+              return answer;
+            })
+        .when(provider)
+        .generate(anyString(), anyString(), anyString(), anyInt());
+    UUID id = enqueue();
+    assertTrue(engine.runOne());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("REVIEW_NEEDED", job.get("state"));
+    assertEquals("AI_EVIDENCE_INVALID", job.get("error_code"));
+    assertNull(job.get("result"));
+  }
+
+  @Test
+  void validOffsetsDisambiguateRepeatedQuotes() {
+    snapshot.put("text", "student goes, then student goes.");
+    UUID id = enqueue();
+    assertTrue(engine.runOne());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("COMPLETED", job.get("state"));
+    assertEquals(
+        0, s.json.valueToTree(job.get("result")).path("findings").get(0).path("start").asInt());
   }
 
   @Test
