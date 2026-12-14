@@ -2,6 +2,22 @@
 
 Version 3.0 | 28/11/2026 | Proposed design; evidence status in MASTER.md.
 
+## Workspace redesign · 14 December 2026
+
+These rules supersede older shape and typography guidance. Use local Plus Jakarta Sans,
+28–32px workspace headings, 14–16px body copy, #f7f8fc canvas and #6c5ce7 primary.
+Shared control corners are 10–12px and surfaces 16–20px. Preserve visible keyboard focus,
+reduced motion, semantic status colours and native link behavior. Keep primary actions
+distinct from refresh, navigation and destructive operations.
+
+Keep page headings concise. Omit repeated navigation labels, slogans and descriptions that merely restate controls. Show feature availability next to affected controls and unsynced-draft warnings in the writing editor. Preserve safety, privacy, scoring limits and confirmation text.
+
+Prioritize saved writing and published tasks, then assessment history. Display empty,
+loading and failure states separately. Hide empty diagnostic history controls without
+blocking saved attempts or implying an overall score. Keep unavailable exams secondary.
+Admin status filters operate on loaded jobs only. Maintain version checks, permissions,
+privacy verification and both publication acknowledgements.
+
 ## Owner presentation follow-up — 14/12/2026
 
 Across the production FE, navigation/download links use the shared rounded button treatment

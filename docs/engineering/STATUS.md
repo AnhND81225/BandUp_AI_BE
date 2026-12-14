@@ -1,5 +1,19 @@
 # BandUp implementation status
 
+## 14 December 2026 · Workspace redesign in review
+
+[FE PR 38](https://github.com/AnhND81225/BandUp_AI_FE/pull/38) on `ui-redesign` builds on merged FE37.
+The redesign covers shared presentation, saved Writing, diagnostic availability, exam history,
+Settings disclosures and Admin job filtering, quota and publication controls.
+The copy follow-up removes duplicate headings and helper text across seven workspaces. Writing Studio retains its device recovery warnings and Admin retains all confirmations.
+Local FE checks passed for formatting, TypeScript, 47 API + 7 Admin + 4 legacy tests and
+Vite with envDir disabled. Chrome fixtures exercised 18 routes at 320/390/768/1024/1280/1680,
+all seven Admin tabs, account protections, Writing batch recovery, RAG uploads, Learning Journey
+and public pages. See FE docs/UI-ROUNDED-HANDOFF.md for the commands. Local comparisons cover
+390 and 1680px with synthetic data. No real account or provider actions.
+BE changes are limited to this status and the UI/UX specification. No Java test run required
+for this documentation-only diff. No merge or deployment.
+
 Owner UI follow-up 14/12/2026 — IN_REVIEW: FE `content-status-ui` from merged FE36/main17da484
 makes hyperlinks use button presentation across the project and replaces visible raw enums with
 readable status/task labels and shared semantic-colour badges. Native navigation/download and
