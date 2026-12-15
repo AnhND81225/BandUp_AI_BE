@@ -36,6 +36,14 @@ public class ContentController {
     return catalog.catalog(limit, cursor, skill, type, track);
   }
 
+  @GetMapping(value = "/api/v1/content/items/{id}/audio", produces = "audio/wav")
+  org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> audio(
+      @PathVariable UUID id, @RequestParam UUID versionId) {
+    return org.springframework.http.ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(new org.springframework.core.io.ByteArrayResource(catalog.audio(id, versionId)));
+  }
+
   @GetMapping("/api/v1/content/items/{id}")
   Map<String, Object> item(@PathVariable UUID id, @RequestParam(required = false) UUID versionId) {
     return catalog.item(id, versionId);

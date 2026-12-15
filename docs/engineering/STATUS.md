@@ -1,5 +1,10 @@
 # BandUp implementation status
 
+## 16 December 2026 · M10c Listening Studio in review
+
+[Implementation and verification](M10C-HANDOFF.md) cover the independent quiz, reviewed audio bank and consent-based local playback. 120 backend tests passed. Live licensed content and broker verification remain open.
+
+
 ## 15 December 2026 · M10b Reading Studio and basic Vocabulary in review
 
 [BE PR 34](https://github.com/AnhND81225/BandUp_AI_BE/pull/34) (implementation 42970ed) and [FE PR 50](https://github.com/AnhND81225/BandUp_AI_FE/pull/50) (2028bdf) on m10b-reading.

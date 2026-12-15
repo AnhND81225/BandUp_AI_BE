@@ -544,8 +544,8 @@ class PracticeIntegrationTest {
   }
 
   @org.junit.jupiter.params.ParameterizedTest
-  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-  void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce(boolean reading)
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"DIAGNOSTIC", "READING", "LISTENING"})
+  void diagnosticAnswersAreBlankOwnedVersionedAndSubmittedExactlyOnce(String type)
       throws Exception {
     var bank = new LinkedHashMap<String, Object>();
     bank.putAll(
@@ -557,11 +557,13 @@ class PracticeIntegrationTest {
             "revision",
             1,
             "skillId",
-            reading ? "reading" : "grammar.agreement",
+            type.equals("DIAGNOSTIC")
+                ? "grammar.agreement"
+                : type.toLowerCase(java.util.Locale.ROOT),
             "track",
             "Academic",
             "type",
-            reading ? "READING" : "DIAGNOSTIC",
+            type,
             "prompt",
             "Synthetic check",
             "title",
@@ -621,7 +623,7 @@ class PracticeIntegrationTest {
     save(id, "forged JSON answer key", 1, "alice", 422);
     postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 202);
     assertEquals(
-        reading ? 3 : 2,
+        type.equals("LISTENING") ? 4 : type.equals("READING") ? 3 : 2,
         db.sql("SELECT (envelope->>'schemaVersion')::int FROM outbox_event")
             .query(Integer.class)
             .single());
