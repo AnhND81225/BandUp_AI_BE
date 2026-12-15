@@ -2,6 +2,10 @@
 
 16 December 2026 · Paired m10e-vocabulary-grammar branches from merged BE #37 and FE #53. Scope covers BR-SRS-01 through BR-SRS-06 and grammar practice. AI Coach, roleplay, notifications and new mastery policies are outside this change.
 
+## Studio practice panels
+
+Free practice shows position within the loaded page. Previous word and Hide meaning do not update the review schedule. Scheduled review still needs a confirmed rating. Grammar highlights the change from the exercise sentence to the reviewed model. A match ignores whitespace differences only. Other rewrites receive a neutral comparison and editing clears feedback. Only independent checks can contribute progress evidence.
+
 ## Vocabulary
 
 Profile V10 makes existing M10b cards due immediately. One active card per owner, lemma, sense and language. Profile checks source versions through Content using the existing profile-worker PLAN_READ grant. Only version IDs cross this boundary. Missing or malformed availability fails closed. Retired versions leave the queue and deck but preserve the original context and rating history. A later eligible save can create a replacement. Source checks run on save, list and rating. After four batches of retirements, reload to continue.

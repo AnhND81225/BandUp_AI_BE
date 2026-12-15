@@ -2,7 +2,7 @@
 
 ## 16 December 2026 · M10e Vocabulary and Grammar in review
 
-[Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 126/126 and FE tests passed 58/58. Live content review and integrated verification remain open.
+[Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 126/126 and FE tests passed 58/58. Free practice navigation and guided rewrite comparisons run locally in the frontend. Live content review and integrated verification remain open.
 
 ## 16 December 2026 · M10d timed simulation merged via BE #37 and FE #53
 
