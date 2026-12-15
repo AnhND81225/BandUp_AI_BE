@@ -12,16 +12,16 @@ Current implementation matrix; supersedes the historical M0 source inventory. Al
 | writing-studio | LIVE | Content exact version; Practice session/attempt/draft/submit; content-v1, practice-v1 | Task2; immutable submitted revision, explicit recovery and linked reattempt |
 | writing-task1 | LIVE | Same typed flow with WRITING_TASK_1 content | Requires reviewed Task1 stimuli; no fabricated example fallback |
 | speaking-studio | PARTIAL | Practice text speaking sessions/turns; practice-v1; AI jobs | Text only; Deepgram, microphone and pronunciation M10a |
-| reading-studio | PARTIAL | Reviewed Reading bank, independent draft and submission, exact review and glossary | Requires published passages. Timed and assisted modes deferred |
-| listening-studio | PARTIAL | Reviewed audio, independent quiz, transcript after grading and local shadowing | Requires published clips. Dictation and timed exams deferred |
+| reading-studio | PARTIAL | Reviewed Reading bank, independent draft and submission, exact review and glossary | Requires published passages. Timed sections in Exam Center. Assisted mode deferred |
+| listening-studio | PARTIAL | Reviewed audio, independent quiz, transcript after grading and local shadowing | Requires published clips. Timed sections in Exam Center. Dictation deferred |
 | mistake-dna | LIVE | Profile mistakes/detail, assessment evidence; adaptive-v1, assessment-v1 | Assisted correction does not assert mastery |
 | my-progress | LIVE | Profile skills/dashboard; adaptive-v1 | Unknown/unmeasured skill remains unassessed |
 | knowledge-hub | PARTIAL | Content knowledge list/detail; knowledge-v1 | Cited library and private Reading flashcards via profile-v1. SRS and Grammar planned for M10e |
-| exam-center | PARTIAL | Assessment history; assessment-v1 | Real saved Writing history; full timed IELTS mock M10d |
+| exam-center | PARTIAL | Assessment history and timed Listening → Reading via content-v1, practice-v1 and assessment-v1 | Reviewed pairs only. No four-skill band |
 | learning-session | LIVE | Profile assigned plan task start/complete/skip; adaptive-v1; Practice attempt/step checks | Existing reviewed-bank path; no unapproved generated drills |
 | assessment | LIVE | Assessment by-attempt/id; assessment-v1; Practice correction/reattempt | Explicit pending/failure, immutable evidence, nullable calibrated scores |
 | settings | LIVE | Profile preferences/profile-v1; confirmed privacy requests and complete learning-data export/operations-v1; hosted identity/logout | Controlled deletion with explicit retained-scope review; no age-based purge |
-| admin | PARTIAL | Scoped Content/RAG/AI/Assessment plus live incidents and SECURITY_ADMIN privacy approvals; operations-v1 | No role simulator or private learner payloads; real staging/quality/pilot gates remain |
+| admin | PARTIAL | Timed blueprint review and publication, scoped Content/RAG/AI/Assessment plus live incidents and SECURITY_ADMIN privacy approvals; operations-v1 | No role simulator or private learner payloads; real staging/quality/pilot gates remain |
 
 ## Data authority and compatibility
 

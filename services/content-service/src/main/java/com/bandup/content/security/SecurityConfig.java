@@ -133,6 +133,7 @@ public class SecurityConfig {
                 .hasAnyRole("LEARNER", "CONTENT_AUTHOR", "CONTENT_REVIEWER", "ADMIN")
                 .requestMatchers(
                     org.springframework.http.HttpMethod.POST,
+                    "/api/v1/admin/content/exams/review",
                     "/api/v1/admin/content/items/*/versions/*/review",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/review",
                     "/api/v1/admin/content/knowledge/sources/*/review",
@@ -141,6 +142,8 @@ public class SecurityConfig {
                 .hasAuthority("PERM_KNOWLEDGE_REVIEWER")
                 .requestMatchers(
                     org.springframework.http.HttpMethod.POST,
+                    "/api/v1/admin/content/exams/*/publish",
+                    "/api/v1/admin/content/exams/*/retire",
                     "/api/v1/admin/content/items/*/versions/*/publish",
                     "/api/v1/admin/content/items/*/versions/*/retire",
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/index",

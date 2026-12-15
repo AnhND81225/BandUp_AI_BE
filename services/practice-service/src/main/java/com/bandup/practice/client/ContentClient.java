@@ -104,6 +104,8 @@ public class ContentClient {
               "minWords",
               "contentHash",
               "taskFingerprint",
+              "audioHash",
+              "durationMs",
               "questions",
               "writingTask",
               "difficulty",
@@ -130,6 +132,37 @@ public class ContentClient {
           HttpStatus.SERVICE_UNAVAILABLE,
           "SERVICE_TEMPORARILY_UNAVAILABLE",
           "Content eligibility could not be verified. Your draft is retained; retry a read before submitting.",
+          null);
+    }
+  }
+
+  public tools.jackson.databind.JsonNode exam(Jwt jwt, String track, UUID id) {
+    try {
+      var response =
+          client.send(
+              HttpRequest.newBuilder(
+                      URI.create(
+                          base
+                              + "/api/v1/content/exams?track="
+                              + URLEncoder.encode(track, java.nio.charset.StandardCharsets.UTF_8)))
+                  .timeout(Duration.ofSeconds(4))
+                  .header("Authorization", "Bearer " + jwt.getTokenValue())
+                  .GET()
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200) throw new java.io.IOException();
+      for (var b : mapper.readTree(response.body()))
+        if (id.toString().equals(b.path("id").asString())
+            && track.equals(b.path("track").asString())
+            && "PUBLISHED".equals(b.path("state").asString())) return b;
+      throw new PracticeProblem(
+          HttpStatus.CONFLICT, "CONTENT_NOT_AVAILABLE", "Choose an available exam.", null);
+    } catch (java.io.IOException | InterruptedException ex) {
+      if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
+      throw new PracticeProblem(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "CONTENT_NOT_AVAILABLE",
+          "Could not verify the exam.",
           null);
     }
   }

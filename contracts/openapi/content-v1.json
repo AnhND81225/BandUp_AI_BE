@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Content and Knowledge Registry",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "license": {
       "name": "Private project API",
       "identifier": "LicenseRef-Proprietary"
@@ -3533,6 +3533,227 @@
           }
         }
       }
+    },
+    "/content/exams": {
+      "get": {
+        "summary": "List available timed exams",
+        "operationId": "publishedExams",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamBlueprint"
+                  }
+                }
+              }
+            },
+            "description": "List available timed exams"
+          },
+          "4XX": {
+            "description": "Invalid input, authorization, availability or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "track",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Academic",
+                "General Training"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/admin/content/exams": {
+      "get": {
+        "summary": "List exam blueprints for editors",
+        "operationId": "adminExams",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamBlueprint"
+                  }
+                }
+              }
+            },
+            "description": "List exam blueprints for editors"
+          },
+          "4XX": {
+            "description": "Invalid input, authorization, availability or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/content/exams/review": {
+      "post": {
+        "summary": "Review a pair of independent version IDs",
+        "operationId": "reviewExam",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamDecision"
+                }
+              }
+            },
+            "description": "Review a pair of independent version IDs"
+          },
+          "4XX": {
+            "description": "Invalid input, authorization, availability or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamPair"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/admin/content/exams/{id}/publish": {
+      "post": {
+        "summary": "Publish a blueprint",
+        "operationId": "publishExam",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamDecision"
+                }
+              }
+            },
+            "description": "Publish a blueprint"
+          },
+          "4XX": {
+            "description": "Invalid input, authorization, availability or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/content/exams/{id}/retire": {
+      "post": {
+        "summary": "Retire a blueprint",
+        "operationId": "retireExam",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamDecision"
+                }
+              }
+            },
+            "description": "Retire a blueprint"
+          },
+          "4XX": {
+            "description": "Invalid input, authorization, availability or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4453,6 +4674,122 @@
           "contentReviewed",
           "permittedDisplay"
         ]
+      },
+      "ExamDecision": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REVIEWED",
+              "PUBLISHED",
+              "RETIRED"
+            ]
+          }
+        }
+      },
+      "ExamPair": {
+        "type": "object",
+        "required": [
+          "title",
+          "listening",
+          "reading",
+          "evidence"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "listening": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reading": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "ExamBlueprint": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "track",
+          "state",
+          "minutes",
+          "sections"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "Academic",
+              "General Training"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "versionId",
+                "title",
+                "type"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "versionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "LISTENING",
+                    "READING"
+                  ]
+                }
+              }
+            }
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
       }
     }
   }

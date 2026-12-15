@@ -1,11 +1,15 @@
 # BandUp implementation status
 
-## 16 December 2026 · M10c Listening Studio in review
+## 16 December 2026 · M10d timed simulation in review
+
+M10b and M10c landed through BE #34–36 and FE #50–52. [M10d handoff](M10D-HANDOFF.md) covers Content review and publication, Practice timing and expiry, and two independent section results. 122 BE and 58 FE tests passed. Browser checks used synthetic data. Live integration, rights and release approval remain open.
+
+## 16 December 2026 · M10c Listening Studio merged
 
 [Implementation and verification](M10C-HANDOFF.md) cover the independent quiz, reviewed audio bank and consent-based local playback. 120 backend tests passed. Live licensed content and broker verification remain open.
 
 
-## 15 December 2026 · M10b Reading Studio and basic Vocabulary in review
+## 15 December 2026 · M10b Reading Studio and basic Vocabulary merged
 
 [BE PR 34](https://github.com/AnhND81225/BandUp_AI_BE/pull/34) (implementation 42970ed) and [FE PR 50](https://github.com/AnhND81225/BandUp_AI_FE/pull/50) (2028bdf) on m10b-reading.
 [Handoff](M10B-HANDOFF.md) covers the bank payload, forward migrations, Kafka v3, rollback and verification commands.
