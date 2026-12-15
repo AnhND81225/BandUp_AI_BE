@@ -241,6 +241,8 @@ public class AssessmentWorker {
                 : String.join("\n", parts));
     if ("READING".equals(snapshot.get("contentType")))
       fingerprint = AssessmentStore.hash(content.path("prompt").asString() + "\n" + fingerprint);
+    if ("LISTENING".equals(snapshot.get("contentType")))
+      fingerprint = AssessmentStore.hash(content.path("audioHash").asString() + "\n" + fingerprint);
     result.put("contentHash", fingerprint);
     result.put("difficulty", content.path("difficulty").asString("UNSPECIFIED"));
     return result;
@@ -267,6 +269,7 @@ public class AssessmentWorker {
   static tools.jackson.databind.JsonNode grade(
       tools.jackson.databind.JsonNode snapshot, tools.jackson.databind.JsonNode key) {
     var json = new tools.jackson.databind.ObjectMapper();
+    boolean listening = "LISTENING".equals(key.path("type").asString(""));
     boolean reading = "READING".equals(key.path("type").asString(""));
     var review = new ArrayList<Map<String, Object>>();
     var answers = json.readTree(snapshot.path("text").asString()).path("answers");
@@ -309,6 +312,25 @@ public class AssessmentWorker {
                 "answered",
                 answered));
       }
+      if (listening) {
+        int cue = key.path("body").path("cueByQuestion").path(q.path("id").asString()).asInt(-1);
+        if (cue < 0 || cue >= key.path("body").path("transcript").size())
+          throw new IllegalArgumentException("LISTENING_CUE_INVALID");
+        review.add(
+            Map.of(
+                "questionId",
+                q.path("id").asString(),
+                "answer",
+                q.path("answer").asInt(),
+                "cue",
+                cue,
+                "explanation",
+                q.path("explanation").asString(),
+                "correct",
+                correct,
+                "answered",
+                answered));
+      }
       coverage.add(c);
       if (answered && !correct)
         findings.add(
@@ -337,6 +359,10 @@ public class AssessmentWorker {
     if (reading) {
       result.put("readingReview", review);
       result.put("vocabulary", key.path("body").path("vocabulary"));
+    }
+    if (listening) {
+      result.put("listeningReview", review);
+      result.put("transcript", key.path("body").path("transcript"));
     }
     result.put("coverage", coverage);
     result.put("reviewRef", key.path("reviewRef").asString());

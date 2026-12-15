@@ -44,7 +44,7 @@ public class BankService {
   record Bank(
       @NotNull UUID sourceId,
       @NotBlank @Size(max = 255) String reviewerId,
-      @NotNull @Pattern(regexp = "DIAGNOSTIC|TRANSFER|READING") String type,
+      @NotNull @Pattern(regexp = "DIAGNOSTIC|TRANSFER|READING|LISTENING") String type,
       @NotBlank @Size(max = 200) String title,
       @NotBlank @Size(max = 80) String skillId,
       @NotNull @Pattern(regexp = "Academic|General Training") String track,
@@ -59,7 +59,11 @@ public class BankService {
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
           @Valid
-          Reading reading) {}
+          Reading reading,
+      @Valid
+          @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Listening listening) {}
 
   @PreAuthorize(ContentPermissions.AUTHOR)
   @Transactional
@@ -76,6 +80,11 @@ public class BankService {
           c.one(
               "SELECT to_jsonb(s)::text FROM source s WHERE id=:id",
               Map.of("id", input.sourceId()));
+          boolean listening = "LISTENING".equals(input.type());
+          if (listening != (input.listening() != null)
+              || listening && (!"listening".equals(input.skillId()) || input.writingTask() != null))
+            throw ContentStore.problem(
+                422, "VALIDATION_FAILED", "Listening requires a recording and listening skill.");
           boolean reading = "READING".equals(input.type());
           if (reading != (input.reading() != null)
               || reading && (!"reading".equals(input.skillId()) || input.writingTask() != null))
@@ -91,6 +100,7 @@ public class BankService {
                   422, "VALIDATION_FAILED", "Question IDs and answer indices must be valid.");
             skill(q.skillId());
             if (!reading
+                && !listening
                 && !db.sql("SELECT objective_measurement_eligible FROM skill WHERE id=:id")
                     .param("id", q.skillId())
                     .query(Boolean.class)
@@ -120,6 +130,14 @@ public class BankService {
           if (reading) {
             body.put("evidence", input.reading().evidence());
             body.put("vocabulary", input.reading().vocabulary());
+          }
+          if (listening) {
+            var audio = input.listening().verify(input.questions());
+            body.put("wave", input.listening().wave());
+            body.put("audioHash", ContentStore.hash(input.listening().wave()));
+            body.put("durationMs", (audio.length - 44) / 32);
+            body.put("transcript", input.listening().transcript());
+            body.put("cueByQuestion", input.listening().evidence());
           }
           body.put("minutes", input.minutes());
           body.put("minWords", 0);
@@ -160,7 +178,7 @@ public class BankService {
   Map<String, Object> key(UUID version) {
     var result =
         c.one(
-            "SELECT jsonb_build_object('versionId',v.id,'contentHash',v.content_hash,'difficulty',v.difficulty,'track',v.track,'type',v.type,'body',v.body,'reviewRef',r.id)::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id JOIN review r ON r.target_id=v.id AND r.decision='APPROVED' AND r.content_hash=v.content_hash WHERE v.id=:id AND v.type IN ('DIAGNOSTIC','TRANSFER','READING') AND v.state='PUBLISHED' AND "
+            "SELECT jsonb_build_object('versionId',v.id,'contentHash',v.content_hash,'difficulty',v.difficulty,'track',v.track,'type',v.type,'body',v.body-'wave','reviewRef',r.id)::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id JOIN review r ON r.target_id=v.id AND r.decision='APPROVED' AND r.content_hash=v.content_hash WHERE v.id=:id AND v.type IN ('DIAGNOSTIC','TRANSFER','READING','LISTENING') AND v.state='PUBLISHED' AND "
                 + ContentStore.RIGHTS
                 + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb",
             Map.of("id", version));
@@ -169,6 +187,7 @@ public class BankService {
     delivery.put("type", result.get("type"));
     delivery.put("prompt", body.path("prompt"));
     delivery.put("questions", body.path("questions"));
+    delivery.put("audioHash", body.path("audioHash"));
     catalog.fingerprinted(delivery);
     result.put("revisionHash", result.get("contentHash"));
     result.put("contentHash", delivery.get("taskFingerprint"));
@@ -182,7 +201,7 @@ public class BankService {
         "items",
         c
             .rows(
-                "SELECT jsonb_build_object('id',v.item_id,'versionId',v.id,'revision',v.revision,'contentHash',v.content_hash,'type',v.type,'skillId',v.skill_id,'title',v.title,'minutes',(v.body->>'minutes')::int,'difficulty',v.difficulty,'prerequisites',COALESCE(v.body->'prerequisites','[]'::jsonb),'prompt',v.body->>'prompt','questions',(SELECT jsonb_agg(q-'answer'-'explanation') FROM jsonb_array_elements(COALESCE(v.body->'questions','[]'::jsonb)) q))::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id WHERE v.state='PUBLISHED' AND v.track=:track AND v.type<>'READING' AND "
+                "SELECT jsonb_build_object('id',v.item_id,'versionId',v.id,'revision',v.revision,'contentHash',v.content_hash,'type',v.type,'skillId',v.skill_id,'title',v.title,'minutes',(v.body->>'minutes')::int,'difficulty',v.difficulty,'prerequisites',COALESCE(v.body->'prerequisites','[]'::jsonb),'prompt',v.body->>'prompt','questions',(SELECT jsonb_agg(q-'answer'-'explanation') FROM jsonb_array_elements(COALESCE(v.body->'questions','[]'::jsonb)) q))::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id WHERE v.state='PUBLISHED' AND v.track=:track AND v.type NOT IN ('READING','LISTENING') AND "
                     + ContentStore.RIGHTS
                     + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb ORDER BY v.id LIMIT 200",
                 Map.of("track", track))

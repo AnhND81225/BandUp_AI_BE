@@ -401,8 +401,8 @@ class AssessmentIntegrationTest {
   }
 
   @org.junit.jupiter.params.ParameterizedTest
-  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-  void deterministicBankAssessmentNeedsNoAiAndPreservesUnansweredCoverage(boolean reading) {
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"DIAGNOSTIC", "READING", "LISTENING"})
+  void deterministicBankAssessmentNeedsNoAiAndPreservesUnansweredCoverage(String type) {
     UUID version = UUID.randomUUID();
     var questions =
         List.of(
@@ -410,7 +410,9 @@ class AssessmentIntegrationTest {
                 "id",
                 "q1",
                 "skillId",
-                reading ? "reading" : "grammar.agreement",
+                type.equals("DIAGNOSTIC")
+                    ? "grammar.agreement"
+                    : type.toLowerCase(java.util.Locale.ROOT),
                 "patternKey",
                 "agreement",
                 "prompt",
@@ -425,7 +427,9 @@ class AssessmentIntegrationTest {
                 "id",
                 "q2",
                 "skillId",
-                reading ? "reading" : "grammar.agreement",
+                type.equals("DIAGNOSTIC")
+                    ? "grammar.agreement"
+                    : type.toLowerCase(java.util.Locale.ROOT),
                 "patternKey",
                 "agreement",
                 "prompt",
@@ -460,7 +464,7 @@ class AssessmentIntegrationTest {
             "submittedAt",
             Instant.now().toString()));
     snapshot.put("assisted", false);
-    if (reading) snapshot.put("contentType", "READING");
+    snapshot.put("contentType", type);
     when(http.get(contains("/internal/practice/attempts/"))).thenReturn(snapshot);
     when(http.get(contains("/internal/content/bank/")))
         .thenReturn(
@@ -470,7 +474,7 @@ class AssessmentIntegrationTest {
                 "contentHash",
                 "hash",
                 "type",
-                reading ? "READING" : "DIAGNOSTIC",
+                type,
                 "reviewRef",
                 UUID.randomUUID(),
                 "body",
@@ -483,6 +487,10 @@ class AssessmentIntegrationTest {
                         Map.of("quote", "Synthetic", "kind", "DISTRACTOR"),
                         "q2",
                         Map.of("quote", "check", "kind", "PARAPHRASE")),
+                    "cueByQuestion",
+                    Map.of("q1", 0, "q2", 0),
+                    "transcript",
+                    List.of(Map.of("startMs", 0, "endMs", 1000, "text", "Library")),
                     "vocabulary",
                     List.of(),
                     "coverageReviewRef",
@@ -493,10 +501,10 @@ class AssessmentIntegrationTest {
                     questions)));
     var e = new HashMap<>(envelope(event));
     var payload = new HashMap<>(s.parse(s.json(e.get("payload"))));
-    payload.put("contentType", reading ? "READING" : "DIAGNOSTIC");
+    payload.put("contentType", type);
     payload.put("policyVersion", "exact-choice-v1");
-    if (reading) payload.put("skillId", "reading");
-    e.put("schemaVersion", reading ? 3 : 2);
+    if (!type.equals("DIAGNOSTIC")) payload.put("skillId", type.toLowerCase(java.util.Locale.ROOT));
+    e.put("schemaVersion", type.equals("LISTENING") ? 4 : type.equals("READING") ? 3 : 2);
     payload.put("mode", "INDEPENDENT");
     e.put("payload", payload);
     assertTrue(consumer.accept(s.json(e), "alice"));
@@ -506,7 +514,12 @@ class AssessmentIntegrationTest {
     var f =
         s.json.readTree(
             s.db.sql("SELECT feedback::text FROM evaluation").query(String.class).single());
-    if (reading) {
+    if (type.equals("LISTENING")) {
+      assertEquals(0, f.path("listeningReview").get(0).path("cue").asInt());
+      assertEquals("Library", f.path("transcript").get(0).path("text").asString());
+      assertFalse(f.has("readingReview"));
+    }
+    if (type.equals("READING")) {
       assertEquals("Synthetic", f.path("readingReview").get(0).path("quote").asString());
       assertEquals(0, f.path("readingReview").get(0).path("answer").asInt());
     }

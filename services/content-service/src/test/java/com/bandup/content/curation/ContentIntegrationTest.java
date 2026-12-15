@@ -795,7 +795,7 @@ class ContentIntegrationTest {
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
             .load();
     assertEquals(0, f.migrate().migrationsExecuted);
-    assertEquals(10L, db.sql("SELECT count(*) FROM skill").query(Long.class).single());
+    assertEquals(11L, db.sql("SELECT count(*) FROM skill").query(Long.class).single());
   }
 
   @Test
@@ -1332,5 +1332,96 @@ class ContentIntegrationTest {
     mvc.perform(get("/api/v1/content/items").param("type", "READING").with(learner()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].type").value("READING"));
+  }
+
+  @Test
+  void listeningLocksAudioAndTranscriptToReviewedVersion() throws Exception {
+    var bank = new LinkedHashMap<String, Object>();
+    bank.put("sourceId", source(true).get("id"));
+    bank.put("reviewerId", "reviewer");
+    bank.put("type", "LISTENING");
+    bank.put("skillId", "listening");
+    bank.put("title", "Audio quiz");
+    bank.put("track", "Academic");
+    bank.put("difficulty", "A2");
+    bank.put("objective", "Listen for details");
+    bank.put("minutes", 2);
+    bank.put("coverageReviewRef", "Synthetic");
+    bank.put("reviewAfterDays", 30);
+    bank.put("prerequisites", List.of());
+    bank.put(
+        "questions",
+        List.of(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "listening",
+                "prompt",
+                "Where?",
+                "choices",
+                List.of("Library", "Park"),
+                "answer",
+                0,
+                "explanation",
+                "Location",
+                "patternKey",
+                "detail",
+                "critical",
+                false)));
+    var clip = new HashMap<String, Object>();
+    bank.put("listening", clip);
+    clip.put("evidence", Map.of("q1", 0));
+    clip.put("wave", "bad");
+    clip.put("transcript", List.of(Map.of("startMs", 0, "endMs", 1001, "text", "Library")));
+    String path = "/api/v1/admin/content/bank";
+    postJson(path, bank, author(), 422);
+    var b = java.nio.ByteBuffer.allocate(32044).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    b.putInt(0x46464952)
+        .putInt(32036)
+        .putInt(0x45564157)
+        .putInt(0x20746d66)
+        .putInt(16)
+        .putShort((short) 1)
+        .putShort((short) 1)
+        .putInt(16000)
+        .putInt(32000)
+        .putShort((short) 2)
+        .putShort((short) 16)
+        .putInt(0x61746164)
+        .putInt(32000);
+    clip.put("wave", Base64.getEncoder().encodeToString(b.array()));
+    postJson(path, bank, author(), 422);
+    clip.put("transcript", List.of(Map.of("startMs", 0, "endMs", 1000, "text", "Library")));
+    var row = postJson(path, bank, author(), 200);
+    String url = "/api/v1/content/items/" + row.get("id"),
+        audio = url + "/audio?versionId=" + row.get("versionId");
+    mvc.perform(get(audio).with(learner())).andExpect(status().isNotFound());
+    publishVersion(row);
+    mvc.perform(get(audio).header("Range", "bytes=0-43").with(learner()))
+        .andExpect(status().isPartialContent());
+    mvc.perform(get(audio).with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(b.array()));
+    mvc.perform(get(url).with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.durationMs").value(1000))
+        .andExpect(jsonPath("$.questions[0].answer").doesNotExist())
+        .andExpect(jsonPath("$.transcript").doesNotExist())
+        .andExpect(jsonPath("$.wave").doesNotExist());
+    var worker =
+        jwt()
+            .jwt(j -> j.subject("test-worker").claim("azp", "assessment-worker"))
+            .authorities(new SimpleGrantedAuthority("PERM_GRADE_BANK"));
+    mvc.perform(get("/internal/content/bank/" + row.get("versionId") + "/key").with(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.body.transcript[0].text").value("Library"))
+        .andExpect(jsonPath("$.body.wave").doesNotExist());
+    db.sql("UPDATE source SET rights_status='REVOKED',revision=revision+1 WHERE id=:id")
+        .param("id", UUID.fromString(bank.get("sourceId").toString()))
+        .update();
+    mvc.perform(get(audio).with(learner())).andExpect(status().isNotFound());
+    mvc.perform(get("/internal/content/bank/" + row.get("versionId") + "/key").with(worker))
+        .andExpect(status().isNotFound());
   }
 }
