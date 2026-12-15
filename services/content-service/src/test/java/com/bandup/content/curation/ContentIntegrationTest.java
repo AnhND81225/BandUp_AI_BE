@@ -1258,54 +1258,7 @@ class ContentIntegrationTest {
 
   @Test
   void readingRequiresPassageEvidenceAndConcealsReviewUntilGrading() throws Exception {
-    var bank = new LinkedHashMap<String, Object>();
-    bank.put("sourceId", source(true).get("id"));
-    bank.put("reviewerId", "reviewer");
-    bank.put("type", "READING");
-    bank.put("title", "Synthetic reading");
-    bank.put("skillId", "reading");
-    bank.put("track", "Academic");
-    bank.put("objective", "Match paraphrases");
-    bank.put("difficulty", "A2");
-    bank.put("minutes", 5);
-    bank.put("coverageReviewRef", "Test only");
-    bank.put("reviewAfterDays", 30);
-    bank.put("prerequisites", List.of());
-    bank.put(
-        "questions",
-        List.of(
-            Map.of(
-                "id",
-                "q1",
-                "skillId",
-                "reading",
-                "patternKey",
-                "paraphrase",
-                "prompt",
-                "What opened?",
-                "choices",
-                List.of("Library", "Museum"),
-                "answer",
-                0,
-                "explanation",
-                "Synthetic explanation",
-                "critical",
-                false)));
-    String path = "/api/v1/admin/content/bank";
-    postJson(path, bank, author(), 422);
-    var reading = new HashMap<String, Object>();
-    bank.put("reading", reading);
-    reading.put("passage", "The library opened.");
-    reading.put(
-        "vocabulary",
-        List.of(
-            Map.of(
-                "lemma", "library", "sense", "book collection", "context", "The library opened.")));
-    reading.put("evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "Invented")));
-    postJson(path, bank, author(), 422);
-    reading.put(
-        "evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "The library opened.")));
-    var row = publishVersion(postJson(path, bank, author(), 200));
+    var row = reviewedReading();
     mvc.perform(get("/api/v1/content/items/" + row.get("id")).with(learner()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.prompt").value("The library opened."))
@@ -1398,6 +1351,29 @@ class ContentIntegrationTest {
         audio = url + "/audio?versionId=" + row.get("versionId");
     mvc.perform(get(audio).with(learner())).andExpect(status().isNotFound());
     publishVersion(row);
+    var passage = reviewedReading();
+    String exams = "/api/v1/admin/content/exams/";
+    var pair =
+        Map.of(
+            "title",
+            "Synthetic paired exam",
+            "listening",
+            row.get("versionId"),
+            "reading",
+            passage.get("versionId"),
+            "evidence",
+            "Fixture coverage");
+    var reviewed = postJson(exams + "review", pair, reviewer(), 200);
+    String changes = exams + reviewed.get("id");
+    mvc.perform(get("/api/v1/content/exams?track=Academic").with(learner()))
+        .andExpect(jsonPath("$").isEmpty());
+    postJson(changes + "/publish", Map.of(), publisher(), 200);
+    mvc.perform(get("/api/v1/content/exams?track=Academic").with(learner()))
+        .andExpect(jsonPath("$[0].sections[1].type").value("READING"))
+        .andExpect(jsonPath("$[0].evidence").doesNotExist());
+    postJson(changes + "/retire", Map.of(), publisher(), 200);
+    mvc.perform(get("/api/v1/content/exams?track=Academic").with(learner()))
+        .andExpect(jsonPath("$").isEmpty());
     mvc.perform(get(audio).header("Range", "bytes=0-43").with(learner()))
         .andExpect(status().isPartialContent());
     mvc.perform(get(audio).with(learner()))
@@ -1423,5 +1399,56 @@ class ContentIntegrationTest {
     mvc.perform(get(audio).with(learner())).andExpect(status().isNotFound());
     mvc.perform(get("/internal/content/bank/" + row.get("versionId") + "/key").with(worker))
         .andExpect(status().isNotFound());
+  }
+
+  private Map<String, Object> reviewedReading() throws Exception {
+    var bank = new LinkedHashMap<String, Object>();
+    bank.put("sourceId", source(true).get("id"));
+    bank.put("reviewerId", "reviewer");
+    bank.put("type", "READING");
+    bank.put("title", "Synthetic reading");
+    bank.put("skillId", "reading");
+    bank.put("track", "Academic");
+    bank.put("objective", "Match paraphrases");
+    bank.put("difficulty", "A2");
+    bank.put("minutes", 5);
+    bank.put("coverageReviewRef", "Test only");
+    bank.put("reviewAfterDays", 30);
+    bank.put("prerequisites", List.of());
+    bank.put(
+        "questions",
+        List.of(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "reading",
+                "patternKey",
+                "paraphrase",
+                "prompt",
+                "What opened?",
+                "choices",
+                List.of("Library", "Museum"),
+                "answer",
+                0,
+                "explanation",
+                "Synthetic explanation",
+                "critical",
+                false)));
+    String path = "/api/v1/admin/content/bank";
+    postJson(path, bank, author(), 422);
+    var reading = new HashMap<String, Object>();
+    bank.put("reading", reading);
+    reading.put("passage", "The library opened.");
+    reading.put(
+        "vocabulary",
+        List.of(
+            Map.of(
+                "lemma", "library", "sense", "book collection", "context", "The library opened.")));
+    reading.put("evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "Invented")));
+    postJson(path, bank, author(), 422);
+    reading.put(
+        "evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "The library opened.")));
+    return publishVersion(postJson(path, bank, author(), 200));
   }
 }

@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Instant;
 import java.util.*;
 import java.util.function.Supplier;
 import org.springframework.http.*;
@@ -89,7 +88,7 @@ class PracticeController {
         () -> {
           var session =
               one(
-                  "SELECT to_jsonb(s)::text FROM practice_session s WHERE id=:id AND owner_id=:owner",
+                  "SELECT to_jsonb(s)::text FROM practice_session s WHERE id=:id AND owner_id=:owner AND policy_version<>'timed-choice-v1'",
                   Map.of("id", input.sessionId(), "owner", jwt.getSubject()));
           if (input.previousAttemptId() != null) {
             var previous = owned(jwt, input.previousAttemptId(), false);
@@ -217,63 +216,16 @@ class PracticeController {
                       "UPDATE attempt SET state='SUBMITTED',submitted_at=now(),revision=revision+1 WHERE id=:id")
                   .param("id", id)
                   .update();
-              UUID eventId = UUID.randomUUID();
-              var payload =
-                  Map.of(
-                      "attemptId",
-                      id,
-                      "contentId",
-                      row.get("content_id"),
-                      "contentVersionId",
-                      row.get("content_version_id"),
-                      "contentVersion",
-                      row.get("content_version"),
-                      "skillId",
-                      row.get("skill_id"),
-                      "track",
-                      row.get("track"),
-                      "contentType",
-                      row.get("content_type"),
-                      "mode",
-                      row.get("mode"),
-                      "policyVersion",
-                      Set.of("DIAGNOSTIC", "TRANSFER", "READING", "LISTENING")
-                              .contains(row.get("content_type"))
-                          ? "exact-choice-v1"
-                          : row.get("policy_version"));
-              var envelope =
-                  Map.of(
-                      "eventId",
-                      eventId,
-                      "type",
-                      "attempt.submitted",
-                      "schemaVersion",
-                      "LISTENING".equals(row.get("content_type"))
-                          ? 4
-                          : "READING".equals(row.get("content_type"))
-                              ? 3
-                              : Set.of("DIAGNOSTIC", "TRANSFER").contains(row.get("content_type"))
-                                  ? 2
-                                  : 1,
-                      "occurredAt",
-                      Instant.now().toString(),
-                      "ownerId",
+              UUID eventId =
+                  SubmissionEvents.enqueue(
+                      db,
+                      mapper,
                       jwt.getSubject(),
-                      "aggregateId",
                       id,
-                      "aggregateRevision",
+                      row,
                       next,
-                      "correlationId",
                       Objects.toString(
-                          request.getAttribute("requestId"), UUID.randomUUID().toString()),
-                      "payload",
-                      payload);
-              db.sql(
-                      "INSERT INTO outbox_event(id,aggregate_id,event_type,envelope) VALUES(:id,:attempt,'attempt.submitted',CAST(:event AS jsonb))")
-                  .param("id", eventId)
-                  .param("attempt", id)
-                  .param("event", json(envelope))
-                  .update();
+                          request.getAttribute("requestId"), UUID.randomUUID().toString()));
               return Map.of(
                   "id",
                   id,
@@ -308,7 +260,7 @@ class PracticeController {
     if (!Set.of("DIAGNOSTIC", "TRANSFER", "READING", "LISTENING").contains(row.get("content_type")))
       throw problem(422, "VALIDATION_FAILED", "Choose an objective task.");
     var snapshot = mapper.valueToTree(row.get("content_snapshot"));
-    validateAnswers(snapshot, input.answers());
+    ExamChoices.validateAnswers(snapshot, input.answers());
     if (Set.of("READING", "LISTENING").contains(row.get("content_type"))
         && !input.writing().isEmpty())
       throw problem(422, "VALIDATION_FAILED", "Reading accepts choices only.");
@@ -331,20 +283,6 @@ class PracticeController {
     return read(jwt, id);
   }
 
-  private void validateAnswers(
-      tools.jackson.databind.JsonNode snapshot, Map<String, Integer> answers) {
-    var questions = new HashMap<String, Integer>();
-    snapshot
-        .path("questions")
-        .forEach(q -> questions.put(q.path("id").asString(), q.path("choices").size()));
-    for (var a : answers.entrySet())
-      if (a.getValue() == null
-          || !questions.containsKey(a.getKey())
-          || a.getValue() < 0
-          || a.getValue() >= questions.get(a.getKey()))
-        throw problem(422, "VALIDATION_FAILED", "Answer only the choices from this blueprint.");
-  }
-
   private void submitAnswers(
       Jwt jwt,
       UUID id,
@@ -359,7 +297,7 @@ class PracticeController {
         mapper.convertValue(
             data.path("answers"),
             new tools.jackson.core.type.TypeReference<Map<String, Integer>>() {});
-    validateAnswers(mapper.valueToTree(current), answers);
+    ExamChoices.validateAnswers(mapper.valueToTree(current), answers);
     UUID writingId = null;
     var writing = mapper.valueToTree(current.get("writingTask"));
     String essay = data.path("writing").asString("");

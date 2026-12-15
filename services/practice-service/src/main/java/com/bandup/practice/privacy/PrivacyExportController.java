@@ -21,6 +21,9 @@ class PrivacyExportController {
   private static final Map<String, String> QUERIES =
       Map.ofEntries(
           Map.entry(
+              "exams",
+              "SELECT e.id::text key,(to_jsonb(e)-'start_key'||jsonb_build_object('sections',(SELECT jsonb_agg(jsonb_build_object('position',position,'answers',answers,'lockedAt',locked_at,'versionId',snapshot->>'versionId') ORDER BY position) FROM exam_section_attempt WHERE exam_id=e.id)))::text data FROM exam_simulation e WHERE owner_id=:owner"),
+          Map.entry(
               "sessions",
               "SELECT id::text key,to_jsonb(t)::text data FROM practice_session t WHERE owner_id=:owner"),
           Map.entry(

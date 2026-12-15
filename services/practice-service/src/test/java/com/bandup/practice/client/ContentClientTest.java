@@ -28,7 +28,7 @@ class ContentClientTest {
                   + id
                   + "\",\"versionId\":\""
                   + version
-                  + "\",\"revision\":1,\"prompt\":\"Synthetic\",\"answer_key\":\"PRIVATE_KEY\"}";
+                  + "\",\"revision\":1,\"prompt\":\"Synthetic\",\"audioHash\":\"digest\",\"durationMs\":2000,\"answer_key\":\"PRIVATE_KEY\"}";
           exchange.sendResponseHeaders(mode.get(), body.length());
           exchange.getResponseBody().write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
           exchange.close();
@@ -46,6 +46,8 @@ class ContentClientTest {
               .subject("learner")
               .build();
       assertEquals(id.toString(), client.current(jwt, id, version).get("id"));
+      assertEquals("digest", client.current(jwt, id, version).get("audioHash"));
+      assertEquals(2000, client.current(jwt, id, version).get("durationMs"));
       assertFalse(client.current(jwt, id, version).containsKey("answer_key"));
       mode.set(404);
       var absent = assertThrows(PracticeProblem.class, () -> client.current(jwt, id, version));

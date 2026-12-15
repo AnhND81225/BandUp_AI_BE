@@ -28,6 +28,7 @@ All IDs UUID, learner owner from verified OIDC subject, timestamps UTC, version/
 | M5 | content | pgvector extension, chunk_embedding, ingestion_job, index_revision, retrieval audit |
 | M7 | content | generation_job, evaluation_case/result, hybrid index and review audit |
 | M10a | practice | media, upload_state, retention metadata |
+| M10d | content | exam_blueprint referencing reviewed Listening and Reading versions |
 | M10d | practice | exam_simulation, exam_section_attempt |
 | M10b/e | profile | vocabulary_card, srs_review_log |
 

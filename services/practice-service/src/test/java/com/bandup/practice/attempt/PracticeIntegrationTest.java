@@ -54,6 +54,7 @@ class PracticeIntegrationTest {
     registry.add("KAFKA_BOOTSTRAP_SERVERS", kafka::getBootstrapServers);
   }
 
+  @Autowired TimedExams exams;
   @Autowired MockMvc mvc;
   @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
   @Autowired tools.jackson.databind.ObjectMapper mapper;
@@ -755,5 +756,95 @@ class PracticeIntegrationTest {
     mvc.perform(get("/api/v1/practice/attempts").with(learner("new-owner")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$").isEmpty());
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void timedExam(boolean timeout) throws Exception {
+    UUID blueprint = UUID.randomUUID();
+    var refs = new ArrayList<Map<String, UUID>>();
+    for (String type : List.of("LISTENING", "READING")) {
+      UUID item = UUID.randomUUID(), version = UUID.randomUUID();
+      refs.add(Map.of("id", item, "versionId", version));
+      var snap =
+          new HashMap<String, Object>(
+              Map.of(
+                  "id",
+                  item.toString(),
+                  "versionId",
+                  version.toString(),
+                  "revision",
+                  1,
+                  "title",
+                  type,
+                  "track",
+                  "Academic",
+                  "minutes",
+                  1,
+                  "skillId",
+                  type.toLowerCase(Locale.ROOT),
+                  "type",
+                  type,
+                  "prompt",
+                  "test"));
+      snap.put("questions", List.of(Map.of("id", "q1", "choices", List.of("A", "B"))));
+      when(content.current(any(), eq(item), eq(version))).thenReturn(snap);
+    }
+    when(content.exam(any(), eq("Academic"), eq(blueprint)))
+        .thenReturn(mapper.valueToTree(Map.of("title", "Test", "sections", refs, "minutes", 2)));
+    var input = Map.of("blueprintId", blueprint, "track", "Academic");
+    var exam = postJson("/exams", input, "alice", 200);
+    String path = "/exams/" + exam.get("id"), url = "/api/v1/practice" + path;
+    postJson("/exams", input, "alice", 409);
+    mvc.perform(get(url).with(learner("bob"))).andExpect(status().isNotFound());
+    var form = Map.of("answers", Map.of("q1", 1), "expectedRevision", 0);
+    postJson(path + "/sections/2/submit", form, "alice", 409);
+    mvc.perform(
+            patch(url + "/sections/1")
+                .with(learner("alice"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(form)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.section.revision").value(1));
+    postJson(path + "/sections/1/submit", form, "alice", 409);
+    mvc.perform(get(url).with(learner("alice")))
+        .andExpect(jsonPath("$.expiresAt").value(exam.get("expiresAt")))
+        .andExpect(jsonPath("$.section.answers.q1").value(1))
+        .andExpect(jsonPath("$.results").doesNotExist());
+    var saved = Map.of("answers", Map.of("q1", 1), "expectedRevision", 1);
+    if (timeout) {
+      db.sql(
+              "UPDATE exam_simulation SET started_at=now()-interval '5 minutes', expires_at=now()-interval '1 second'")
+          .update();
+      postJson(path + "/sections/1/submit", saved, "alice", 409);
+      exams.expire();
+      exams.expire();
+      mvc.perform(get("/api/v1/practice/exams").with(learner("alice")))
+          .andExpect(jsonPath("$[0].state").value("EXPIRED"))
+          .andExpect(jsonPath("$[0].mode").value("EXAM"));
+    } else {
+      UUID key = UUID.randomUUID();
+      for (int i = 0; i < 2; i++)
+        mvc.perform(
+                post(url + "/sections/1/submit")
+                    .with(learner("alice"))
+                    .header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(saved)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.section.position").value(2));
+      assertEquals(0, db.sql("SELECT count(*) FROM outbox_event").query(Integer.class).single());
+      postJson(
+          path + "/sections/2/submit",
+          Map.of("answers", Map.of(), "expectedRevision", 0),
+          "alice",
+          200);
+    }
+    mvc.perform(get(url).with(learner("alice")))
+        .andExpect(jsonPath("$.state").value(timeout ? "EXPIRED" : "SUBMITTED"))
+        .andExpect(jsonPath("$.section").doesNotExist())
+        .andExpect(jsonPath("$.results[0].answered").value(1))
+        .andExpect(jsonPath("$.results[1].answered").value(0));
+    assertEquals(2, db.sql("SELECT count(*) FROM outbox_event").query(Integer.class).single());
   }
 }
