@@ -30,7 +30,8 @@ All IDs UUID, learner owner from verified OIDC subject, timestamps UTC, version/
 | M10a | practice | media, upload_state, retention metadata |
 | M10d | content | exam_blueprint referencing reviewed Listening and Reading versions |
 | M10d | practice | exam_simulation, exam_section_attempt |
-| M10b/e | profile | vocabulary_card, srs_review_log |
+| M10b/e | profile | vocabulary_card, srs_review_log, shared adaptive_command replay ledger |
+| M10e | content | Guided grammar in reviewed TRANSFER content_version bodies |
 
 Never edit already-applied Flyway migrations. Use additive expand/contract changes, backfill separately, check unique/foreign constraints within owning DB, index owner/state/time query paths, test upgrade from prior release and clean start. No cross-database foreign keys; validate external references by contract. Deletion/retention must also handle outbox, projection, derived results and files under documented policy.
 

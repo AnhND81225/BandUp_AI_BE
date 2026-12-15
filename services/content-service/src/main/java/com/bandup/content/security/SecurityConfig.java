@@ -94,7 +94,8 @@ public class SecurityConfig {
                                 .anyMatch(g -> g.getAuthority().equals("PERM_GRADE_BANK"))
                             && auth.get().getPrincipal() instanceof Jwt j
                             && "assessment-worker".equals(j.getClaimAsString("azp"))))
-                .requestMatchers("/internal/content/plan-bank")
+                .requestMatchers(
+                    "/internal/content/plan-bank", "/internal/content/reading-availability")
                 .access((auth, context) ->
                     new org.springframework.security.authorization.AuthorizationDecision(
                         auth.get().getAuthorities().stream()

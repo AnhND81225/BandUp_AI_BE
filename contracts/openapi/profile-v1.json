@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Profile and BFF API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "Implemented Profile/BFF contract. M2 adds persisted incomplete onboarding/explicit skip, expired exam-date status and consented idempotent legacy preference import. Identity uses hosted Keycloak flows and live token introspection at BFF; no password or token is returned to browser JavaScript."
   },
   "servers": [
@@ -605,44 +605,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "id",
-                          "lemma",
-                          "sense",
-                          "context",
-                          "language",
-                          "contentVersionId"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "lemma": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "sense": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "context": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 500
-                          },
-                          "language": {
-                            "const": "en"
-                          },
-                          "contentVersionId": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        }
+                        "$ref": "#/components/schemas/VocabularyCard"
                       },
                       "maxItems": 50
                     },
@@ -806,6 +769,169 @@
             }
           }
         }
+      }
+    },
+    "/profile/vocabulary/due": {
+      "get": {
+        "summary": "List active due cards in deadline and ID order",
+        "operationId": "dueVocabulary",
+        "responses": {
+          "200": {
+            "description": "List active due cards in deadline and ID order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VocabularyCard"
+                      },
+                      "maxItems": 20
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Invalid input, access denied, unavailable source or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/profile/vocabulary/{id}/review": {
+      "post": {
+        "summary": "Rate an owned due card once per revision",
+        "operationId": "reviewVocabulary",
+        "responses": {
+          "200": {
+            "description": "Rate an owned due card once per revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "revision",
+                    "nextReviewAt",
+                    "intervalDays",
+                    "rating",
+                    "scheduler"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "nextReviewAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "intervalDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rating": {
+                      "type": "string",
+                      "enum": [
+                        "AGAIN",
+                        "GOOD",
+                        "EASY"
+                      ]
+                    },
+                    "scheduler": {
+                      "const": "sm2-v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Invalid input, access denied, unavailable source or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedRevision",
+                  "rating"
+                ],
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": [
+                      "AGAIN",
+                      "GOOD",
+                      "EASY"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     }
   },
@@ -1119,6 +1245,61 @@
           },
           "preferences": {
             "$ref": "#/components/schemas/PreferenceUpdate"
+          }
+        }
+      },
+      "VocabularyCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "lemma",
+          "sense",
+          "context",
+          "language",
+          "contentVersionId",
+          "revision",
+          "nextReviewAt",
+          "intervalDays"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lemma": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "sense": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "context": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "language": {
+            "const": "en"
+          },
+          "contentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextReviewAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intervalDays": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

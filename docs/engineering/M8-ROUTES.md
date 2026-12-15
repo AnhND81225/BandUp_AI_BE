@@ -16,7 +16,7 @@ Current implementation matrix; supersedes the historical M0 source inventory. Al
 | listening-studio | PARTIAL | Reviewed audio, independent quiz, transcript after grading and local shadowing | Requires published clips. Timed sections in Exam Center. Dictation deferred |
 | mistake-dna | LIVE | Profile mistakes/detail, assessment evidence; adaptive-v1, assessment-v1 | Assisted correction does not assert mastery |
 | my-progress | LIVE | Profile skills/dashboard; adaptive-v1 | Unknown/unmeasured skill remains unassessed |
-| knowledge-hub | PARTIAL | Content knowledge list/detail; knowledge-v1 | Cited library and private Reading flashcards via profile-v1. SRS and Grammar planned for M10e |
+| knowledge-hub | PARTIAL | Content knowledge list/detail; knowledge-v1 | Cited library and private Reading flashcards via profile-v1. Scheduled reviews and independent Grammar transfer via adaptive-v1. Requires reviewed material |
 | exam-center | PARTIAL | Assessment history and timed Listening → Reading via content-v1, practice-v1 and assessment-v1 | Reviewed pairs only. No four-skill band |
 | learning-session | LIVE | Profile assigned plan task start/complete/skip; adaptive-v1; Practice attempt/step checks | Existing reviewed-bank path; no unapproved generated drills |
 | assessment | LIVE | Assessment by-attempt/id; assessment-v1; Practice correction/reattempt | Explicit pending/failure, immutable evidence, nullable calibrated scores |

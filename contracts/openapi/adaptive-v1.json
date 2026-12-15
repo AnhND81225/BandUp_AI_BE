@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -914,6 +914,154 @@
             }
           }
         }
+      }
+    },
+    "/content/grammar": {
+      "get": {
+        "summary": "Read published guided exercises without transfer keys",
+        "operationId": "grammarLessons",
+        "responses": {
+          "200": {
+            "description": "Read published guided exercises without transfer keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "versionId",
+                      "title",
+                      "track",
+                      "skillId",
+                      "lesson",
+                      "attribution"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "versionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "track": {
+                        "type": "string"
+                      },
+                      "skillId": {
+                        "type": "string"
+                      },
+                      "lesson": {
+                        "$ref": "#/components/schemas/GrammarLesson"
+                      },
+                      "attribution": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Invalid input, access denied, unavailable source or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "track",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Academic",
+                "General Training"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/admin/content/grammar/templates": {
+      "get": {
+        "summary": "List unpublished author templates with check keys",
+        "operationId": "grammarDrafts",
+        "responses": {
+          "200": {
+            "description": "List unpublished author templates with check keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "skillId",
+                      "grammar",
+                      "questions"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "skillId": {
+                        "type": "string"
+                      },
+                      "grammar": {
+                        "$ref": "#/components/schemas/GrammarLesson"
+                      },
+                      "questions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "items": {
+                          "$ref": "#/components/schemas/BankItemInput"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Invalid input, access denied, unavailable source or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     }
   },
@@ -2206,6 +2354,9 @@
               "evidence"
             ],
             "additionalProperties": false
+          },
+          "grammar": {
+            "$ref": "#/components/schemas/GrammarLesson"
           }
         },
         "required": [
@@ -2607,6 +2758,43 @@
           "prompt",
           "choices"
         ]
+      },
+      "GrammarLesson": {
+        "type": "object",
+        "required": [
+          "topic",
+          "rule",
+          "example",
+          "sentence",
+          "correction",
+          "explanation"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string",
+            "pattern": "^((past|present|future)-(simple|continuous|perfect|perfect-continuous)|agreement|articles)$"
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 800
+          },
+          "example": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sentence": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "correction": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 800
+          }
+        }
       }
     }
   }
