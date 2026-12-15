@@ -53,3 +53,11 @@ Assessment subscribes alongside v1 and v2, checks the envelope and retrieves the
 reviewed key internally. Keep v1 and v2 unchanged. Provision v3 with Practice
 write and Assessment read access before enabling Reading. Keep answers, keys,
 glossary and passage text out of the event.
+
+## M10c Listening submissions
+
+Practice routes INDEPENDENT LISTENING submissions to `bandup.practice.events.v4`
+using [attempt-submitted-v4](../../contracts/events/attempt-submitted-v4.json).
+Only identifiers and policy metadata travel in the event. Assessment consumes
+v1 through v4 and fetches the redacted snapshot and reviewed key internally.
+Provision Practice write and Assessment read access before use.

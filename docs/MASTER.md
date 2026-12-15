@@ -1,4 +1,7 @@
 # BandUp AI — Master Navigation
+
+16 December 2026 · Current scope is [M10c Listening Studio](engineering/M10C-HANDOFF.md) on top of the pending M10b branches. Previous milestone holds are historical. Later milestones remain pending.
+
 15 December 2026 · The owner authorized [M10b Reading Studio and basic Vocabulary](engineering/M10B-HANDOFF.md) only. Earlier M10b holds are historical. Grammar and scheduled vocabulary reviews remain on the [M10 roadmap](milestones/M10-SKILL-EXPANSION.md).
 
 Version 4.0 | 02/12/2026 | Single entry point for coding agents.
