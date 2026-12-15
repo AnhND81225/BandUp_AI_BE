@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 internal service contracts",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Private network only; never Gateway/browser routes. Narrow worker grants with exact azp and verified owner/job relationships."
   },
   "servers": [
@@ -436,6 +436,46 @@
           },
           "503": {
             "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
+    "/internal/content/reading-availability": {
+      "post": {
+        "summary": "Verify active Reading rights for profile-worker with PLAN_READ",
+        "operationId": "readingAvailability",
+        "responses": {
+          "200": {
+            "description": "Verify active Reading rights for profile-worker with PLAN_READ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Invalid input, access denied, unavailable source or stale revision"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "minItems": 1,
+                "maxItems": 51
+              }
+            }
           }
         }
       }

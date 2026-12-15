@@ -41,6 +41,25 @@ public class BankService {
 
   record Writing(@NotNull UUID id, @NotNull UUID versionId) {}
 
+  record Grammar(
+      @NotBlank
+          @Pattern(
+              regexp =
+                  "(present|past|future)-(simple|continuous|perfect|perfect-continuous)|agreement|articles")
+          String topic,
+      @NotBlank @Size(max = 800) String rule,
+      @NotBlank @Size(max = 500) String example,
+      @NotBlank @Size(max = 500) String sentence,
+      @NotBlank @Size(max = 500) String correction,
+      @NotBlank @Size(max = 800) String explanation) {
+    String skill() {
+      return switch (topic) {
+        case "agreement", "articles" -> "grammar." + topic;
+        default -> "grammar.tense";
+      };
+    }
+  }
+
   record Bank(
       @NotNull UUID sourceId,
       @NotBlank @Size(max = 255) String reviewerId,
@@ -63,7 +82,11 @@ public class BankService {
       @Valid
           @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          Listening listening) {}
+          Listening listening,
+      @Valid
+          @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Grammar grammar) {}
 
   @PreAuthorize(ContentPermissions.AUTHOR)
   @Transactional
@@ -139,6 +162,22 @@ public class BankService {
             body.put("transcript", input.listening().transcript());
             body.put("cueByQuestion", input.listening().evidence());
           }
+          var lesson = input.grammar();
+          if (lesson != null) {
+            if (!input.type().equals("TRANSFER")
+                || input.writingTask() != null
+                || !input.skillId().equals(lesson.skill())
+                || lesson.sentence().strip().equals(lesson.correction().strip())
+                || input.questions().stream()
+                    .anyMatch(q ->
+                        q.prompt().equalsIgnoreCase(lesson.sentence())
+                            || q.prompt().equalsIgnoreCase(lesson.example())))
+              throw ContentStore.problem(
+                  422,
+                  "VALIDATION_FAILED",
+                  "Pair the lesson with a separate transfer check for the same grammar skill.");
+            body.put("grammar", lesson);
+          }
           body.put("minutes", input.minutes());
           body.put("minWords", 0);
           body.put("policyVersion", "exact-choice-v1");
@@ -178,7 +217,7 @@ public class BankService {
   Map<String, Object> key(UUID version) {
     var result =
         c.one(
-            "SELECT jsonb_build_object('versionId',v.id,'contentHash',v.content_hash,'difficulty',v.difficulty,'track',v.track,'type',v.type,'body',v.body-'wave','reviewRef',r.id)::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id JOIN review r ON r.target_id=v.id AND r.decision='APPROVED' AND r.content_hash=v.content_hash WHERE v.id=:id AND v.type IN ('DIAGNOSTIC','TRANSFER','READING','LISTENING') AND v.state='PUBLISHED' AND "
+            "SELECT jsonb_build_object('versionId',v.id,'contentHash',v.content_hash,'difficulty',v.difficulty,'track',v.track,'type',v.type,'body',v.body-'wave'-'grammar','reviewRef',r.id)::text FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id JOIN review r ON r.target_id=v.id AND r.decision='APPROVED' AND r.content_hash=v.content_hash WHERE v.id=:id AND v.type IN ('DIAGNOSTIC','TRANSFER','READING','LISTENING') AND v.state='PUBLISHED' AND "
                 + ContentStore.RIGHTS
                 + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb",
             Map.of("id", version));
@@ -213,5 +252,38 @@ public class BankService {
               return item;
             })
             .toList());
+  }
+
+  Map<String, Boolean> availability(List<UUID> versions) {
+    if (versions.isEmpty() || versions.size() > 51 || versions.stream().anyMatch(Objects::isNull))
+      throw ContentStore.problem(422, "VALIDATION_FAILED", "Select 1 to 51 Reading versions.");
+    var available =
+        new HashSet<>(
+            db.sql(
+                    "SELECT v.id FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id WHERE v.id IN (:versions) AND v.type='READING' AND v.state='PUBLISHED' AND "
+                        + ContentStore.RIGHTS
+                        + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb")
+                .param("versions", versions)
+                .query(UUID.class)
+                .list());
+    var states = new HashMap<String, Boolean>();
+    for (UUID id : versions) states.put(id.toString(), available.contains(id));
+    return states;
+  }
+
+  List<Map<String, Object>> grammar(String track) {
+    return c.rows(
+        """
+        SELECT jsonb_build_object('id',v.item_id,'versionId',v.id,'title',v.title,'track',v.track,
+          'skillId',v.skill_id,'lesson',v.body->'grammar','attribution',s.attribution)::text
+        FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id
+        WHERE v.type='TRANSFER' AND v.state='PUBLISHED' AND v.track=:track AND v.body->'grammar' IS NOT NULL
+        AND v.approval_policy='INDEPENDENT_REVIEW'
+        AND EXISTS(SELECT FROM review r WHERE r.target_id=v.id AND r.decision='APPROVED' AND r.content_hash=v.content_hash)
+        AND s.allowed_uses @> '["DISPLAY"]'::jsonb AND
+        """
+            + ContentStore.RIGHTS
+            + " ORDER BY v.created_at DESC,v.id LIMIT 100",
+        Map.of("track", track));
   }
 }

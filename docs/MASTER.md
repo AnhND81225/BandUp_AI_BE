@@ -1,6 +1,6 @@
 # BandUp AI — Master Navigation
 
-16 December 2026 · Current scope is [M10d Timed Exam](engineering/M10D-HANDOFF.md) after the M10b and M10c merges. Previous milestone holds are historical. Later milestones remain pending.
+16 December 2026 · Current scope is [M10e Vocabulary and Grammar](engineering/M10E-HANDOFF.md) after the M10d merges. Previous milestone holds are historical. Later milestones remain pending.
 
 15 December 2026 · The owner authorized [M10b Reading Studio and basic Vocabulary](engineering/M10B-HANDOFF.md) only. Earlier M10b holds are historical. Grammar and scheduled vocabulary reviews remain on the [M10 roadmap](milestones/M10-SKILL-EXPANSION.md).
 

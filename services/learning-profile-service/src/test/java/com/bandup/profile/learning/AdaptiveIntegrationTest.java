@@ -1175,6 +1175,8 @@ class AdaptiveIntegrationTest {
             Map.of("contentType", "READING", "contentVersionId", UUID.randomUUID()),
             "feedback",
             Map.of("vocabulary", List.of(word))));
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenAnswer(i -> Map.of(((List<?>) i.getArgument(2)).getFirst().toString(), true));
     String url = "/api/v1/profile/vocabulary";
     String body = s.json(Map.of("evaluationId", id, "index", 0));
     for (boolean first : List.of(true, false))
@@ -1187,5 +1189,87 @@ class AdaptiveIntegrationTest {
     mvc.perform(get(url).with(learner("alice")))
         .andExpect(jsonPath("$.items.length()").value(1))
         .andExpect(jsonPath("$.items[0].lemma").value("library"));
+  }
+
+  @Test
+  void reviewIsAtomicDueOnlyAndOwnerScoped() throws Exception {
+    var id = UUID.randomUUID();
+    var version = UUID.randomUUID();
+    s.db
+        .sql(
+            "INSERT INTO vocabulary_card(id,owner_id,lemma,sense,context,language,evaluation_id,content_version_id) VALUES(:id,'alice','open','available','open now','en',gen_random_uuid(),:version)")
+        .param("id", id)
+        .param("version", version)
+        .update();
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenReturn(Map.of(version.toString(), true));
+    String base = "/api/v1/profile/vocabulary", url = base + "/" + id + "/review";
+    mvc.perform(get(base + "/due").with(learner("bob")))
+        .andExpect(jsonPath("$.items.length()").value(0));
+    mvc.perform(get(base + "/due").with(learner("alice")))
+        .andExpect(jsonPath("$.items[0].revision").value(0));
+    UUID key = UUID.randomUUID();
+    String body = s.json(Map.of("rating", "GOOD", "expectedRevision", 0));
+    mvc.perform(
+            post(url)
+                .with(learner("bob"))
+                .header("Idempotency-Key", key)
+                .contentType("application/json")
+                .content(body))
+        .andExpect(status().isNotFound());
+    for (int i = 0; i < 2; i++)
+      mvc.perform(
+              post(url)
+                  .with(learner("alice"))
+                  .header("Idempotency-Key", key)
+                  .contentType("application/json")
+                  .content(body))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.revision").value(1))
+          .andExpect(jsonPath("$.intervalDays").value(1));
+    for (int revision : List.of(0, 1))
+      mvc.perform(
+              post(url)
+                  .with(learner("alice"))
+                  .header("Idempotency-Key", UUID.randomUUID())
+                  .contentType("application/json")
+                  .content(s.json(Map.of("rating", "EASY", "expectedRevision", revision))))
+          .andExpect(status().isConflict());
+    mvc.perform(get(base + "/due").with(learner("alice")))
+        .andExpect(jsonPath("$.items.length()").value(0));
+    assertEquals(1, s.db.sql("SELECT count(*) FROM srs_review_log").query(Integer.class).single());
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenReturn(Map.of(version.toString(), false));
+    mvc.perform(get(base).with(learner("alice"))).andExpect(jsonPath("$.items.length()").value(0));
+    assertEquals(1, s.db.sql("SELECT count(*) FROM srs_review_log").query(Integer.class).single());
+  }
+
+  @Test
+  void sm2IntervalsAndReset() {
+    var first = new VocabularyReviews.Schedule(0, 250, 0).rate(VocabularyReviews.Rating.GOOD);
+    var second = first.rate(VocabularyReviews.Rating.EASY);
+    assertEquals(6, second.days());
+    assertEquals(16, second.rate(VocabularyReviews.Rating.GOOD).days());
+    assertEquals(
+        new VocabularyReviews.Schedule(0, 206, 1), second.rate(VocabularyReviews.Rating.AGAIN));
+  }
+
+  @Test
+  void dueBatchIsBoundedAndMissingRightsResponseDoesNotRetireCards() throws Exception {
+    UUID version = UUID.randomUUID();
+    s.db
+        .sql(
+            "INSERT INTO vocabulary_card(owner_id,lemma,sense,context,language,evaluation_id,content_version_id,due_at) SELECT 'alice','word'||n,'test','word','en',gen_random_uuid(),:version,now()-make_interval(days=>n) FROM generate_series(1,21) n")
+        .param("version", version)
+        .update();
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenReturn(Map.of())
+        .thenReturn(Map.of(version.toString(), true));
+    String path = "/api/v1/profile/vocabulary/due";
+    mvc.perform(get(path).with(learner("alice"))).andExpect(status().isServiceUnavailable());
+    mvc.perform(get(path).with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(20))
+        .andExpect(jsonPath("$.items[0].lemma").value("word21"));
   }
 }

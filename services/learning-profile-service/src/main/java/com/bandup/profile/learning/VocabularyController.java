@@ -20,12 +20,15 @@ class VocabularyController {
   private final AdaptiveStore store;
   private final ServiceHttp http;
   private final String assessment;
+  private final VocabularyReviews reviews;
 
   VocabularyController(
       AdaptiveStore store,
+      VocabularyReviews reviews,
       ServiceHttp http,
       @Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment) {
     this.store = store;
+    this.reviews = reviews;
     this.http = http;
     this.assessment = assessment;
   }
@@ -77,33 +80,39 @@ class VocabularyController {
                   "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,:lemma,:sense,'en',:context,:evaluation,:version) ON CONFLICT DO NOTHING")
               .params(args)
               .update();
-      UUID id =
-          store
-              .db
-              .sql(
-                  "SELECT id FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en'")
-              .params(args)
-              .query(UUID.class)
-              .single();
-      return Map.of("id", id, "created", created == 1);
+      var card =
+          store.one(
+              "SELECT jsonb_build_object('id',id,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en' AND retired_at IS NULL",
+              args);
+      reviews.verifySource(card);
+      return Map.of("id", card.get("id"), "created", created == 1);
     });
   }
 
   @GetMapping
   Map<String, Object> list(
       @AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) UUID cursor) {
-    var args = new HashMap<String, Object>();
-    args.put("owner", jwt.getSubject());
-    if (cursor != null) args.put("cursor", cursor);
-    var rows =
-        store.rows(
-            "SELECT jsonb_build_object('id',id,'lemma',lemma,'sense',sense,'context',context,'language',language,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner "
-                + (cursor == null ? "" : "AND id>:cursor ")
-                + "ORDER BY id LIMIT 51",
-            args);
+    var rows = reviews.cards(jwt.getSubject(), cursor, false);
     var page = new LinkedHashMap<String, Object>();
     page.put("items", rows.subList(0, Math.min(50, rows.size())));
     page.put("nextCursor", rows.size() > 50 ? rows.get(49).get("id") : null);
     return page;
+  }
+
+  record Review(
+      @NotNull @PositiveOrZero Long expectedRevision, @NotNull VocabularyReviews.Rating rating) {}
+
+  @GetMapping("/due")
+  Map<String, Object> due(@AuthenticationPrincipal Jwt jwt) {
+    return Map.of("items", reviews.cards(jwt.getSubject(), null, true));
+  }
+
+  @PostMapping("/{id}/review")
+  Map<String, Object> review(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @RequestHeader("Idempotency-Key") UUID key,
+      @Valid @RequestBody Review request) {
+    return reviews.review(jwt.getSubject(), id, key, request);
   }
 }

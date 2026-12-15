@@ -21,6 +21,9 @@ class PrivacyExportController {
   private static final Map<String, String> QUERIES =
       Map.ofEntries(
           Map.entry(
+              "vocabulary-reviews",
+              "SELECT r.card_id::text||':'||r.revision::text key,to_jsonb(r)::text data FROM srs_review_log r JOIN vocabulary_card c ON c.id=r.card_id WHERE c.owner_id=:owner"),
+          Map.entry(
               "vocabulary",
               "SELECT id::text key,to_jsonb(t)::text data FROM vocabulary_card t WHERE owner_id=:owner"),
           Map.entry(

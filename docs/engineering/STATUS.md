@@ -1,6 +1,10 @@
 # BandUp implementation status
 
-## 16 December 2026 · M10d timed simulation in review
+## 16 December 2026 · M10e Vocabulary and Grammar in review
+
+[Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 126/126 and FE tests passed 58/58. Free practice navigation and guided rewrite comparisons run locally in the frontend. Live content review and integrated verification remain open.
+
+## 16 December 2026 · M10d timed simulation merged via BE #37 and FE #53
 
 M10b and M10c landed through BE #34–36 and FE #50–52. [M10d handoff](M10D-HANDOFF.md) covers Content review and publication, Practice timing and expiry, and two independent section results. 122 BE and 58 FE tests passed. Browser checks used synthetic data. Live integration, rights and release approval remain open.
 

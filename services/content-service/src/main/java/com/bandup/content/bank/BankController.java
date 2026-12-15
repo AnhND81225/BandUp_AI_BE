@@ -39,4 +39,20 @@ public class BankController {
   Map<String, Object> bank(@RequestParam String track) {
     return service.bank(track);
   }
+
+  @PostMapping("/internal/content/reading-availability")
+  Map<String, Boolean> availability(@RequestBody List<UUID> versions) {
+    return service.availability(versions);
+  }
+
+  @GetMapping("/api/v1/content/grammar")
+  List<Map<String, Object>> grammar(@RequestParam String track) {
+    return service.grammar(track);
+  }
+
+  @GetMapping(value = "/api/v1/admin/content/grammar/templates", produces = "application/json")
+  @PreAuthorize(ContentPermissions.AUTHOR)
+  org.springframework.core.io.Resource templates() {
+    return new org.springframework.core.io.ClassPathResource("grammar-drafts.json");
+  }
 }

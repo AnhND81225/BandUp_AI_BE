@@ -1282,6 +1282,23 @@ class ContentIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.contentHash").value(delivery.get("contentHash")))
         .andExpect(jsonPath("$.body.questions[0].answer").value(0));
+    var versions = mapper.writeValueAsString(List.of(row.get("versionId")));
+    mvc.perform(
+            post("/internal/content/reading-availability")
+                .with(learner())
+                .contentType("application/json")
+                .content(versions))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/internal/content/reading-availability")
+                .with(
+                    jwt()
+                        .jwt(j -> j.claim("azp", "profile-worker"))
+                        .authorities(new SimpleGrantedAuthority("PERM_PLAN_READ")))
+                .contentType("application/json")
+                .content(versions))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.*").value(org.hamcrest.Matchers.hasItem(true)));
     mvc.perform(get("/api/v1/content/items").param("type", "READING").with(learner()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].type").value("READING"));
@@ -1450,5 +1467,87 @@ class ContentIntegrationTest {
     reading.put(
         "evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "The library opened.")));
     return publishVersion(postJson(path, bank, author(), 200));
+  }
+
+  @Test
+  void grammarRequiresIndependentPublicationAndHidesCheck() throws Exception {
+    var templates = "/api/v1/admin/content/grammar/templates";
+    mvc.perform(get(templates).with(learner())).andExpect(status().isForbidden());
+    var drafts =
+        mapper.readTree(
+            mvc.perform(get(templates).with(author()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(14))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    var bank = new LinkedHashMap<String, Object>();
+    bank.put("sourceId", source(true).get("id"));
+    bank.put("reviewerId", "reviewer");
+    bank.put("type", "TRANSFER");
+    bank.put("title", "Past simple");
+    bank.put("skillId", "grammar.tense");
+    bank.put("track", "Academic");
+    bank.put("objective", "Choose a verb");
+    bank.put("difficulty", "A2");
+    bank.put("minutes", 3);
+    bank.put("coverageReviewRef", "Synthetic only");
+    bank.put("reviewAfterDays", 30);
+    bank.put("prerequisites", List.of());
+    bank.put(
+        "questions",
+        List.of(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "grammar.tense",
+                "patternKey",
+                "tense",
+                "prompt",
+                "Yesterday we ___ home.",
+                "choices",
+                List.of("went", "go"),
+                "answer",
+                0,
+                "explanation",
+                "Yesterday marks a completed action.",
+                "critical",
+                false)));
+    var grammar =
+        new HashMap<>(
+            Map.of(
+                "topic",
+                "articles",
+                "rule",
+                "Finished action",
+                "example",
+                "I walked.",
+                "sentence",
+                "I walk yesterday.",
+                "correction",
+                "I walked yesterday.",
+                "explanation",
+                "Use the past for yesterday."));
+    bank.put("grammar", grammar);
+    String path = "/api/v1/admin/content/bank";
+    postJson(path, bank, author(), 422);
+    grammar.put("topic", "past-simple");
+    for (var template : drafts) {
+      var sample = new LinkedHashMap<>(bank);
+      sample.putAll(parse(template.toString()));
+      postJson(path, sample, author(), 200);
+    }
+    var draft = postJson(path, bank, author(), 200);
+    String url = "/api/v1/content/grammar?track=Academic";
+    mvc.perform(get(url).with(learner())).andExpect(jsonPath("$.length()").value(0));
+    publishVersion(draft);
+    mvc.perform(get(url).with(learner()))
+        .andExpect(jsonPath("$[0].lesson.topic").value("past-simple"))
+        .andExpect(jsonPath("$[0].questions").doesNotExist());
+    db.sql("UPDATE source SET rights_status='REVOKED',revision=revision+1 WHERE id=:id")
+        .param("id", UUID.fromString(bank.get("sourceId").toString()))
+        .update();
+    mvc.perform(get(url).with(learner())).andExpect(jsonPath("$.length()").value(0));
   }
 }

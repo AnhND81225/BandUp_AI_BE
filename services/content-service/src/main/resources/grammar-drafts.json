@@ -1,0 +1,380 @@
+[
+  {
+    "title": "Present simple",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "present-simple",
+      "rule": "Use the base verb for routines. Add -s for a singular third-person subject.",
+      "example": "The café opens at seven every day.",
+      "sentence": "My sister cycle to work every Monday.",
+      "correction": "My sister cycles to work every Monday.",
+      "explanation": "My sister is singular, so cycle takes -s."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "By tradition, our school ___ a fair every May.",
+        "choices": [
+          "holds",
+          "hold"
+        ],
+        "answer": 0,
+        "explanation": "Our school is singular and every May describes a routine.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Present continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "present-continuous",
+      "rule": "Use am, is or are with the -ing form for actions in progress now.",
+      "example": "We are painting the kitchen today.",
+      "sentence": "Look! The dog chasing a bird.",
+      "correction": "Look! The dog is chasing a bird.",
+      "explanation": "The singular subject needs is before chasing."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "Please speak quietly. The twins ___ right now.",
+        "choices": [
+          "sleep",
+          "are sleeping"
+        ],
+        "answer": 1,
+        "explanation": "Right now describes an action in progress, so use are with sleeping.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Present perfect",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "present-perfect",
+      "rule": "Use have or has plus a past participle to connect past experience to the present.",
+      "example": "They have visited Peru twice so far.",
+      "sentence": "I have never saw snow.",
+      "correction": "I have never seen snow.",
+      "explanation": "Seen is the past participle of see. Saw is the simple past."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "So far this year, the club ___ three awards.",
+        "choices": [
+          "has won",
+          "has win"
+        ],
+        "answer": 0,
+        "explanation": "So far connects the period to now. Has needs the past participle won.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Present perfect continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "present-perfect-continuous",
+      "rule": "Use have or has been plus an -ing form for activity continuing up to now.",
+      "example": "I have been learning Arabic since April.",
+      "sentence": "She has been wait for an hour.",
+      "correction": "She has been waiting for an hour.",
+      "explanation": "After has been, waiting describes the ongoing activity."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "We started at dawn and are still walking. We ___ for hours.",
+        "choices": [
+          "are walking",
+          "have been walking"
+        ],
+        "answer": 1,
+        "explanation": "The walk began earlier and continues now. Have been walking expresses that duration.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Past simple",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "past-simple",
+      "rule": "Use the past form for a completed event at a finished time.",
+      "example": "I caught the bus yesterday.",
+      "sentence": "He buy a new coat last week.",
+      "correction": "He bought a new coat last week.",
+      "explanation": "Last week is over. Bought is the irregular past of buy."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "In 2018 the town ___ its first cinema.",
+        "choices": [
+          "opened",
+          "has opened"
+        ],
+        "answer": 0,
+        "explanation": "The finished date 2018 calls for the simple past.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Past continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "past-continuous",
+      "rule": "Use was or were plus an -ing form for an action in progress at a past moment.",
+      "example": "I was cooking when you called.",
+      "sentence": "We was studying at eight last night.",
+      "correction": "We were studying at eight last night.",
+      "explanation": "We takes were. Studying describes the ongoing action."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "The musicians ___ when the lights suddenly went out.",
+        "choices": [
+          "was performing",
+          "were performing"
+        ],
+        "answer": 1,
+        "explanation": "The plural musicians takes were for the performance in progress.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Past perfect",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "past-perfect",
+      "rule": "Use had plus a past participle for an event completed before another past event.",
+      "example": "The bus had left before we arrived.",
+      "sentence": "By noon, she had wrote the report.",
+      "correction": "By noon, she had written the report.",
+      "explanation": "Written is the participle needed after had."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "When I reached the gate yesterday, the plane ___ already taken off.",
+        "choices": [
+          "had",
+          "has"
+        ],
+        "answer": 0,
+        "explanation": "The departure happened before the past arrival, so use had taken off.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Past perfect continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "past-perfect-continuous",
+      "rule": "Use had been plus an -ing form for activity leading up to a past moment.",
+      "example": "They had been swimming for an hour when it rained.",
+      "sentence": "He had been train for weeks before the race.",
+      "correction": "He had been training for weeks before the race.",
+      "explanation": "Training expresses the duration leading up to the race."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "Her hands were covered in paint because she ___ all morning.",
+        "choices": [
+          "has been decorating",
+          "had been decorating"
+        ],
+        "answer": 1,
+        "explanation": "The paint was visible in the past after an extended activity.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Future simple",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "future-simple",
+      "rule": "Use will plus a base verb for a prediction or a decision made now.",
+      "example": "I think the weather will improve.",
+      "sentence": "I will sends the form tonight.",
+      "correction": "I will send the form tonight.",
+      "explanation": "A verb after will takes its base form."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "The phone is ringing. I ___ it!",
+        "choices": [
+          "will answer",
+          "will answering"
+        ],
+        "answer": 0,
+        "explanation": "This is a decision made now. Will takes the base verb answer.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Future continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "future-continuous",
+      "rule": "Use will be plus an -ing form for activity in progress at a future time.",
+      "example": "At noon tomorrow I will be flying to Rome.",
+      "sentence": "This time tomorrow, we will driving south.",
+      "correction": "This time tomorrow, we will be driving south.",
+      "explanation": "Be belongs between will and driving."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "Do not call at nine tomorrow. I ___ a class then.",
+        "choices": [
+          "will teaching",
+          "will be teaching"
+        ],
+        "answer": 1,
+        "explanation": "Teaching will be in progress at nine. The continuous form requires be.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Future perfect",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "future-perfect",
+      "rule": "Use will have plus a past participle for completion by a future deadline.",
+      "example": "By Friday we will have finished the survey.",
+      "sentence": "By June I will have wrote six chapters.",
+      "correction": "By June I will have written six chapters.",
+      "explanation": "After will have, use written to show completion by June."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "By the end of next year the city ___ two new bridges.",
+        "choices": [
+          "will have built",
+          "will have build"
+        ],
+        "answer": 0,
+        "explanation": "Built is the past participle needed for completion by a future date.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Future perfect continuous",
+    "skillId": "grammar.tense",
+    "grammar": {
+      "topic": "future-perfect-continuous",
+      "rule": "Use will have been plus an -ing form for duration up to a future point.",
+      "example": "By May, I will have been working here for a year.",
+      "sentence": "By July she will have been teach for a decade.",
+      "correction": "By July she will have been teaching for a decade.",
+      "explanation": "Teaching follows been to express ten years of activity."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.tense",
+        "patternKey": "tense",
+        "prompt": "Next Friday marks six weeks since the training began. By then we ___ for six weeks.",
+        "choices": [
+          "will be training",
+          "will have been training"
+        ],
+        "answer": 1,
+        "explanation": "The duration starts before now and extends to next Friday.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Subject–verb agreement",
+    "skillId": "grammar.agreement",
+    "grammar": {
+      "topic": "agreement",
+      "rule": "Match the finite verb to the head of the subject, even across a prepositional phrase.",
+      "example": "The cost of these repairs is high.",
+      "sentence": "The list of names are missing.",
+      "correction": "The list of names is missing.",
+      "explanation": "List is the singular subject. Names belongs to the phrase of names."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.agreement",
+        "patternKey": "agreement",
+        "prompt": "Each of the students ___ a locker.",
+        "choices": [
+          "has",
+          "have"
+        ],
+        "answer": 0,
+        "explanation": "Each is singular even though students is plural.",
+        "critical": false
+      }
+    ]
+  },
+  {
+    "title": "Articles",
+    "skillId": "grammar.articles",
+    "grammar": {
+      "topic": "articles",
+      "rule": "Use a or an for a first mention of a singular countable noun. Use the when the reader knows which one.",
+      "example": "I saw a fox. The fox ran away.",
+      "sentence": "I bought a apple at the market.",
+      "correction": "I bought an apple at the market.",
+      "explanation": "Apple starts with a vowel sound, so its first mention takes an."
+    },
+    "questions": [
+      {
+        "id": "context",
+        "skillId": "grammar.articles",
+        "patternKey": "articles",
+        "prompt": "A bus stopped outside. ___ bus was empty.",
+        "choices": [
+          "An",
+          "The"
+        ],
+        "answer": 1,
+        "explanation": "The second sentence refers to the bus already introduced.",
+        "critical": false
+      }
+    ]
+  }
+]
