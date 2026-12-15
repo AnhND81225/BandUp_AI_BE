@@ -164,6 +164,17 @@ public class BankService {
           }
           var lesson = input.grammar();
           if (lesson != null) {
+            if (!db.sql(
+                    "SELECT EXISTS (SELECT 1 FROM source s WHERE s.id=:id AND "
+                        + ContentStore.RIGHTS
+                        + " AND s.allowed_uses @> '[\"DISPLAY\"]'::jsonb)")
+                .param("id", input.sourceId())
+                .query(Boolean.class)
+                .single())
+              throw ContentStore.problem(
+                  422,
+                  "VALIDATION_FAILED",
+                  "Choose a verified source with current display rights for this lesson.");
             if (!input.type().equals("TRANSFER")
                 || input.writingTask() != null
                 || !input.skillId().equals(lesson.skill())

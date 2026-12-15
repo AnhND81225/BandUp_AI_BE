@@ -62,6 +62,15 @@ class VocabularyReviews {
     return invalid;
   }
 
+  boolean keepExisting(String version, List<Map<String, Object>> existing) {
+    var sources = new ArrayList<>(existing);
+    sources.add(Map.of("contentVersionId", version));
+    var retired = inactive(sources);
+    if (retired.contains(version))
+      throw error(409, "CONTENT_NOT_AVAILABLE", "This Reading version is no longer available.");
+    return !existing.isEmpty() && retired.isEmpty();
+  }
+
   void verifySource(Map<String, Object> card) {
     if (!inactive(List.of(card)).isEmpty())
       throw error(409, "CONTENT_NOT_AVAILABLE", "This Reading version is no longer available.");

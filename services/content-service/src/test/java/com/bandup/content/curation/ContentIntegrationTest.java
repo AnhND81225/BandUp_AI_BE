@@ -1533,6 +1533,9 @@ class ContentIntegrationTest {
     String path = "/api/v1/admin/content/bank";
     postJson(path, bank, author(), 422);
     grammar.put("topic", "past-simple");
+    var unverified = new LinkedHashMap<>(bank);
+    unverified.put("sourceId", source(false).get("id"));
+    postJson(path, unverified, author(), 422);
     for (var template : drafts) {
       var sample = new LinkedHashMap<>(bank);
       sample.putAll(parse(template.toString()));

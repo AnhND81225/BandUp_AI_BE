@@ -73,19 +73,30 @@ class VocabularyController {
             "version",
             UUID.fromString(context.path("contentVersionId").asString()));
     return store.tx.execute(tx -> {
-      int created =
+      store.lock(owner);
+      var existing =
+          store.rows(
+              "SELECT jsonb_build_object('id',id,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en' AND retired_at IS NULL FOR UPDATE",
+              args);
+      if (reviews.keepExisting(args.get("version").toString(), existing))
+        return Map.of("id", existing.getFirst().get("id"), "created", false);
+      if (!existing.isEmpty())
+        store
+            .db
+            .sql(
+                "UPDATE vocabulary_card SET retired_at=now() WHERE owner_id=:owner AND id=:id AND retired_at IS NULL")
+            .param("owner", owner)
+            .param("id", UUID.fromString(existing.getFirst().get("id").toString()))
+            .update();
+      var id =
           store
               .db
               .sql(
-                  "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,:lemma,:sense,'en',:context,:evaluation,:version) ON CONFLICT DO NOTHING")
+                  "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,:lemma,:sense,'en',:context,:evaluation,:version) RETURNING id")
               .params(args)
-              .update();
-      var card =
-          store.one(
-              "SELECT jsonb_build_object('id',id,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en' AND retired_at IS NULL",
-              args);
-      reviews.verifySource(card);
-      return Map.of("id", card.get("id"), "created", created == 1);
+              .query(UUID.class)
+              .single();
+      return Map.of("id", id, "created", true);
     });
   }
 
