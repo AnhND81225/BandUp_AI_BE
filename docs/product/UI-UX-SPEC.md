@@ -54,7 +54,7 @@ Font: Plus Jakarta Sans headings, Inter body; English/Vietnamese fallback with f
 Desktop sidebar: Today / Learn / AI Studio / Knowledge Hub / Progress / Exam Center / Settings.
 Mobile bottom nav: Today / Learn / Studio / Progress / More. Hide unfinished routes from MVP.
 Topbar: active context, goal summary, profile; no competing primary CTAs.
-Main workspace: central lesson canvas. Contextual AI Coach on right, collapsible; full-width focus mode for learning and timed tests. Mobile AI opens a bottom sheet, keeps editor/recording intact.
+The central lesson canvas retains focus mode for learning and timed tests. Use one collapsible AI Coach on the right. Desktop can expand it to a full-screen dialog and mobile opens that dialog directly. Preserve the current draft and saved conversation when switching views. Page tips describe the current screen. Replies use the saved guided attempt. Recover pending jobs with status reads only. Keep coaching unavailable during restricted checks and timed tests.
 
 ### Screen inventory
 | Route | Screen | Key UI and primary action | Phase |

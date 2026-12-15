@@ -175,3 +175,7 @@ Local verification with Java 21 and isolated containers passed all 28 Practice t
 ### 2026-12-14 · Mistake DNA follow-up
 
 Paired fix-mistake-dna branches (FE PR #44). Profile V8 and startup repair group eligible legacy Writing findings without editing original evidence. See M6-TASK for rollout constraints. Local verification with ./mvnw -o -B -pl services/learning-profile-service spotless:apply test passed 32 tests including PostgreSQL repair, repeated startup, ownership and correction linkage. FE lint, format, Vite build with envDir disabled, 58 unit tests and synthetic Chrome all-routes checks passed at six widths. No owner stack, real learner data or paid calls used. Pending review and rollout.
+
+## 16 December 2026 · Unified AI Coach UI in review
+
+The frontend consolidates the saved guided conversation in the app shell and resumes pending replies after reload. The [UI specification](../product/UI-UX-SPEC.md) describes the shared desktop and mobile experience. Chrome verification used synthetic responses. Backend APIs, data access and service boundaries are unchanged.
