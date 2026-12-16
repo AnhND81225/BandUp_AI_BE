@@ -1,4 +1,4 @@
-# M11a and M11b · Learning Journey
+# M11 · Learning Journey
 
 ## M11a · Starting point
 
@@ -19,3 +19,9 @@ Run ./mvnw -o -pl services/learning-profile-service spotless:check test with JDK
 ## M11c · Daily mission
 
 The optional Plan.mission in adaptive-v1 1.3.0 describes one saved session by owner, local day and duration. The next task is the first active task or the first ready task in planner order. New tasks carry their selection order internally because transaction timestamps can tie. The API omits this internal field. Planned and completed minutes are estimates, excluding skipped and replaced work. Skips have a separate count and never earn credit. The existing assessment gate controls completion. No new endpoint or migration.
+
+## M11d · Adaptive replanning
+
+Accepted assessment projections and preference changes already flag saved plans. A confirmed skip now flags that session in the same transaction and changes the planner input hash. The existing five-second worker selects eligible lessons for the remaining time on the learner’s current local date. It preserves active, completed and skipped work. It excludes their content fingerprints, avoids assigning a second diagnostic while the first is active and reports an empty bank when no lessons fit. Only unstarted assignments may be replaced. Repeating the same skip command does not schedule another refresh. A bank outage retains pending work for retry.
+
+This updates the daily lesson queue. The M11b calendar stays advisory. No plan is created automatically for a fresh day. A manual refresh remains available. Verify with `./mvnw -o -pl services/learning-profile-service spotless:check test` and the browser checks listed in the FE handoff. Roll back the paired commits together. Existing plans and history are retained.

@@ -111,6 +111,19 @@ public class AdaptivePlanner {
                   "SELECT to_jsonb(c)::text FROM projection_checkpoint c WHERE owner_id=:owner",
                   Map.of("owner", owner));
           String focus = journey.focus(owner, p.get("exam_track").toString());
+          var skipped =
+              s.db
+                  .sql(
+                      """
+                      SELECT t.id FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id
+                      WHERE p.owner_id=:owner AND p.study_date=:date AND p.duration=:duration
+                      AND t.state='SKIPPED' ORDER BY t.id
+                      """)
+                  .param("owner", owner)
+                  .param("date", date)
+                  .param("duration", minutes)
+                  .query(UUID.class)
+                  .list();
           String fingerprint =
               AdaptiveStore.hash(
                   s.json(p)
@@ -119,7 +132,9 @@ public class AdaptivePlanner {
                       + ":"
                       + s.json(bank)
                       + ":adaptive-v1:journey-v1:"
-                      + focus);
+                      + focus
+                      + ":"
+                      + skipped);
           var existing =
               s.rows(
                   "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
@@ -252,6 +267,7 @@ public class AdaptivePlanner {
             if (duration > remaining || duration <= 0) continue;
             // A baseline takes precedence over measuring an arbitrary weak skill; no invented
             // difficulty formula.
+            if (!baseline && spent > 0) break;
             if (!baseline && !candidate.get("type").equals("DIAGNOSTIC")) continue;
             candidate.remove("priority");
             candidate.put("planPosition", selected);
@@ -492,6 +508,12 @@ public class AdaptivePlanner {
               .param("evaluation", evaluation)
               .param("complete", complete)
               .update();
+          if (!complete) {
+            s.db
+                .sql("UPDATE learning_plan SET needs_refresh=true,refresh_after=now() WHERE id=:id")
+                .param("id", plan)
+                .update();
+          }
           bump(plan);
           return read(owner, plan);
         });

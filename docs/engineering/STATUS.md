@@ -1,6 +1,10 @@
 # BandUp implementation status
 
-## 16 December 2026 · M11a and M11b in review
+## 16 December 2026 · M11c and M11d in review
+
+[Journey](M11-JOURNEY.md) adds a daily session summary and replans remaining lessons after a skip. Based on the paired unified-ai-coach branches. Learning Profile passed 42 tests with Testcontainers, including replacement, replay and exhaustion. Frontend passed 58 API, Admin and legacy tests plus the synthetic Chrome Journey checks. No live bank, provider, deployment or owner environment verification.
+
+## 16 December 2026 · M11a and M11b merged into unified-ai-coach via BE #42 and FE #60
 
 [Learning Journey](M11-JOURNEY.md) adds per-skill starting results and a suggested calendar to the dashboard. Paired m11-journey branches build on unified-ai-coach after the Journey merges. The learning profile service passed 40 tests with isolated data. Chrome Journey checks used synthetic responses. Live content, calibration and deployment remain outside this verification.
 

@@ -1246,6 +1246,67 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void skippedMissionReplansOnceWithoutReschedulingSkippedContent() {
+    var first =
+        Map.of(
+            "versionId",
+            UUID.randomUUID(),
+            "type",
+            "DIAGNOSTIC",
+            "minutes",
+            5,
+            "contentHash",
+            "first",
+            "skillId",
+            "grammar.agreement");
+    var other =
+        Map.of(
+            "versionId",
+            UUID.randomUUID(),
+            "type",
+            "DIAGNOSTIC",
+            "minutes",
+            5,
+            "contentHash",
+            "other",
+            "skillId",
+            "grammar.agreement");
+    when(http.get(contains("/internal/content/plan-bank")))
+        .thenReturn(Map.of("items", List.of(first, other), "skills", List.of()));
+    var initial = s.json.valueToTree(planner.create("alice", UUID.randomUUID(), 5));
+    UUID plan = UUID.fromString(initial.path("id").asString());
+    UUID task = UUID.fromString(initial.at("/mission/nextTaskId").asString());
+    UUID key = UUID.randomUUID();
+    var skipped = planner.action("alice", key, plan, task, 1, false);
+    assertEquals(true, skipped.get("refreshPending"));
+    planner.refresh();
+    var updated = s.json.valueToTree(planner.today("alice", 5));
+    assertFalse(updated.path("refreshPending").asBoolean());
+    assertEquals(1, updated.at("/mission/skippedTasks").asInt());
+    assertEquals(5, updated.at("/mission/plannedMinutes").asInt());
+    assertEquals(0, updated.at("/mission/completedMinutes").asInt());
+    assertEquals("READY", updated.at("/tasks/1/state").asString());
+    assertNotEquals(
+        initial.at("/tasks/0/content/contentHash"), updated.at("/tasks/1/content/contentHash"));
+    assertEquals(updated.at("/tasks/1/id"), updated.at("/mission/nextTaskId"));
+    planner.action("alice", key, plan, task, 1, false);
+    planner.refresh();
+    assertEquals(updated, s.json.valueToTree(planner.today("alice", 5)));
+    planner.action(
+        "alice",
+        UUID.randomUUID(),
+        plan,
+        UUID.fromString(updated.at("/mission/nextTaskId").asString()),
+        updated.path("version").asLong(),
+        false);
+    planner.refresh();
+    var exhausted = s.json.valueToTree(planner.today("alice", 5));
+    assertTrue(exhausted.at("/mission/nextTaskId").isNull());
+    assertEquals("NO_ELIGIBLE_REVIEWED_CONTENT", exhausted.path("availability").asString());
+    assertEquals(2, exhausted.at("/mission/skippedTasks").asInt());
+  }
+
+  @Test
   void projectionAutomaticallyRefreshesFutureTasksWithoutClientRegeneration() {
     var diagnostic =
         Map.<String, Object>of(
