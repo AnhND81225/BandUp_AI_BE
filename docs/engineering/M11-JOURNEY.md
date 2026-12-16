@@ -39,3 +39,11 @@ Run the Learning Profile tests above for cross-account isolation, local midnight
 The dashboard in adaptive-v1 1.5.0 adds optional `activity.previousStudyDays`. Compare the count of recentDates (today through six days ago) with distinct assessed dates seven through thirteen days ago, inclusive. Both windows use the M11e evidence, owner and calendar rules in one pass. Today is still in progress. No extra query, migration, scoring or planning change is required. This comparison describes participation only.
 
 Check with `./mvnw -o -pl services/learning-profile-service spotless:check test` on JDK 21 with Docker, then `npm run contracts --prefix scripts/browser`. Tests cover duplicates, adjacent windows across New Year, dates outside both windows and the serialized zero count. Reverting the backend removes the comparison and leaves the existing calendar usable.
+
+## M11g · Study day details
+
+The seven-day calendar opens the latest available study day by default. Select another assessed date to inspect its distinct attempts and task skills. The detail uses the existing trend rows ordered by local study date, newest first. Only dates present in both activity and trend are interactive.
+
+Adaptive-v1 1.6.0 adds optional `skillIds` to Trend on the dashboard and mistake history. The existing owner-scoped aggregation collects distinct nonblank context skills from active assessments across tracks. It returns an empty array when no skill is recorded. Attempt counts include guided work. This measures participation and leaves mastery, grading and planning unchanged.
+
+Verify with `./mvnw -o -pl services/learning-profile-service spotless:check test` and `npm run contracts --prefix scripts/browser`. No database migration or new request is needed. Either side can revert independently. Older responses retain counts without skill names.

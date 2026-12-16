@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+17 December 2026 · [M11g study day details](engineering/M11-JOURNEY.md) is verified locally.
+
 16 December 2026 · [M11f seven-day activity comparison](engineering/M11-JOURNEY.md) is verified locally.
 
 16 December 2026 · [M11e study streaks and achievements](engineering/M11-JOURNEY.md) is in review. See [M10e Vocabulary and Grammar](engineering/M10E-HANDOFF.md) for the preceding milestone.

@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## 17 December 2026 · M11g local verification
+
+[Study day details](M11-JOURNEY.md) on paired m11-study-days branches. The Learning Profile suite passed 46 tests including distinct daily skills and account isolation. Spotless and OpenAPI lint passed with 25 OpenAPI warnings. Frontend lint, formatting, 58 API, legacy and admin tests, the isolated Vite build and six Chrome Journey widths passed using synthetic data. The rounded UI regression suite also passed across 18 routes and seven Admin tabs. Live accounts and providers were outside this check.
+
 ## 16 December 2026 · M11f local verification
 
 [Seven-day activity comparison](M11-JOURNEY.md) on paired m11-weekly-review branches. Learning Profile passed Spotless and 45 tests. OpenAPI lint passed with 25 warnings. Frontend passed lint, formatting, 58 API, legacy and admin tests, an isolated Vite build and Chrome Journey checks at six widths with synthetic data. No live learner or provider verification, merge or deployment.
