@@ -1,75 +1,219 @@
 # BandUp AI Backend
 
-Java 21 + Spring Boot 4.1.3 / Spring Cloud 2025.1.5. Backend repository for the approved BandUp M0–M10 plan.
+[Frontend](https://github.com/AnhND81225/BandUp_AI_FE) · [Local setup](docs/engineering/LOCAL-SETUP.md) · [OpenAPI](contracts/openapi/) · [Documentation audit](docs/engineering/README-AUDIT.md)
 
-## Current implementation
+## 1. Project overview
 
-Engineering foundation plus authenticated learner preferences: Gateway/BFF, Keycloak, Redis session/token storage, independent Profile PostgreSQL database/role, Flyway, versioned preferences, onboarding, CSRF, JWT issuer/audience/signature/expiry validation, request correlation and RFC 9457 errors. Frontend integration lives in the paired AnhND81225/BandUp_AI_FE repository.
+An IELTS learner can copy a suggested correction without knowing how to solve the same problem tomorrow. BandUp AI connects submitted work, feedback and later independent checks. The backend records which evidence supports a recommendation and when a skill needs another review.
 
-M1–M10a and the Java package refactor are merged: durable Content/Practice, grounded Assessment/AI Tutor, adaptive Profile, reviewed knowledge/RAG operations and private recorded Speaking/Deepgram. Wider skill workflows remain M10b–e. Provider defaults disabled; deterministic verification needs no real key/env file. Qualified corpus/quality review and numeric grading calibration remain gates; no production readiness is inferred.
+**Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-## Verify
+This checkout includes the M11e Learning Journey changes. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
-Requires JDK 21, Docker Engine/Compose, Node 24+ and Python 3. Run from repository root:
+| Status | Meaning | Scope |
+| --- | --- | --- |
+| IMPLEMENTED | Executable application path | Identity, access checks, content governance, saved attempts, assessment jobs, evidence projections, daily plans, streaks and administrative APIs |
+| PARTIALLY IMPLEMENTED | Working subset with explicit limits | Four-skill practice, guided AI Coach, hybrid retrieval rollout and staging operations. The timed exam covers Listening and Reading only |
+| PLANNED | Target without a verified delivery here | Full four-skill timed simulation, externally validated grading and a monitored learner pilot |
+| MOCKED | Fixtures or simulation only | Deterministic AI and speech providers in isolated checks, synthetic learner accounts and test banks |
 
-```sh
-./mvnw -B verify
-python3 scripts/check-secret-boundaries.py
-npm ci --ignore-scripts --prefix scripts/browser
-npm run contracts --prefix scripts/browser
-npx --prefix scripts/browser playwright install chromium
-python3 scripts/local-check.py
+## 2. Business logic
+
+| Decision | What the server enforces | Why it matters |
+| --- | --- | --- |
+| Submit once | Validate ownership and expected revision, freeze the submission and save its event atomically. Retries reuse a command key | A delayed response must not create another submission |
+| Assess the saved work | Use the submitted revision. Objective tasks use reviewed keys. AI findings require valid evidence. Uncalibrated bands stay unavailable | Pending feedback and missing scores must not become zero marks |
+| Detect a pattern | Group comparable findings and count distinct independent attempts. Two qualifying attempts establish recurrence | Several errors in one essay are one observation of recurrence |
+| Verify repair | A guided rewrite can start repair. Resolution requires two fresh independent successes across at least two study dates and 24 elapsed hours | Repeating a shown answer or crossing midnight cannot establish repair |
+| Award mastery | Require three fresh successful tasks, the same spacing, at least 80% accuracy, a correct latest result, current evidence and no unresolved critical pattern | A skill can return to review as evidence ages |
+| Plan today | Fit eligible lessons into 5, 15, 30 or 60 minutes. Prefer baseline checks and due transfers. Replan after new evidence, preferences or skips while preserving active and completed work | Learners can resume without losing work. An empty bank remains empty |
+| Separate activity from ability | Count assessed days once in the learner calendar. The streak can end yesterday. Assisted activity earns no independent mastery credit | A habit is distinct from a skill result |
+| Govern knowledge and spend | Separate direct uploads, owner-approved Writing practice and independently reviewed banks. Check usage policy before paid work | Upload access cannot grant grading authority or bypass a budget |
+
+These are experimental [adaptive-v1 rules](services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptiveRules.java). They do not convert accuracy to an IELTS band. [Journey scheduling](docs/engineering/M11-JOURNEY.md) uses the profile goal, local exam date and daily time budget. The calendar is advisory. Learners initiate each new day’s plan.
+
+## 3. System architecture
+
+```mermaid
+flowchart LR
+  UI["React via Express or Nginx"] -->|Same origin| G["Gateway and BFF"]
+  G <-->|OIDC| K[Keycloak]
+  G --> R[(Redis sessions)]
+  K --> ID[(identity_db)]
+  G --> C[Content]
+  G --> P[Practice]
+  G --> A[Assessment]
+  G --> L[Learning Profile]
+  G --> T[AI Tutor]
+  C --> CD[(content_db + pgvector)]
+  P --> PD[(practice_db)]
+  A --> AD[(assessment_db)]
+  L --> LD[(profile_db)]
+  T --> TD[(ai_db)]
+  P --> M[(Private audio storage)]
+  P -->|Submissions and corrections| Q[Kafka]
+  Q -->|Submissions| A
+  A -->|Results| Q
+  Q -->|Results and corrections| L
+  A -->|AI jobs| T
+  T <-->|Retrieval and indexing| C
+  T --> O[OpenAI]
+  T --> D[Deepgram]
 ```
 
-On macOS, the browser smoke uses an installed Google Chrome automatically; on CI it uses installed Playwright Chromium. The acceptance stack uses random, memory-only local test passwords and a randomly named Compose project. It never loads `.env`, never contacts paid providers, and removes only its own disposable containers/volume when finished. Ports 8080 and 8081 must be free.
+The [Gateway](gateway/) owns browser sessions and token relay. Five [domain services](services/) own their own transactions. Content decides what can be served, Practice records what the learner did, Assessment decides what result to accept, AI Tutor manages model calls and Learning Profile computes what should happen next. The diagram shows principal paths. Internal REST calls use service credentials.
 
-For full local FE acceptance, place the paired FE checkout alongside this repo, install its npm dependencies, then run:
+## 4. Architecture decisions and trade-offs
 
-```sh
-python3 scripts/local-check.py --frontend --operations --speaking
+| Choice | Benefit and cost |
+| --- | --- |
+| Five services with separate databases | Independent migrations and a clear owner for each write. Compared with a modular monolith, local startup and cross-service diagnosis are more involved |
+| REST for reads and commands, Kafka for downstream work | Submission can survive a grading outage. Clients must tolerate pending results and delayed projections |
+| Transactional outbox and idempotent consumers | Avoid the database and broker dual-write gap. Relays can deliver twice, requiring deduplication and replay tests |
+| Gateway and service checks | Centralize session handling while enforcing resource ownership at the data boundary. Role mappings must stay aligned |
+| PostgreSQL with pgvector | Keep source eligibility, text search and vectors in the same query. Exact scans and hybrid ranking need measurement as the corpus grows |
+
+## 5. AI engineering and RAG
+
+```mermaid
+flowchart TD
+  U["TXT, Markdown or text PDF"] --> P["Parse, validate and split into versioned chunks"]
+  P --> E["OpenAI embeddings"]
+  E --> I["Store vectors and activate complete index"]
+  I --> F["Filter eligible chunks"]
+  Q["Question and allowed learner context"] --> F
+  F --> V["Cosine distance"]
+  F --> W["PostgreSQL full-text ranking"]
+  V -->|Exact policy| H["Top passages"]
+  V -->|Hybrid policy| R["Reciprocal rank fusion"]
+  W --> R
+  R --> H
+  H --> C["Build prompt and generate structured feedback"]
+  C --> X{"Valid evidence and citations?"}
+  X -->|Yes| S["Save eligible result"]
+  X -->|No| B["Withhold result and record error"]
 ```
 
-That builds the FE, runs its server on a temporary loopback port, and checks hosted login → onboarding → Settings save → reload → logout, plus backend isolation/recovery checks. Ordinary scripts never delete persistent deployment volumes.
+- **Indexing.** [Direct uploads](docs/engineering/RAG-DIRECT-UPLOAD-HANDOFF.md) record administrator provenance. The index worker requests embeddings through AI Tutor. The default model is `text-embedding-3-small` with 1,536 dimensions. Incomplete indexes stay unavailable. Removing a source revokes retrieval and citation release.
+- **Ranking.** [RagSearch](services/content-service/src/main/java/com/bandup/content/rag/RagSearch.java) filters by publication, permitted uses, current index, model, language and track/skill or general context. `exact-v1` ranks by cosine distance. `hybrid-rrf-v1` adds keyword matches for precise terms, taking up to 20 per branch and summing `1 / (60 + rank)`. Hybrid ranking requires evaluated promotion and adds query cost. A request without query text falls back to exact search.
+- **Generation.** [AiEngine](services/ai-tutor-service/src/main/java/com/bandup/aitutor/job/AiEngine.java) sends selected passages and scoped context to the provider. It checks structured fields, essay spans, chunk and document version IDs, quoted text and continued citation eligibility. Missing context or ambiguous evidence can block feedback.
+- **Evaluation.** [RAG operations](services/content-service/src/main/java/com/bandup/content/rag/) compare reviewed retrieval labels, recall at five and abstention behavior. Output tests check malformed answers and fabricated evidence. A matching quote alone cannot prove the explanation is correct. Human evaluation and grading calibration remain open.
 
-## Development and staging
+## 6. Event-driven workflows
 
-**IntelliJ:** open this BE folder, select **BandUp Backend** in the Run configuration selector, then click Run. Shared configurations in `.run/` start the backend/dependencies in Docker, with health checks and automatic Docker Desktop startup on macOS. No per-service env/main-class setup is required. Select **BandUp Backend - Stop** to stop the backend while preserving volumes, or **BandUp Full App** for FE+BE. Backend-only leaves frontend port 3000 alone. The launcher finishes after startup; containers keep running. See [LOCAL-SETUP](docs/engineering/LOCAL-SETUP.md#bấm-run-trong-intellij) for details. Existing secret env files stay unchanged.
+A Writing submission takes the following path. Each database transaction is local to one service.
 
-For ready personal-local configuration, keep the FE repository alongside BE and run:
+```mermaid
+sequenceDiagram
+  participant U as Browser via Gateway
+  participant P as Practice
+  participant K as Kafka
+  participant A as Assessment
+  participant T as AI Tutor
+  participant L as Learning Profile
+  U->>P: Submit expected revision and command key
+  P->>P: Commit frozen attempt and outbox row together
+  P-->>U: Accepted for processing
+  P->>K: Relay attempt.submitted
+  K->>A: Deliver attempt event
+  A->>A: Commit deduplication record, evaluation and job
+  A->>P: Read submitted snapshot
+  A->>T: Request grounded assessment
+  T-->>A: Job status and validated output when ready
+  A->>A: Commit accepted result and outbox row
+  A->>K: Relay assessment result
+  K->>L: Deliver result identifier
+  L->>A: Fetch authorized projection
+  L->>L: Update evidence and flag future lessons for refresh
+  U->>A: Read saved evaluation
+```
+
+[Practice relay](services/practice-service/src/main/java/com/bandup/practice/messaging/OutboxRelay.java) publishes versioned [events](contracts/events/). A broker outage leaves pending rows. [AttemptConsumer](services/assessment-service/src/main/java/com/bandup/assessment/messaging/AttemptConsumer.java) commits offsets after processing and seeks back on failure. Duplicate event inserts are ignored. Invalid envelopes are quarantined in `rejected_events` by fingerprint and code. The quarantine is a database table. This consumer has no separate Kafka dead-letter topic. HTTP 202 confirms a saved submission pending assessment. A saved assessment can precede the profile update.
+
+## 7. Security architecture
+
+- [Gateway security](gateway/src/main/java/com/bandup/gateway/security/) uses Keycloak authorization code with PKCE, a Redis-backed session, server-side token refresh and token relay. The browser uses a session cookie and CSRF header. Logout and invalidation end local session access.
+- Services validate JWT signature, issuer, audience and expiry, then apply scopes, application grants and owner checks. Internal service access and learner access are separate. A legacy realm admin role alone does not grant the composite [application administrator](docs/engineering/SOLO-ADMIN-HANDOFF.md) permissions.
+- Keep provider and database credentials in private runtime configuration. Use secure cookies and HTTPS outside local HTTP. Keep service ports, storage and management endpoints private.
+
+## 8. Reliability and observability
+
+[Assessment workers](services/assessment-service/src/main/java/com/bandup/assessment/evaluation/AssessmentWorker.java) bound dependency retries. AI jobs use leases. A queued job can be cancelled, while running work receives a cancellation request and may already incur cost. Uncertain provider outcomes can enter `REVIEW_NEEDED` to avoid duplicate charges.
+
+[Usage ledgers](services/ai-tutor-service/src/main/java/com/bandup/aitutor/usage/) reserve quota and record token counts, audio seconds, simulated or unknown usage and rate-card estimates. Missing prices remain unknown. Operator actions have audit records. RFC 9457 problem handlers classify validation, conflict and dependency errors with recovery guidance.
+
+Structured logs and request/trace IDs support correlation. The optional [operations stack](infra/compose.observability.yaml) exposes private health and Prometheus endpoints, Grafana and Alertmanager. Trace propagation and sampling alone do not establish a deployed tracing backend or production SLO.
+
+## 9. API documentation
+
+All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](contracts/openapi/) in a local Swagger Editor. Files marked `.draft` are historical. There is no bundled Swagger UI. Check newer handlers against the versioned contracts.
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| GET `/auth/csrf` | Browser session | Obtain the header name and token for a write |
+| GET `/profile/dashboard` | Learner | Read evidence, roadmap and activity |
+| POST `/profile/plans` | Learner with command key | Generate or refresh a daily session |
+| PATCH `/practice/attempts/{id}/draft` | Owner | Save against the expected revision |
+| POST `/practice/attempts/{id}/submit` | Owner with command key | Freeze the attempt |
+| GET `/assessments/by-attempt/{id}` | Owner | Recover grading status |
+| POST `/admin/content/knowledge/uploads` | Knowledge publisher | Queue a document for indexing |
+| GET `/admin/ai/usage/summary` | AI viewer, operator or budget manager | Inspect usage and estimated cost |
+
+## 10. Database architecture
+
+Local Compose runs one PostgreSQL instance with separate logical databases and credentials. Cross-service references use identifiers, REST and events. Foreign keys and uniqueness constraints apply within each database.
+
+| Owner and schema history | Relationships |
+| --- | --- |
+| Keycloak · `identity_db` | Identities and clients managed by Keycloak |
+| [Content](services/content-service/src/main/resources/db/migration/) · `content_db` | Sources, versioned documents, chunks and index revisions. The vector extension stores embeddings |
+| [Practice](services/practice-service/src/main/resources/db/migration/) · `practice_db` | Sessions, attempts, responses, media references, exams and outbox |
+| [Assessment](services/assessment-service/src/main/resources/db/migration/) · `assessment_db` | Evaluations, findings, jobs, processed events and outbox |
+| [AI Tutor](services/ai-tutor-service/src/main/resources/db/migration/) · `ai_db` | Jobs, coach threads, reservations, usage and incidents |
+| [Learning Profile](services/learning-profile-service/src/main/resources/db/migration/) · `profile_db` | Preferences, accepted evidence, skills, mistakes, plans and vocabulary reviews |
+
+[Bootstrap SQL](infra/postgres/) provisions empty volumes. Each domain service runs its own Flyway migrations. Existing volumes need additive provisioning, including the vector extension in Content. Preserve applied migrations and data. Never remove persistent volumes to fix an upgrade. See the [Content provisioning](docs/engineering/M3-HANDOFF.md) and [Practice and Kafka](docs/engineering/M4-HANDOFF.md) handoffs before upgrading older installations. The [seed importer](scripts/import-content-seeds.py) creates drafts pending review.
+
+## 11. Local development
+
+Install Docker with Compose and Python 3. Place both checkouts side by side as `BandUp_AI_BE` and `BandUp_AI_FE`. Run from the backend root on a private development machine.
 
 ```sh
 ./scripts/run-local.sh
 ```
 
-Creates a missing ignored private `.env` once with blank `OPENAI_API_KEY`/`DEEPGRAM_API_KEY` and generated internal credentials; preserves existing files without opening them. Owner enters keys in that backend file and reruns the launcher. App3000, identity8081, local Mailpit inbox8025. See [LOCAL-SETUP](docs/engineering/LOCAL-SETUP.md) for exact setup, limits, safe key entry and corpus/provider/staging gates. Agent/CI never run this launcher with owner secrets or make paid calls.
+The [launcher](scripts/run-local.sh) combines core, media and local Compose files with the messaging profile. It initializes a missing private `.env` with generated internal credentials and blank provider keys. Existing files are preserved. For separately authorized live use, the operator supplies `OPENAI_API_KEY` and `DEEPGRAM_API_KEY` privately and recreates services. Never send keys to the browser, pass them as command arguments or commit them. Agents and CI must use the isolated harness and simulated providers.
 
-Local HTTP requires an explicit `SESSION_COOKIE_SECURE=false`; staging/prod requires HTTPS and secure cookies. BFF and Keycloak origins must match registered redirects exactly. Domain services, Redis and PostgreSQL have no host-published ports. Keycloak registration/email verification/reset requires operator-configured SMTP; SMTP delivery is not claimed verified by the local preverified test account.
+Open [the app](http://localhost:3000), [Keycloak](http://localhost:8081) or [Mailpit](http://localhost:8025). Gateway listens on loopback port 8080. For a separate frontend dev server use `./scripts/run-local.sh --backend-only`. The `--stop-backend` option stops backend containers and preserves volumes and the frontend. [IntelliJ configurations](.run/) expose the same modes.
 
-Staging inputs: VPS/SSH access, app/identity DNS names, TLS, SMTP, private registry pull access and backup destination. None is provisioned by this change. The manually dispatched image workflow builds/tests/scans before GHCR publication. `scripts/deploy-staging.sh` consumes pre-injected runtime variables and prebuilt commit-tagged images; it does not source an env file. Apply `infra/compose.staging.yaml` with the core file, using `infra/nginx.conf.example` as the reverse-proxy template. No production deployment, automatic merge or real provider call is performed.
+**Troubleshooting.** Free conflicting ports before starting. For login loops check `PUBLIC_ORIGIN`, `IDENTITY_ORIGIN`, `OIDC_ISSUER`, registered redirects and `SESSION_COOKIE_SECURE=false` for local HTTP only. Email verification and password reset require working Keycloak SMTP settings. An empty catalog requires eligible published material. For pending assessments check Kafka, the outbox and job status before retrying. See [local setup](docs/engineering/LOCAL-SETUP.md) and [existing-volume guidance](docs/engineering/M5-HANDOFF.md).
 
-## Contracts, migrations and handoff
+## 12. Testing and engineering quality
 
-- Executable contracts: `contracts/openapi/*-v1.json`; files marked `.draft` are historical design references.
-- Current 18-route/API and rollout matrix: [M8-ROUTES.md](docs/engineering/M8-ROUTES.md).
-- Navigation: [docs/MASTER.md](docs/MASTER.md).
-- Evidence and remaining work: [docs/engineering/STATUS.md](docs/engineering/STATUS.md).
-- Development/security boundaries: [AGENTS.md](AGENTS.md) and [ADL + ponytail](docs/engineering/AGENT-WORKFLOW.md).
+For host verification use JDK 21, Python 3, Node.js 24 with npm, Docker and a free local test stack on ports 8080 and 8081.
 
-Existing databases: PostgreSQL init SQL only provisions new empty volumes. V1/V2 are additive service-owned migrations. Do not edit applied migrations or run deployment `down --volumes`. Back out app images only when the previous version remains compatible; test backup/restore before any real pilot.
+```sh
+./mvnw -B verify
+python3 scripts/check-secret-boundaries.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
+npm ci --ignore-scripts --prefix scripts/browser
+npm run contracts --prefix scripts/browser
+npx --prefix scripts/browser playwright install chromium
+python3 scripts/local-check.py --operations --speaking
+```
 
-## Resumed M1 verification — 30/11/2026
+[CI](.github/workflows/ci.yml) runs Maven verification, Python checks, OpenAPI linting and isolated acceptance jobs. JUnit and Testcontainers exercise real stores, replay, ownership, spacing rules and AI output rejection. Redocly linting checks descriptions and structure. Runtime contract parity requires separate checks.
 
-The user resumed work after M0. M0 handoff is integrated without merging either PR into main. See [M1 handoff](docs/engineering/M1-HANDOFF.md) for current evidence. Required draft revision validation, framework 404/405 errors, bounded database-outage 503/recovery, W3C trace propagation, and automated OpenAPI lint are covered. Existing security/env rules are unchanged.
+For paired acceptance install frontend dependencies first and run `python3 scripts/local-check.py --frontend --operations --speaking` instead of the last command. The harness uses temporary credentials, a separate Compose project and simulated providers. On macOS it can use installed Chrome. The separate [paid smoke tool](scripts/local-paid-check.py) requires explicit operator authorization.
 
-## M3 Content service
-Current review branch adds internal content-service8082/content_db. For existing volumes, follow docs/engineering/M3-HANDOFF.md additive provisioning and realm update; do not reset volumes. Supply CONTENT_DB_PASSWORD through runtime configuration. scripts/import-content-seeds.py accepts config via stdin and imports20 pending-review draft fixtures; it does not publish. Learning Hub and Writing Studio now use the published catalog, with an honest empty state until an independent reviewer and publisher complete the workflow. See M3-TASK.md for BR/tests and the remaining human corpus gate.
+## 13. Deployment
 
-## M4 Practice and lazy routes
-Practice service8083/practice_db stores versioned drafts and immutable submissions. Local optional Kafka profile: `--profile messaging`; acceptance script includes it automatically. Broker outage retains durable outbox, so202 is saved/pending rather than graded. For existing volumes and authenticated staging Kafka, follow docs/engineering/M4-HANDOFF.md; no secret env file reads or volume resets. FE routes now lazy-load and Studio autosaves to the server with explicit conflict/outcome recovery. M4 is merged; M5 integration remains subject to its own review/release gates.
+The [manual release workflow](.github/workflows/release-staging.yml) builds, scans and publishes images to GHCR. [Staging tooling](scripts/deploy-staging.sh) uses prebuilt images, injected configuration and [Compose overlays](infra/compose.staging.yaml). [Nginx](infra/nginx.conf.example) is an edge template. DNS, TLS, SMTP, registry access, backups, restore rehearsal and monitoring require operator verification. Follow the [operations runbook](docs/engineering/M9-OPERATIONS.md) before a pilot. No live deployment is asserted.
 
-## M5 grounded assessment and AI Tutor
-See [M5 handoff](docs/engineering/M5-HANDOFF.md) for service ownership, policies, API contracts, additive rollout/backout and actual evidence. The ordinary acceptance script uses a clearly simulated provider. Owner-run optional local OpenAI check: `python3 scripts/local-paid-check.py`; hidden terminal key entry, bounded3-call synthetic test, no automatic paid retry. Never pass a key as a CLI argument or send it to chat. Paid execution and expert grading are separate from engineering CI. Stop before M5 merge/deploy/M6.
+## 14. Engineering limitations and roadmap
 
-## M9 local operations checkpoint
+M10 includes the skill studios, vocabulary review, grammar and two-section timed practice. M11 adds starting evidence, scheduling, daily lessons, replanning and activity history. Diagnostic coverage depends on the reviewed bank. The roadmap is heuristic. Calibrated bands, licensed content breadth, live provider behavior and end-to-end recovery under real load need independent verification. Remaining code debt includes HTTP handlers with embedded SQL and historical contracts that lag newer features.
 
-Read [M9-OPERATIONS](docs/engineering/M9-OPERATIONS.md) for the opt-in private metrics/alerts stack, confirmed data requests, controlled erasure, encrypted all6-DB backup/quarantine restore and digest-pinned staging preflight. `python3 scripts/local-check.py --frontend --operations` uses only generated synthetic credentials/data and simulated providers. No actual staging, paid provider, production SLO, human pilot or legal retention completion is implied. No automatic age-based deletion. Stop for owner review before merge/deploy/M10.
+## 15. Documentation index
+
+[Master navigation](docs/MASTER.md) · [Status](docs/engineering/STATUS.md) · [System design](docs/architecture/SYSTEM-ARCHITECTURE.md) · [Java packages](ARCHITECTURE.md) · [Business rules](docs/product/BUSINESS-RULES.md) · [RAG design](docs/ai/KNOWLEDGE-RAG.md) · [API conventions](docs/contracts/API-CONTRACTS.md) · [Event contracts](docs/contracts/EVENT-CONTRACTS.md) · [Security](docs/security/AUTH-SECURITY.md) · [M11 Journey](docs/engineering/M11-JOURNEY.md) · [Agent instructions](AGENTS.md) · [Workflow](docs/engineering/AGENT-WORKFLOW.md) · [Foundation](docs/engineering/M1-HANDOFF.md) · [Original route matrix](docs/engineering/M8-ROUTES.md)

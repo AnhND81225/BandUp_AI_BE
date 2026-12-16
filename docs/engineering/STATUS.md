@@ -1,5 +1,21 @@
 # BandUp implementation status
 
+## 16 December 2026 · M11f local verification
+
+[Seven-day activity comparison](M11-JOURNEY.md) on paired m11-weekly-review branches. Learning Profile passed Spotless and 45 tests. OpenAPI lint passed with 25 warnings. Frontend passed lint, formatting, 58 API, legacy and admin tests, an isolated Vite build and Chrome Journey checks at six widths with synthetic data. No live learner or provider verification, merge or deployment.
+
+## 16 December 2026 · M11e in review
+
+[Study streaks and achievements](M11-JOURNEY.md) on paired m11-milestones branches. The isolated Learning Profile suite passed 44 tests. Frontend checks passed 58 tests, lint, formatting, an isolated Vite build and the Chrome Journey fixture at six widths. No live learner or provider verification.
+
+## 16 December 2026 · M11c and M11d merged into unified-ai-coach via BE #43 and FE #61
+
+[Journey](M11-JOURNEY.md) adds a daily session summary and replans remaining lessons after a skip. Based on the paired unified-ai-coach branches. Learning Profile passed 42 tests with Testcontainers, including replacement, replay and exhaustion. Frontend passed 58 API, Admin and legacy tests plus the synthetic Chrome Journey checks. No live bank, provider, deployment or owner environment verification.
+
+## 16 December 2026 · M11a and M11b merged into unified-ai-coach via BE #42 and FE #60
+
+[Learning Journey](M11-JOURNEY.md) adds per-skill starting results and a suggested calendar to the dashboard. Paired m11-journey branches build on unified-ai-coach after the Journey merges. The learning profile service passed 40 tests with isolated data. Chrome Journey checks used synthetic responses. Live content, calibration and deployment remain outside this verification.
+
 ## 16 December 2026 · M10e merged via BE #38 and FE #55, integration fixes in review
 
 [Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 127/127 and FE tests passed 58/58. Free practice navigation and guided rewrite comparisons run locally in the frontend. Live Brave checks reached empty Academic banks and all 14 author templates. Independent review and live positive submission remain open.
@@ -175,3 +191,11 @@ Local verification with Java 21 and isolated containers passed all 28 Practice t
 ### 2026-12-14 · Mistake DNA follow-up
 
 Paired fix-mistake-dna branches (FE PR #44). Profile V8 and startup repair group eligible legacy Writing findings without editing original evidence. See M6-TASK for rollout constraints. Local verification with ./mvnw -o -B -pl services/learning-profile-service spotless:apply test passed 32 tests including PostgreSQL repair, repeated startup, ownership and correction linkage. FE lint, format, Vite build with envDir disabled, 58 unit tests and synthetic Chrome all-routes checks passed at six widths. No owner stack, real learner data or paid calls used. Pending review and rollout.
+
+## 16 December 2026 · Unified AI Coach UI in review
+
+The frontend consolidates the saved guided conversation in the app shell and resumes pending replies after reload. The [UI specification](../product/UI-UX-SPEC.md) describes the shared desktop and mobile experience. Chrome verification used synthetic responses. Backend APIs, data access and service boundaries are unchanged.
+
+## 16 December 2026 · Learning Journey stages in review
+
+[Learning Journey](../product/UI-UX-SPEC.md) now presents four practice milestones around the learner’s target. The frontend reads existing plan, dashboard, diagnostic and timed exam data. Recent history limits apply. No schema, scoring, authorization or service changes.

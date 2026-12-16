@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 class AdaptiveController {
   private final AdaptiveStore s;
+  private final JourneyService journey;
   private final AdaptivePlanner planner;
   private final ServiceHttp http;
   private final String assessment, practice, ai;
@@ -23,12 +24,14 @@ class AdaptiveController {
   AdaptiveController(
       AdaptiveStore s,
       AdaptivePlanner planner,
+      JourneyService journey,
       ServiceHttp http,
       @Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,
       @Value("${PRACTICE_URL:http://practice-service:8083}") String practice,
       @Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai) {
     this.ai = ai;
     this.s = s;
+    this.journey = journey;
     this.planner = planner;
     this.http = http;
     this.assessment = assessment;
@@ -225,24 +228,38 @@ class AdaptiveController {
   @PreAuthorize("hasRole('LEARNER')")
   Map<String, Object> dashboard(@AuthenticationPrincipal Jwt jwt) {
     String owner = jwt.getSubject();
-    return Map.of(
-        "skills",
-        skills(owner),
-        "mistakes",
-        mistakes(owner),
-        "projection",
-        checkpoint(owner),
-        "trend",
-        trend(owner),
-        "completedTaskCount",
-        s.db
-            .sql(
-                "SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE p.owner_id=:owner AND t.state='COMPLETED'")
-            .param("owner", owner)
-            .query(Long.class)
-            .single(),
-        "estimatedBandAvailable",
-        false);
+    var samples =
+        journey.startingResults(owner).stream()
+            .collect(
+                java.util.stream.Collectors.partitioningBy(
+                    row -> "DIAGNOSTIC".equals(row.get("kind"))));
+    var baseline = samples.get(true);
+    var result =
+        new LinkedHashMap<String, Object>(
+            Map.of(
+                "skills",
+                skills(owner),
+                "mistakes",
+                mistakes(owner),
+                "projection",
+                checkpoint(owner),
+                "trend",
+                trend(owner),
+                "baseline",
+                baseline,
+                "completedTaskCount",
+                s.db
+                    .sql(
+                        "SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE p.owner_id=:owner AND t.state='COMPLETED'")
+                    .param("owner", owner)
+                    .query(Long.class)
+                    .single(),
+                "estimatedBandAvailable",
+                false));
+    journey.activity(owner).ifPresent(activity -> result.put("activity", activity));
+    result.put("practiceSamples", samples.get(false));
+    journey.roadmap(owner, baseline.isEmpty()).ifPresent(roadmap -> result.put("roadmap", roadmap));
+    return result;
   }
 
   private List<Map<String, Object>> trend(String owner) {

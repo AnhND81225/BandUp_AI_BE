@@ -213,6 +213,193 @@ class AdaptiveIntegrationTest {
 
   @Autowired WritingPatternRepair repair;
 
+  private Map<String, Object> diagnostic(
+      Instant at, boolean correct, boolean assisted, String type) {
+    var r =
+        result(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            1,
+            at,
+            UUID.randomUUID().toString(),
+            correct,
+            assisted,
+            true);
+    var context = s.parse(s.json(r.get("context")));
+    context.put("contentType", type);
+    r.put("context", context);
+    return r;
+  }
+
+  @Test
+  void practiceDoesNotEstablishDiagnosticOrMastery() throws Exception {
+    apply(diagnostic(Instant.now(), true, false, "READING"));
+    apply(diagnostic(Instant.now(), false, false, "LISTENING"));
+    var blank = diagnostic(Instant.now(), false, false, "DIAGNOSTIC");
+    blank.put(
+        "feedback",
+        Map.of(
+            "findings",
+            List.of(),
+            "coverage",
+            List.of(
+                Map.of(
+                    "skillId",
+                    "grammar.agreement",
+                    "patternKey",
+                    "agreement",
+                    "reviewed",
+                    true,
+                    "answered",
+                    false,
+                    "correct",
+                    false))));
+    apply(blank);
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.baseline").isEmpty())
+        .andExpect(jsonPath("$.practiceSamples.length()").value(2))
+        .andExpect(jsonPath("$.practiceSamples[0].skillId").value("listening"))
+        .andExpect(jsonPath("$.practiceSamples[1].correct").value(5))
+        .andExpect(jsonPath("$.roadmap.phases[0].stage").value("DIAGNOSTIC"));
+    assertEquals(0, count("skill_state"));
+  }
+
+  @Test
+  void roadmapReflectsTheSavedGoalAndExamCalendar() throws Exception {
+    apply(diagnostic(Instant.now(), false, false, "DIAGNOSTIC"));
+    s.db
+        .sql(
+            "UPDATE learner_preference SET timezone='Asia/Ho_Chi_Minh',target_band=7.5,daily_minutes=30,exam_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+10 WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.roadmap.targetBand").value(7.5))
+        .andExpect(jsonPath("$.roadmap.focusSkill").value("grammar.agreement"))
+        .andExpect(jsonPath("$.roadmap.phases[0].stage").value("PRACTICE"))
+        .andExpect(jsonPath("$.roadmap.phases[0].minutes").value(180))
+        .andExpect(jsonPath("$.roadmap.phases[2].minutes").value(60));
+    s.db
+        .sql(
+            "UPDATE learner_preference SET target_band=6.5,official_score=7,daily_minutes=15 WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.roadmap.strategy").value("MAINTAIN"))
+        .andExpect(jsonPath("$.roadmap.phases[0].minutes").value(60));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.roadmap").doesNotExist());
+  }
+
+  @Test
+  void scheduleExcludesExamDayAndKeepsDatedBoundaries() {
+    var start = LocalDate.of(2026, 1, 1);
+    var exam = start.plusDays(20);
+    var plan = JourneyService.schedule(start, start, exam, 30, 7, false, true, null);
+    assertEquals("DIAGNOSTIC", plan.phases().getFirst().stage());
+    assertEquals(exam.minusDays(1), plan.phases().getLast().end());
+    assertEquals(600, plan.phases().stream().mapToLong(JourneyService.Phase::minutes).sum());
+    var later = JourneyService.schedule(exam.minusDays(1), start, exam, 30, 7, false, true, null);
+    assertEquals("TIMED", later.phases().getFirst().stage());
+    assertEquals(30, later.phases().getFirst().minutes());
+    assertTrue(
+        JourneyService.schedule(exam, start, exam, 30, 7, false, true, null).phases().isEmpty());
+    assertEquals(
+        "EXPIRED",
+        JourneyService.schedule(exam, start, start, 30, 7, false, true, null).dateStatus());
+    assertEquals(
+        35,
+        JourneyService.schedule(start, start, null, 5, 7, false, true, null).phases().stream()
+            .mapToLong(JourneyService.Phase::minutes)
+            .sum());
+  }
+
+  @Test
+  void streakUsesFullHistoryAndExpiresOnlyAfterAMissedDay() {
+    var today = LocalDate.of(2028, 3, 1);
+    var dates = today.minusDays(40).datesUntil(today).toList();
+    var activity = JourneyService.activity(today, dates);
+    assertEquals(40, activity.currentDays());
+    assertEquals(6, activity.recentDates().size());
+    assertEquals(7, activity.previousStudyDays());
+    var missed = JourneyService.activity(today.plusDays(1), dates);
+    assertEquals(0, missed.currentDays());
+    assertEquals(40, missed.bestDays());
+    assertEquals(0, JourneyService.activity(today, List.of()).studyDays());
+    var resumed =
+        JourneyService.activity(
+            today,
+            List.of(today.minusDays(4), today.minusDays(3), today, today, today.plusDays(1)));
+    assertEquals(1, resumed.currentDays());
+    assertEquals(2, resumed.bestDays());
+    assertEquals(3, resumed.studyDays());
+  }
+
+  @Test
+  void consecutiveStudyWindowsExcludeDuplicatesAndDoNotOverlap() {
+    var today = LocalDate.of(2027, 1, 4);
+    var days = List.of(14, 13, 13, 7, 6, 0, -1).stream().map(today::minusDays).toList();
+    var activity = JourneyService.activity(today, days);
+    assertEquals(2, activity.previousStudyDays());
+    assertEquals(List.of(today.minusDays(6), today), activity.recentDates());
+    assertEquals(5, activity.studyDays());
+  }
+
+  @Test
+  void dashboardCountsDistinctOwnedStudyDatesWithoutChangingMastery() throws Exception {
+    var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+    var today = LocalDate.now(zone);
+    var midnight = today.minusDays(1).atStartOfDay(zone).toInstant();
+    for (int seconds : List.of(-1, 0, 1)) {
+      apply(
+          result(
+              UUID.randomUUID(),
+              UUID.randomUUID(),
+              1,
+              midnight.plusSeconds(seconds),
+              "study" + seconds,
+              true,
+              true,
+              true));
+    }
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.today").value(today.toString()))
+        .andExpect(jsonPath("$.activity.currentDays").value(2))
+        .andExpect(jsonPath("$.activity.bestDays").value(2))
+        .andExpect(jsonPath("$.activity.studyDays").value(2))
+        .andExpect(jsonPath("$.activity.previousStudyDays").value(0))
+        .andExpect(jsonPath("$.activity.recentDates[0]").value(today.minusDays(2).toString()));
+    assertEquals(0, count("skill_achievement"));
+    s.db.sql("UPDATE learner_preference SET timezone='UTC' WHERE owner_id='alice'").update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.activity.studyDays").value(2));
+    s.tx.executeWithoutResult(tx -> s.lock("other"));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.activity.studyDays").value(0));
+  }
+
+  @Test
+  void startingPointUsesOnlyFirstOwnedIndependentDiagnosticOnCurrentTrack() throws Exception {
+    var now = Instant.now();
+    apply(diagnostic(now.minusSeconds(300), true, true, "DIAGNOSTIC"));
+    apply(diagnostic(now.minusSeconds(200), true, false, "TRANSFER"));
+    apply(diagnostic(now.minusSeconds(100), false, false, "DIAGNOSTIC"));
+    apply(diagnostic(now, true, false, "DIAGNOSTIC"));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.baseline.length()").value(1))
+        .andExpect(jsonPath("$.baseline[0].skillId").value("grammar.agreement"))
+        .andExpect(jsonPath("$.baseline[0].correct").value(4))
+        .andExpect(jsonPath("$.baseline[0].answered").value(5));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.baseline").isEmpty());
+    s.db
+        .sql("UPDATE learner_preference SET exam_track='General Training' WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.baseline").isEmpty());
+  }
+
   @Test
   void writingCategoriesSeparateWithoutGrantingIndependentCredit() throws Exception {
     var r =
@@ -953,6 +1140,29 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void dailyMissionResumesActiveWorkAndCountsOnlyAssignedMinutes() {
+    var summary =
+        AdaptivePlanner.mission(
+            List.of(
+                Map.of("id", "ready", "state", "READY", "minutes", 5),
+                Map.of("id", "done", "state", "COMPLETED", "minutes", 10),
+                Map.of("id", "skip", "state", "SKIPPED", "minutes", 10),
+                Map.of("id", "active", "state", "ACTIVE", "minutes", 15)));
+    assertEquals(
+        Map.of(
+            "nextTaskId",
+            "active",
+            "plannedMinutes",
+            30,
+            "completedMinutes",
+            10,
+            "skippedTasks",
+            1),
+        summary);
+    assertNull(AdaptivePlanner.mission(List.of()).get("nextTaskId"));
+  }
+
+  @Test
   void planCannotCompleteWithoutAcceptedOutcomeAndSkippedTasksDoNotGainMastery() throws Exception {
     UUID plan = UUID.randomUUID(), task = UUID.randomUUID();
     s.tx.executeWithoutResult(tx -> {
@@ -982,6 +1192,8 @@ class AdaptiveIntegrationTest {
     var skipped = planner.action("alice", UUID.randomUUID(), plan, task, 1, false);
     assertEquals(
         "SKIPPED", s.json.valueToTree(skipped.get("tasks")).get(0).path("state").asString());
+    assertNull(s.json.valueToTree(skipped).at("/mission/nextTaskId").asString(null));
+    assertEquals(1, s.json.valueToTree(skipped).at("/mission/skippedTasks").asInt());
     assertEquals(0, count("skill_state"));
   }
 
@@ -1096,6 +1308,67 @@ class AdaptiveIntegrationTest {
     assertEquals(
         "TRANSFER",
         s.json.valueToTree(p.get("tasks")).get(0).path("content").path("type").asString());
+  }
+
+  @Test
+  void skippedMissionReplansOnceWithoutReschedulingSkippedContent() {
+    var first =
+        Map.of(
+            "versionId",
+            UUID.randomUUID(),
+            "type",
+            "DIAGNOSTIC",
+            "minutes",
+            5,
+            "contentHash",
+            "first",
+            "skillId",
+            "grammar.agreement");
+    var other =
+        Map.of(
+            "versionId",
+            UUID.randomUUID(),
+            "type",
+            "DIAGNOSTIC",
+            "minutes",
+            5,
+            "contentHash",
+            "other",
+            "skillId",
+            "grammar.agreement");
+    when(http.get(contains("/internal/content/plan-bank")))
+        .thenReturn(Map.of("items", List.of(first, other), "skills", List.of()));
+    var initial = s.json.valueToTree(planner.create("alice", UUID.randomUUID(), 5));
+    UUID plan = UUID.fromString(initial.path("id").asString());
+    UUID task = UUID.fromString(initial.at("/mission/nextTaskId").asString());
+    UUID key = UUID.randomUUID();
+    var skipped = planner.action("alice", key, plan, task, 1, false);
+    assertEquals(true, skipped.get("refreshPending"));
+    planner.refresh();
+    var updated = s.json.valueToTree(planner.today("alice", 5));
+    assertFalse(updated.path("refreshPending").asBoolean());
+    assertEquals(1, updated.at("/mission/skippedTasks").asInt());
+    assertEquals(5, updated.at("/mission/plannedMinutes").asInt());
+    assertEquals(0, updated.at("/mission/completedMinutes").asInt());
+    assertEquals("READY", updated.at("/tasks/1/state").asString());
+    assertNotEquals(
+        initial.at("/tasks/0/content/contentHash"), updated.at("/tasks/1/content/contentHash"));
+    assertEquals(updated.at("/tasks/1/id"), updated.at("/mission/nextTaskId"));
+    planner.action("alice", key, plan, task, 1, false);
+    planner.refresh();
+    assertEquals(updated, s.json.valueToTree(planner.today("alice", 5)));
+    planner.action(
+        "alice",
+        UUID.randomUUID(),
+        plan,
+        UUID.fromString(updated.at("/mission/nextTaskId").asString()),
+        updated.path("version").asLong(),
+        false);
+    planner.refresh();
+    var exhausted = s.json.valueToTree(planner.today("alice", 5));
+    assertTrue(exhausted.at("/mission/nextTaskId").isNull());
+    assertEquals("NO_ELIGIBLE_REVIEWED_CONTENT", exhausted.path("availability").asString());
+    assertEquals(2, exhausted.at("/mission/skippedTasks").asInt());
   }
 
   @Test
