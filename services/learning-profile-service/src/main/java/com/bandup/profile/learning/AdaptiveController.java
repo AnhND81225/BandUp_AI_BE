@@ -264,7 +264,25 @@ class AdaptiveController {
 
   private List<Map<String, Object>> trend(String owner) {
     return s.rows(
-        "SELECT jsonb_build_object('studyDate',study_date,'submittedAttemptCount',count(DISTINCT attempt_id),'findingAttemptCount',count(DISTINCT attempt_id) FILTER(WHERE has_finding),'objectiveMeasuredAttemptCount',count(DISTINCT attempt_id) FILTER(WHERE objective))::text FROM (SELECT e.attempt_id,(e.body->'context'->>'submittedAt')::timestamptz AT TIME ZONE p.timezone AS study_time,COALESCE((e.body->'context'->>'studyDate')::date,((e.body->'context'->>'submittedAt')::timestamptz AT TIME ZONE p.timezone)::date) AS study_date,jsonb_array_length(e.body->'feedback'->'findings')>0 AS has_finding,e.body->>'measurement'='REVIEWED_OBJECTIVE' AS objective FROM assessment_evidence e JOIN learner_preference p ON p.owner_id=e.owner_id WHERE e.owner_id=:owner AND e.active) d GROUP BY study_date ORDER BY study_date DESC LIMIT 30",
+        """
+        SELECT jsonb_build_object(
+          'studyDate', study_date,
+          'skillIds', COALESCE(jsonb_agg(DISTINCT skill ORDER BY skill)
+            FILTER (WHERE skill IS NOT NULL), '[]'::jsonb),
+          'submittedAttemptCount', count(DISTINCT attempt_id),
+          'findingAttemptCount', count(DISTINCT attempt_id) FILTER (WHERE has_finding),
+          'objectiveMeasuredAttemptCount', count(DISTINCT attempt_id) FILTER (WHERE objective)
+        )::text
+        FROM (
+          SELECT e.attempt_id, NULLIF(trim(e.body->'context'->>'skillId'), '') AS skill,
+            COALESCE((e.body->'context'->>'studyDate')::date,
+              ((e.body->'context'->>'submittedAt')::timestamptz AT TIME ZONE p.timezone)::date) AS study_date,
+            jsonb_array_length(e.body->'feedback'->'findings') > 0 AS has_finding,
+            e.body->>'measurement' = 'REVIEWED_OBJECTIVE' AS objective
+          FROM assessment_evidence e JOIN learner_preference p ON p.owner_id=e.owner_id
+          WHERE e.owner_id=:owner AND e.active
+        ) d GROUP BY study_date ORDER BY study_date DESC LIMIT 30
+        """,
         Map.of("owner", owner));
   }
 

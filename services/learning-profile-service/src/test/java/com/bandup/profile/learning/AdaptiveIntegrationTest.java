@@ -368,6 +368,10 @@ class AdaptiveIntegrationTest {
         .andExpect(jsonPath("$.activity.bestDays").value(2))
         .andExpect(jsonPath("$.activity.studyDays").value(2))
         .andExpect(jsonPath("$.activity.previousStudyDays").value(0))
+        .andExpect(jsonPath("$.trend[0].studyDate").value(today.minusDays(1).toString()))
+        .andExpect(jsonPath("$.trend[0].submittedAttemptCount").value(2))
+        .andExpect(jsonPath("$.trend[0].skillIds.length()").value(1))
+        .andExpect(jsonPath("$.trend[0].skillIds[0]").value("grammar.agreement"))
         .andExpect(jsonPath("$.activity.recentDates[0]").value(today.minusDays(2).toString()));
     assertEquals(0, count("skill_achievement"));
     s.db.sql("UPDATE learner_preference SET timezone='UTC' WHERE owner_id='alice'").update();
@@ -375,6 +379,7 @@ class AdaptiveIntegrationTest {
         .andExpect(jsonPath("$.activity.studyDays").value(2));
     s.tx.executeWithoutResult(tx -> s.lock("other"));
     mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.trend").isEmpty())
         .andExpect(jsonPath("$.activity.studyDays").value(0));
   }
 
