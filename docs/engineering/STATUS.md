@@ -179,3 +179,7 @@ Paired fix-mistake-dna branches (FE PR #44). Profile V8 and startup repair group
 ## 16 December 2026 · Unified AI Coach UI in review
 
 The frontend consolidates the saved guided conversation in the app shell and resumes pending replies after reload. The [UI specification](../product/UI-UX-SPEC.md) describes the shared desktop and mobile experience. Chrome verification used synthetic responses. Backend APIs, data access and service boundaries are unchanged.
+
+## 16 December 2026 · Learning Journey stages in review
+
+[Learning Journey](../product/UI-UX-SPEC.md) now presents four practice milestones around the learner’s target. The frontend reads existing plan, dashboard, diagnostic and timed exam data. Recent history limits apply. No schema, scoring, authorization or service changes.

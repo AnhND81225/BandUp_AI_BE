@@ -62,7 +62,7 @@ The central lesson canvas retains focus mode for learning and timed tests. Use o
 | /auth | Login | Account access | P0 |
 | /onboarding | Goal setup | Goal/date/time/preferences | P0 |
 | /diagnostic | Starter assessment | Clear progress, skip/continue | P0 |
-| /today | Today | One primary Start session CTA, Study plan, priority mistake | P0 |
+| /today | Learning Journey | Show the learner’s target and expand a suggested practice stage | P0 |
 | /session/:id | Learning session | Stepper, task, feedback, next; save progress | P0 |
 | /studio | Studio selector | Writing, Speaking, guided practice | P0 |
 | /studio/writing/:id | Writing workspace | Prompt, editor, timer, word count, hints, feedback | P0 |
@@ -79,7 +79,7 @@ The central lesson canvas retains focus mode for learning and timed tests. Use o
 | /admin/content | Content operations | License review, QA, publish | P0 minimal |
 
 ### Detailed UI layouts
-Today: left sidebar, greeting/goal card, big Continue/Start Learning, time selector (5/15/30/60), 2–3 personalized learning steps, priority mistake card, progress summary. Right AI coach explains why this plan was chosen. Avoid showing estimated band as primary metric without evidence.
+Learning Journey shows the profile target and four optional milestones. A submitted diagnostic or transfer check, a completed plan lesson, a skill measurement with evidence and a submitted timed exam each mark a separate stage. Prioritize an active timed exam and then the next saved lesson. Let the learner revisit any stage, choose a 5, 15, 30 or 60 minute plan and open detailed feedback. Missing history leaves the corresponding status unknown. These milestones describe practice only and cannot certify a band score.
 
 Writing: desktop 25% prompt/outline, 50% editor, 25% AI panel. In assisted mode, show suggestions gradually and allow learner to accept/dismiss. Track revision diffs and rationale. In timed mode hide hints; feedback after submit. Save draft locally/server safely; recovery on disconnect; allow disabling timer in practice.
 
