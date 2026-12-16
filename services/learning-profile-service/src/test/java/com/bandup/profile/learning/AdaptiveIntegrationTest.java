@@ -314,6 +314,59 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void streakUsesFullHistoryAndExpiresOnlyAfterAMissedDay() {
+    var today = LocalDate.of(2028, 3, 1);
+    var dates = today.minusDays(40).datesUntil(today).toList();
+    var activity = JourneyService.activity(today, dates);
+    assertEquals(40, activity.currentDays());
+    assertEquals(6, activity.recentDates().size());
+    var missed = JourneyService.activity(today.plusDays(1), dates);
+    assertEquals(0, missed.currentDays());
+    assertEquals(40, missed.bestDays());
+    assertEquals(0, JourneyService.activity(today, List.of()).studyDays());
+    var resumed =
+        JourneyService.activity(
+            today,
+            List.of(today.minusDays(4), today.minusDays(3), today, today, today.plusDays(1)));
+    assertEquals(1, resumed.currentDays());
+    assertEquals(2, resumed.bestDays());
+    assertEquals(3, resumed.studyDays());
+  }
+
+  @Test
+  void dashboardCountsDistinctOwnedStudyDatesWithoutChangingMastery() throws Exception {
+    var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+    var today = LocalDate.now(zone);
+    var midnight = today.minusDays(1).atStartOfDay(zone).toInstant();
+    for (int seconds : List.of(-1, 0, 1)) {
+      apply(
+          result(
+              UUID.randomUUID(),
+              UUID.randomUUID(),
+              1,
+              midnight.plusSeconds(seconds),
+              "study" + seconds,
+              true,
+              true,
+              true));
+    }
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.today").value(today.toString()))
+        .andExpect(jsonPath("$.activity.currentDays").value(2))
+        .andExpect(jsonPath("$.activity.bestDays").value(2))
+        .andExpect(jsonPath("$.activity.studyDays").value(2))
+        .andExpect(jsonPath("$.activity.recentDates[0]").value(today.minusDays(2).toString()));
+    assertEquals(0, count("skill_achievement"));
+    s.db.sql("UPDATE learner_preference SET timezone='UTC' WHERE owner_id='alice'").update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.activity.studyDays").value(2));
+    s.tx.executeWithoutResult(tx -> s.lock("other"));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.activity.studyDays").value(0));
+  }
+
+  @Test
   void startingPointUsesOnlyFirstOwnedIndependentDiagnosticOnCurrentTrack() throws Exception {
     var now = Instant.now();
     apply(diagnostic(now.minusSeconds(300), true, true, "DIAGNOSTIC"));

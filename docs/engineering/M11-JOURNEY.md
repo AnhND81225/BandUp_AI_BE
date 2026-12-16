@@ -25,3 +25,11 @@ The optional Plan.mission in adaptive-v1 1.3.0 describes one saved session by ow
 Accepted assessment projections and preference changes already flag saved plans. A confirmed skip now flags that session in the same transaction and changes the planner input hash. The existing five-second worker selects eligible lessons for the remaining time on the learner’s current local date. It preserves active, completed and skipped work. It excludes their content fingerprints, avoids assigning a second diagnostic while the first is active and reports an empty bank when no lessons fit. Only unstarted assignments may be replaced. Repeating the same skip command does not schedule another refresh. A bank outage retains pending work for retry.
 
 This updates the daily lesson queue. The M11b calendar stays advisory. No plan is created automatically for a fresh day. A manual refresh remains available. Verify with `./mvnw -o -pl services/learning-profile-service spotless:check test` and the browser checks listed in the FE handoff. Roll back the paired commits together. Existing plans and history are retained.
+
+## M11e · Study streaks and achievements
+
+The optional dashboard activity object in adaptive-v1 1.4.0 counts one day per distinct submission date with active assessment evidence across the authenticated learner’s tracks. Assisted assessed practice counts as activity. Drafts, page visits and unassessed drills earn no day. Retain the original study date when present. Legacy rows use the saved timezone. Ignore future dates. Today follows the current learner timezone.
+
+A streak ending yesterday stays current until the end of today. After a missed day the current streak resets and the historical best remains. Recent dates span today and the preceding six calendar days. Compute the best and current run across all distinct dates independently of the 30-row trend. The four journey milestones and historical skill achievements keep their existing evidence rules. No score, grant or mastery mutation occurs.
+
+Run the Learning Profile tests above for cross-account isolation, local midnight, timezone changes, gaps, duplicates and a 40-day streak. Revert the paired commits for rollback. No migration is required.
