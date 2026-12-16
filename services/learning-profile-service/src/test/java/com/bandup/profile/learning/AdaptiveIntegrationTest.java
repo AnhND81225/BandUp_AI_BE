@@ -1465,6 +1465,47 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void replacementReadingCanSaveWithoutFirstOpeningTheDeck() throws Exception {
+    var old = UUID.randomUUID();
+    var fresh = UUID.randomUUID();
+    var evaluation = UUID.randomUUID().toString();
+    s.db
+        .sql(
+            "INSERT INTO vocabulary_card(owner_id,lemma,sense,context,language,evaluation_id,content_version_id) VALUES('alice','book','volume','old context','en',gen_random_uuid(),:version)")
+        .param("version", old)
+        .update();
+    results.put(
+        evaluation,
+        Map.of(
+            "owner_id",
+            "alice",
+            "id",
+            evaluation,
+            "status",
+            "COMPLETED",
+            "context",
+            Map.of("contentType", "READING", "contentVersionId", fresh),
+            "feedback",
+            Map.of(
+                "vocabulary",
+                List.of(Map.of("lemma", "book", "sense", "volume", "context", "A new book.")))));
+    String url = "/api/v1/profile/vocabulary";
+    String body = s.json(Map.of("evaluationId", evaluation, "index", 0));
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenReturn(Map.of(old.toString(), true, fresh.toString(), false));
+    mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(body))
+        .andExpect(status().isConflict());
+    when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
+        .thenReturn(Map.of(old.toString(), false, fresh.toString(), true));
+    mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(body))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.created").value(true));
+    mvc.perform(get(url).with(learner("alice")))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].context").value("A new book."));
+  }
+
+  @Test
   void reviewIsAtomicDueOnlyAndOwnerScoped() throws Exception {
     var id = UUID.randomUUID();
     var version = UUID.randomUUID();

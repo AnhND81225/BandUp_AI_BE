@@ -16,9 +16,9 @@
 
 [Learning Journey](M11-JOURNEY.md) adds per-skill starting results and a suggested calendar to the dashboard. Paired m11-journey branches build on unified-ai-coach after the Journey merges. The learning profile service passed 40 tests with isolated data. Chrome Journey checks used synthetic responses. Live content, calibration and deployment remain outside this verification.
 
-## 16 December 2026 · M10e Vocabulary and Grammar in review
+## 16 December 2026 · M10e merged via BE #38 and FE #55, integration fixes in review
 
-[Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 126/126 and FE tests passed 58/58. Free practice navigation and guided rewrite comparisons run locally in the frontend. Live content review and integrated verification remain open.
+[Handoff](M10E-HANDOFF.md) covers Profile V10, scheduled reviews, retirement of invalid source references, 14 author templates, guided practice and independent transfer. Backend tests passed 127/127 and FE tests passed 58/58. Free practice navigation and guided rewrite comparisons run locally in the frontend. Live Brave checks reached empty Academic banks and all 14 author templates. Independent review and live positive submission remain open.
 
 ## 16 December 2026 · M10d timed simulation merged via BE #37 and FE #53
 
