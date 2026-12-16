@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -1905,6 +1905,12 @@
               "studyDays": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "previousStudyDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7,
+                "description": "Distinct assessed days from 13 through 7 local calendar days before today, inclusive."
               },
               "recentDates": {
                 "type": "array",

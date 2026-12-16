@@ -320,6 +320,7 @@ class AdaptiveIntegrationTest {
     var activity = JourneyService.activity(today, dates);
     assertEquals(40, activity.currentDays());
     assertEquals(6, activity.recentDates().size());
+    assertEquals(7, activity.previousStudyDays());
     var missed = JourneyService.activity(today.plusDays(1), dates);
     assertEquals(0, missed.currentDays());
     assertEquals(40, missed.bestDays());
@@ -331,6 +332,16 @@ class AdaptiveIntegrationTest {
     assertEquals(1, resumed.currentDays());
     assertEquals(2, resumed.bestDays());
     assertEquals(3, resumed.studyDays());
+  }
+
+  @Test
+  void consecutiveStudyWindowsExcludeDuplicatesAndDoNotOverlap() {
+    var today = LocalDate.of(2027, 1, 4);
+    var days = List.of(14, 13, 13, 7, 6, 0, -1).stream().map(today::minusDays).toList();
+    var activity = JourneyService.activity(today, days);
+    assertEquals(2, activity.previousStudyDays());
+    assertEquals(List.of(today.minusDays(6), today), activity.recentDates());
+    assertEquals(5, activity.studyDays());
   }
 
   @Test
@@ -356,6 +367,7 @@ class AdaptiveIntegrationTest {
         .andExpect(jsonPath("$.activity.currentDays").value(2))
         .andExpect(jsonPath("$.activity.bestDays").value(2))
         .andExpect(jsonPath("$.activity.studyDays").value(2))
+        .andExpect(jsonPath("$.activity.previousStudyDays").value(0))
         .andExpect(jsonPath("$.activity.recentDates[0]").value(today.minusDays(2).toString()));
     assertEquals(0, count("skill_achievement"));
     s.db.sql("UPDATE learner_preference SET timezone='UTC' WHERE owner_id='alice'").update();

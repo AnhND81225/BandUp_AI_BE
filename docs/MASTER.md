@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+16 December 2026 · [M11f seven-day activity comparison](engineering/M11-JOURNEY.md) is verified locally.
+
 16 December 2026 · [M11e study streaks and achievements](engineering/M11-JOURNEY.md) is in review. See [M10e Vocabulary and Grammar](engineering/M10E-HANDOFF.md) for the preceding milestone.
 
 15 December 2026 · The owner authorized [M10b Reading Studio and basic Vocabulary](engineering/M10B-HANDOFF.md) only. Earlier M10b holds are historical. Grammar and scheduled vocabulary reviews remain on the [M10 roadmap](milestones/M10-SKILL-EXPANSION.md).

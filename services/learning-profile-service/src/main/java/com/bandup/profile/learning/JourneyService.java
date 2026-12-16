@@ -15,7 +15,12 @@ final class JourneyService {
   }
 
   record Activity(
-      LocalDate today, int currentDays, int bestDays, int studyDays, List<LocalDate> recentDates) {}
+      LocalDate today,
+      int currentDays,
+      int bestDays,
+      int studyDays,
+      List<LocalDate> recentDates,
+      int previousStudyDays) {}
 
   Optional<Activity> activity(String owner) {
     return store
@@ -46,7 +51,9 @@ final class JourneyService {
 
   // Activity includes assisted practice. Only the independent evidence rules award mastery.
   static Activity activity(LocalDate today, List<LocalDate> sortedDays) {
-    int run = 0, best = 0, total = 0;
+    int run = 0, best = 0, total = 0, previous = 0;
+    var recentStart = today.minusDays(6);
+    var previousStart = recentStart.minusDays(7);
     LocalDate last = null;
     var recent = new ArrayList<LocalDate>();
     for (var day : sortedDays) {
@@ -54,11 +61,12 @@ final class JourneyService {
       run = day.minusDays(1).equals(last) ? run + 1 : 1;
       best = Math.max(best, run);
       total++;
-      if (day.isAfter(today.minusDays(7))) recent.add(day);
+      if (!day.isBefore(recentStart)) recent.add(day);
+      else if (!day.isBefore(previousStart)) previous++;
       last = day;
     }
     int current = last != null && !last.isBefore(today.minusDays(1)) ? run : 0;
-    return new Activity(today, current, best, total, recent);
+    return new Activity(today, current, best, total, recent, previous);
   }
 
   // Keep the first independently answered diagnostic per skill. A retake cannot

@@ -33,3 +33,9 @@ The optional dashboard activity object in adaptive-v1 1.4.0 counts one day per d
 A streak ending yesterday stays current until the end of today. After a missed day the current streak resets and the historical best remains. Recent dates span today and the preceding six calendar days. Compute the best and current run across all distinct dates independently of the 30-row trend. The four journey milestones and historical skill achievements keep their existing evidence rules. No score, grant or mastery mutation occurs.
 
 Run the Learning Profile tests above for cross-account isolation, local midnight, timezone changes, gaps, duplicates and a 40-day streak. Revert the paired commits for rollback. No migration is required.
+
+## M11f · Seven-day activity comparison
+
+The dashboard in adaptive-v1 1.5.0 adds optional `activity.previousStudyDays`. Compare the count of recentDates (today through six days ago) with distinct assessed dates seven through thirteen days ago, inclusive. Both windows use the M11e evidence, owner and calendar rules in one pass. Today is still in progress. No extra query, migration, scoring or planning change is required. This comparison describes participation only.
+
+Check with `./mvnw -o -pl services/learning-profile-service spotless:check test` on JDK 21 with Docker, then `npm run contracts --prefix scripts/browser`. Tests cover duplicates, adjacent windows across New Year, dates outside both windows and the serialized zero count. Reverting the backend removes the comparison and leaves the existing calendar usable.
