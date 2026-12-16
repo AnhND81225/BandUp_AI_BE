@@ -111,6 +111,19 @@ public class AdaptivePlanner {
                   "SELECT to_jsonb(c)::text FROM projection_checkpoint c WHERE owner_id=:owner",
                   Map.of("owner", owner));
           String focus = journey.focus(owner, p.get("exam_track").toString());
+          var skipped =
+              s.db
+                  .sql(
+                      """
+                      SELECT t.id FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id
+                      WHERE p.owner_id=:owner AND p.study_date=:date AND p.duration=:duration
+                      AND t.state='SKIPPED' ORDER BY t.id
+                      """)
+                  .param("owner", owner)
+                  .param("date", date)
+                  .param("duration", minutes)
+                  .query(UUID.class)
+                  .list();
           String fingerprint =
               AdaptiveStore.hash(
                   s.json(p)
@@ -119,7 +132,9 @@ public class AdaptivePlanner {
                       + ":"
                       + s.json(bank)
                       + ":adaptive-v1:journey-v1:"
-                      + focus);
+                      + focus
+                      + ":"
+                      + skipped);
           var existing =
               s.rows(
                   "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
@@ -252,8 +267,10 @@ public class AdaptivePlanner {
             if (duration > remaining || duration <= 0) continue;
             // A baseline takes precedence over measuring an arbitrary weak skill; no invented
             // difficulty formula.
+            if (!baseline && spent > 0) break;
             if (!baseline && !candidate.get("type").equals("DIAGNOSTIC")) continue;
             candidate.remove("priority");
+            candidate.put("planPosition", selected);
             candidate.put(
                 "contentHash",
                 candidate.getOrDefault("taskFingerprint", candidate.get("contentHash")));
@@ -315,11 +332,40 @@ public class AdaptivePlanner {
             Map.of("id", id, "owner", owner));
     var tasks =
         s.rows(
-            "SELECT jsonb_build_object('id',id,'content',body,'minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,id",
+            "SELECT jsonb_build_object('id',id,'content',body-'planPosition','minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,(body->>'planPosition')::int,id",
             Map.of("id", id));
     p.put("tasks", tasks);
     p.put("completedTasks", tasks.stream().filter(t -> t.get("state").equals("COMPLETED")).count());
+    p.put("mission", mission(tasks));
     return p;
+  }
+
+  static Map<String, Object> mission(List<Map<String, Object>> tasks) {
+    int planned = 0, completed = 0, skipped = 0;
+    Object next = null;
+    for (var task : tasks) {
+      String state = task.get("state").toString();
+      if (state.equals("SKIPPED")) {
+        skipped++;
+        continue;
+      }
+      int minutes = ((Number) task.get("minutes")).intValue();
+      planned += minutes;
+      if (state.equals("COMPLETED")) completed += minutes;
+      else if (next == null) next = task.get("id");
+    }
+    for (var task : tasks) {
+      if ("ACTIVE".equals(task.get("state"))) {
+        next = task.get("id");
+        break;
+      }
+    }
+    var summary = new LinkedHashMap<String, Object>();
+    summary.put("nextTaskId", next);
+    summary.put("plannedMinutes", planned);
+    summary.put("completedMinutes", completed);
+    summary.put("skippedTasks", skipped);
+    return summary;
   }
 
   Map<String, Object> task(String owner, UUID plan, UUID task) {
@@ -462,6 +508,12 @@ public class AdaptivePlanner {
               .param("evaluation", evaluation)
               .param("complete", complete)
               .update();
+          if (!complete) {
+            s.db
+                .sql("UPDATE learning_plan SET needs_refresh=true,refresh_after=now() WHERE id=:id")
+                .param("id", plan)
+                .update();
+          }
           bump(plan);
           return read(owner, plan);
         });
