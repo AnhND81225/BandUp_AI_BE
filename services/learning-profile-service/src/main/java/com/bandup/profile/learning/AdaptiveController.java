@@ -256,6 +256,7 @@ class AdaptiveController {
                     .single(),
                 "estimatedBandAvailable",
                 false));
+    journey.activity(owner).ifPresent(activity -> result.put("activity", activity));
     result.put("practiceSamples", samples.get(false));
     journey.roadmap(owner, baseline.isEmpty()).ifPresent(roadmap -> result.put("roadmap", roadmap));
     return result;

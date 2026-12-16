@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -1885,6 +1885,45 @@
           },
           "roadmap": {
             "$ref": "#/components/schemas/Roadmap"
+          },
+          "activity": {
+            "type": "object",
+            "description": "Distinct local days with active assessed submissions across tracks. Current streak ends today or yesterday. Recent dates cover the last seven calendar days including today. Activity does not grant mastery.",
+            "properties": {
+              "today": {
+                "type": "string",
+                "format": "date"
+              },
+              "currentDays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bestDays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "studyDays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recentDates": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "maxItems": 7,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "today",
+              "currentDays",
+              "bestDays",
+              "studyDays",
+              "recentDates"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

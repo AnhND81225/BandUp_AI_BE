@@ -14,6 +14,53 @@ final class JourneyService {
     this.store = store;
   }
 
+  record Activity(
+      LocalDate today, int currentDays, int bestDays, int studyDays, List<LocalDate> recentDates) {}
+
+  Optional<Activity> activity(String owner) {
+    return store
+        .db
+        .sql(
+            "SELECT (now() AT TIME ZONE timezone)::date FROM learner_preference WHERE owner_id=:owner")
+        .param("owner", owner)
+        .query(LocalDate.class)
+        .optional()
+        .map(today -> {
+          // Use the original local day, even after a profile timezone change.
+          var dates =
+              store
+                  .db
+                  .sql(
+                      """
+                      SELECT DISTINCT COALESCE((e.body->'context'->>'studyDate')::date,
+                        ((e.body->'context'->>'submittedAt')::timestamptz AT TIME ZONE p.timezone)::date) AS day
+                      FROM assessment_evidence e JOIN learner_preference p ON p.owner_id=e.owner_id
+                      WHERE e.owner_id=:owner AND e.active ORDER BY day
+                      """)
+                  .param("owner", owner)
+                  .query(LocalDate.class)
+                  .list();
+          return activity(today, dates);
+        });
+  }
+
+  // Activity includes assisted practice. Only the independent evidence rules award mastery.
+  static Activity activity(LocalDate today, List<LocalDate> sortedDays) {
+    int run = 0, best = 0, total = 0;
+    LocalDate last = null;
+    var recent = new ArrayList<LocalDate>();
+    for (var day : sortedDays) {
+      if (day == null || day.isAfter(today) || day.equals(last)) continue;
+      run = day.minusDays(1).equals(last) ? run + 1 : 1;
+      best = Math.max(best, run);
+      total++;
+      if (day.isAfter(today.minusDays(7))) recent.add(day);
+      last = day;
+    }
+    int current = last != null && !last.isBefore(today.minusDays(1)) ? run : 0;
+    return new Activity(today, current, best, total, recent);
+  }
+
   // Keep the first independently answered diagnostic per skill. A retake cannot
   // rewrite the starting point, but a superseding evaluation replaces its revision.
   List<Map<String, Object>> startingResults(String owner) {
