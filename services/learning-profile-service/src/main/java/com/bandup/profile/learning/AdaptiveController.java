@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 class AdaptiveController {
   private final AdaptiveStore s;
+  private final JourneyService journey;
   private final AdaptivePlanner planner;
   private final ServiceHttp http;
   private final String assessment, practice, ai;
@@ -23,12 +24,14 @@ class AdaptiveController {
   AdaptiveController(
       AdaptiveStore s,
       AdaptivePlanner planner,
+      JourneyService journey,
       ServiceHttp http,
       @Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,
       @Value("${PRACTICE_URL:http://practice-service:8083}") String practice,
       @Value("${AI_TUTOR_URL:http://ai-tutor-service:8086}") String ai) {
     this.ai = ai;
     this.s = s;
+    this.journey = journey;
     this.planner = planner;
     this.http = http;
     this.assessment = assessment;
@@ -234,6 +237,8 @@ class AdaptiveController {
         checkpoint(owner),
         "trend",
         trend(owner),
+        "baseline",
+        journey.baseline(owner),
         "completedTaskCount",
         s.db
             .sql(

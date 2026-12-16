@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -1834,6 +1834,12 @@
           },
           "estimatedBandAvailable": {
             "const": false
+          },
+          "baseline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartingSkill"
+            }
           }
         },
         "required": [
@@ -2793,6 +2799,45 @@
           "explanation": {
             "type": "string",
             "maxLength": 800
+          }
+        }
+      },
+      "StartingSkill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "skillId",
+          "submittedAt",
+          "difficulty",
+          "questions",
+          "answered",
+          "correct"
+        ],
+        "properties": {
+          "skillId": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "answered": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

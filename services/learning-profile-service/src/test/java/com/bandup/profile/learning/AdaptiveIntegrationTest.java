@@ -213,6 +213,46 @@ class AdaptiveIntegrationTest {
 
   @Autowired WritingPatternRepair repair;
 
+  private Map<String, Object> diagnostic(
+      Instant at, boolean correct, boolean assisted, String type) {
+    var r =
+        result(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            1,
+            at,
+            UUID.randomUUID().toString(),
+            correct,
+            assisted,
+            true);
+    var context = s.parse(s.json(r.get("context")));
+    context.put("contentType", type);
+    r.put("context", context);
+    return r;
+  }
+
+  @Test
+  void startingPointUsesOnlyFirstOwnedIndependentDiagnosticOnCurrentTrack() throws Exception {
+    var now = Instant.now();
+    apply(diagnostic(now.minusSeconds(300), true, true, "DIAGNOSTIC"));
+    apply(diagnostic(now.minusSeconds(200), true, false, "TRANSFER"));
+    apply(diagnostic(now.minusSeconds(100), false, false, "DIAGNOSTIC"));
+    apply(diagnostic(now, true, false, "DIAGNOSTIC"));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.baseline.length()").value(1))
+        .andExpect(jsonPath("$.baseline[0].skillId").value("grammar.agreement"))
+        .andExpect(jsonPath("$.baseline[0].correct").value(4))
+        .andExpect(jsonPath("$.baseline[0].answered").value(5));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.baseline").isEmpty());
+    s.db
+        .sql("UPDATE learner_preference SET exam_track='General Training' WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.baseline").isEmpty());
+  }
+
   @Test
   void writingCategoriesSeparateWithoutGrantingIndependentCredit() throws Exception {
     var r =
