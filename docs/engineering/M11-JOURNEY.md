@@ -15,3 +15,7 @@ The initial allocation reserves one day for a missing diagnostic. With at least 
 ## Verification and rollback
 
 Run ./mvnw -o -pl services/learning-profile-service spotless:check test with JDK 21 and isolated Testcontainers. Inspect learner and track isolation, skips, retakes, dates, focus and existing planner behavior. See the FE Learning Journey handoff for Chrome checks. Revert the paired Journey changes to roll back. No database migration, new grant, provider call or new service is required.
+
+## M11c · Daily mission
+
+The optional Plan.mission in adaptive-v1 1.3.0 describes one saved session by owner, local day and duration. The next task is the first active task or the first ready task in planner order. New tasks carry their selection order internally because transaction timestamps can tie. The API omits this internal field. Planned and completed minutes are estimates, excluding skipped and replaced work. Skips have a separate count and never earn credit. The existing assessment gate controls completion. No new endpoint or migration.

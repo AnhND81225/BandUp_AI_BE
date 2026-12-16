@@ -1075,6 +1075,29 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void dailyMissionResumesActiveWorkAndCountsOnlyAssignedMinutes() {
+    var summary =
+        AdaptivePlanner.mission(
+            List.of(
+                Map.of("id", "ready", "state", "READY", "minutes", 5),
+                Map.of("id", "done", "state", "COMPLETED", "minutes", 10),
+                Map.of("id", "skip", "state", "SKIPPED", "minutes", 10),
+                Map.of("id", "active", "state", "ACTIVE", "minutes", 15)));
+    assertEquals(
+        Map.of(
+            "nextTaskId",
+            "active",
+            "plannedMinutes",
+            30,
+            "completedMinutes",
+            10,
+            "skippedTasks",
+            1),
+        summary);
+    assertNull(AdaptivePlanner.mission(List.of()).get("nextTaskId"));
+  }
+
+  @Test
   void planCannotCompleteWithoutAcceptedOutcomeAndSkippedTasksDoNotGainMastery() throws Exception {
     UUID plan = UUID.randomUUID(), task = UUID.randomUUID();
     s.tx.executeWithoutResult(tx -> {
@@ -1104,6 +1127,8 @@ class AdaptiveIntegrationTest {
     var skipped = planner.action("alice", UUID.randomUUID(), plan, task, 1, false);
     assertEquals(
         "SKIPPED", s.json.valueToTree(skipped.get("tasks")).get(0).path("state").asString());
+    assertNull(s.json.valueToTree(skipped).at("/mission/nextTaskId").asString(null));
+    assertEquals(1, s.json.valueToTree(skipped).at("/mission/skippedTasks").asInt());
     assertEquals(0, count("skill_state"));
   }
 

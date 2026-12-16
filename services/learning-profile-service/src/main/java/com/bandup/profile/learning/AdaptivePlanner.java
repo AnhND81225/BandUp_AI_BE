@@ -254,6 +254,7 @@ public class AdaptivePlanner {
             // difficulty formula.
             if (!baseline && !candidate.get("type").equals("DIAGNOSTIC")) continue;
             candidate.remove("priority");
+            candidate.put("planPosition", selected);
             candidate.put(
                 "contentHash",
                 candidate.getOrDefault("taskFingerprint", candidate.get("contentHash")));
@@ -315,11 +316,40 @@ public class AdaptivePlanner {
             Map.of("id", id, "owner", owner));
     var tasks =
         s.rows(
-            "SELECT jsonb_build_object('id',id,'content',body,'minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,id",
+            "SELECT jsonb_build_object('id',id,'content',body-'planPosition','minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,(body->>'planPosition')::int,id",
             Map.of("id", id));
     p.put("tasks", tasks);
     p.put("completedTasks", tasks.stream().filter(t -> t.get("state").equals("COMPLETED")).count());
+    p.put("mission", mission(tasks));
     return p;
+  }
+
+  static Map<String, Object> mission(List<Map<String, Object>> tasks) {
+    int planned = 0, completed = 0, skipped = 0;
+    Object next = null;
+    for (var task : tasks) {
+      String state = task.get("state").toString();
+      if (state.equals("SKIPPED")) {
+        skipped++;
+        continue;
+      }
+      int minutes = ((Number) task.get("minutes")).intValue();
+      planned += minutes;
+      if (state.equals("COMPLETED")) completed += minutes;
+      else if (next == null) next = task.get("id");
+    }
+    for (var task : tasks) {
+      if ("ACTIVE".equals(task.get("state"))) {
+        next = task.get("id");
+        break;
+      }
+    }
+    var summary = new LinkedHashMap<String, Object>();
+    summary.put("nextTaskId", next);
+    summary.put("plannedMinutes", planned);
+    summary.put("completedMinutes", completed);
+    summary.put("skippedTasks", skipped);
+    return summary;
   }
 
   Map<String, Object> task(String owner, UUID plan, UUID task) {
