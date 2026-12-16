@@ -1840,6 +1840,15 @@
             "items": {
               "$ref": "#/components/schemas/StartingSkill"
             }
+          },
+          "practiceSamples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartingSkill"
+            }
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/Roadmap"
           }
         },
         "required": [
@@ -2811,7 +2820,8 @@
           "difficulty",
           "questions",
           "answered",
-          "correct"
+          "correct",
+          "kind"
         ],
         "properties": {
           "skillId": {
@@ -2838,8 +2848,105 @@
           "correct": {
             "type": "integer",
             "minimum": 0
+          },
+          "kind": {
+            "enum": [
+              "DIAGNOSTIC",
+              "LISTENING",
+              "READING"
+            ]
           }
         }
+      },
+      "Roadmap": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "targetBand": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "dailyMinutes": {
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          },
+          "examDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "dateStatus": {
+            "enum": [
+              "SCHEDULED",
+              "EXPIRED",
+              "NOT_BOOKED",
+              "TODAY"
+            ]
+          },
+          "strategy": {
+            "enum": [
+              "MAINTAIN",
+              "BUILD"
+            ]
+          },
+          "focusSkill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "enum": [
+                    "DIAGNOSTIC",
+                    "PRACTICE",
+                    "CHECK",
+                    "TIMED"
+                  ]
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "stage",
+                "start",
+                "end",
+                "minutes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "targetBand",
+          "dailyMinutes",
+          "examDate",
+          "dateStatus",
+          "strategy",
+          "focusSkill",
+          "phases"
+        ]
       }
     }
   }

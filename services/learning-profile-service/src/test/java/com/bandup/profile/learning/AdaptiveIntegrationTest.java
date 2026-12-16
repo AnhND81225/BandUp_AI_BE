@@ -232,6 +232,88 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void practiceDoesNotEstablishDiagnosticOrMastery() throws Exception {
+    apply(diagnostic(Instant.now(), true, false, "READING"));
+    apply(diagnostic(Instant.now(), false, false, "LISTENING"));
+    var blank = diagnostic(Instant.now(), false, false, "DIAGNOSTIC");
+    blank.put(
+        "feedback",
+        Map.of(
+            "findings",
+            List.of(),
+            "coverage",
+            List.of(
+                Map.of(
+                    "skillId",
+                    "grammar.agreement",
+                    "patternKey",
+                    "agreement",
+                    "reviewed",
+                    true,
+                    "answered",
+                    false,
+                    "correct",
+                    false))));
+    apply(blank);
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.baseline").isEmpty())
+        .andExpect(jsonPath("$.practiceSamples.length()").value(2))
+        .andExpect(jsonPath("$.practiceSamples[0].skillId").value("listening"))
+        .andExpect(jsonPath("$.practiceSamples[1].correct").value(5))
+        .andExpect(jsonPath("$.roadmap.phases[0].stage").value("DIAGNOSTIC"));
+    assertEquals(0, count("skill_state"));
+  }
+
+  @Test
+  void roadmapReflectsTheSavedGoalAndExamCalendar() throws Exception {
+    apply(diagnostic(Instant.now(), false, false, "DIAGNOSTIC"));
+    s.db
+        .sql(
+            "UPDATE learner_preference SET timezone='Asia/Ho_Chi_Minh',target_band=7.5,daily_minutes=30,exam_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+10 WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.roadmap.targetBand").value(7.5))
+        .andExpect(jsonPath("$.roadmap.focusSkill").value("grammar.agreement"))
+        .andExpect(jsonPath("$.roadmap.phases[0].stage").value("PRACTICE"))
+        .andExpect(jsonPath("$.roadmap.phases[0].minutes").value(180))
+        .andExpect(jsonPath("$.roadmap.phases[2].minutes").value(60));
+    s.db
+        .sql(
+            "UPDATE learner_preference SET target_band=6.5,official_score=7,daily_minutes=15 WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.roadmap.strategy").value("MAINTAIN"))
+        .andExpect(jsonPath("$.roadmap.phases[0].minutes").value(60));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.roadmap").doesNotExist());
+  }
+
+  @Test
+  void scheduleExcludesExamDayAndKeepsDatedBoundaries() {
+    var start = LocalDate.of(2026, 1, 1);
+    var exam = start.plusDays(20);
+    var plan = JourneyService.schedule(start, start, exam, 30, 7, false, true, null);
+    assertEquals("DIAGNOSTIC", plan.phases().getFirst().stage());
+    assertEquals(exam.minusDays(1), plan.phases().getLast().end());
+    assertEquals(600, plan.phases().stream().mapToLong(JourneyService.Phase::minutes).sum());
+    var later = JourneyService.schedule(exam.minusDays(1), start, exam, 30, 7, false, true, null);
+    assertEquals("TIMED", later.phases().getFirst().stage());
+    assertEquals(30, later.phases().getFirst().minutes());
+    assertTrue(
+        JourneyService.schedule(exam, start, exam, 30, 7, false, true, null).phases().isEmpty());
+    assertEquals(
+        "EXPIRED",
+        JourneyService.schedule(exam, start, start, 30, 7, false, true, null).dateStatus());
+    assertEquals(
+        35,
+        JourneyService.schedule(start, start, null, 5, 7, false, true, null).phases().stream()
+            .mapToLong(JourneyService.Phase::minutes)
+            .sum());
+  }
+
+  @Test
   void startingPointUsesOnlyFirstOwnedIndependentDiagnosticOnCurrentTrack() throws Exception {
     var now = Instant.now();
     apply(diagnostic(now.minusSeconds(300), true, true, "DIAGNOSTIC"));

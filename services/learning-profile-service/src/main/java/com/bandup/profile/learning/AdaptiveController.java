@@ -228,26 +228,37 @@ class AdaptiveController {
   @PreAuthorize("hasRole('LEARNER')")
   Map<String, Object> dashboard(@AuthenticationPrincipal Jwt jwt) {
     String owner = jwt.getSubject();
-    return Map.of(
-        "skills",
-        skills(owner),
-        "mistakes",
-        mistakes(owner),
-        "projection",
-        checkpoint(owner),
-        "trend",
-        trend(owner),
-        "baseline",
-        journey.baseline(owner),
-        "completedTaskCount",
-        s.db
-            .sql(
-                "SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE p.owner_id=:owner AND t.state='COMPLETED'")
-            .param("owner", owner)
-            .query(Long.class)
-            .single(),
-        "estimatedBandAvailable",
-        false);
+    var samples =
+        journey.startingResults(owner).stream()
+            .collect(
+                java.util.stream.Collectors.partitioningBy(
+                    row -> "DIAGNOSTIC".equals(row.get("kind"))));
+    var baseline = samples.get(true);
+    var result =
+        new LinkedHashMap<String, Object>(
+            Map.of(
+                "skills",
+                skills(owner),
+                "mistakes",
+                mistakes(owner),
+                "projection",
+                checkpoint(owner),
+                "trend",
+                trend(owner),
+                "baseline",
+                baseline,
+                "completedTaskCount",
+                s.db
+                    .sql(
+                        "SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE p.owner_id=:owner AND t.state='COMPLETED'")
+                    .param("owner", owner)
+                    .query(Long.class)
+                    .single(),
+                "estimatedBandAvailable",
+                false));
+    result.put("practiceSamples", samples.get(false));
+    journey.roadmap(owner, baseline.isEmpty()).ifPresent(roadmap -> result.put("roadmap", roadmap));
+    return result;
   }
 
   private List<Map<String, Object>> trend(String owner) {
