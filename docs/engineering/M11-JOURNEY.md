@@ -1,0 +1,17 @@
+# M11a and M11b · Learning Journey
+
+## M11a · Starting point
+
+The learning profile dashboard adds optional baseline and practiceSamples arrays in adaptive-v1. The first independently scored diagnostic per active skill is scoped to the authenticated learner and exam track. Only current revisions qualify. Skips are visible and excluded from accuracy. Retakes do not replace the original result. Assisted work, transfer checks and provisional results cannot complete this milestone. Missing data leaves the status unknown.
+
+The reviewed diagnostic bank currently covers grammar. Reading and Listening show first independent practice counts separately. Writing and Speaking retain feedback. No four-skill band estimate, calibration or mastery claim follows from these counts.
+
+## M11b · Roadmap
+
+The optional roadmap uses the saved target, daily minutes and local calendar. The last preference update anchors the schedule. Exclude the exam day and elapsed days. With no future booking after today, use recurring seven-day windows for missing or expired dates. On exam day show no remaining phases.
+
+The initial allocation reserves one day for a missing diagnostic. With at least three remaining days, reserve roughly one fifth for timed practice. With at least two study days, reserve a third for checks, or half when the reported score already meets the goal. Round down with a minimum of one reserved day in each eligible case. Allocate the balance to practice. This heuristic only suggests how to spend time. A profile edit can reset the schedule. A missed phase remains accessible. The planner uses the focus skill as a tie-breaker among eligible tasks. Existing content review, independence and active-task rules apply.
+
+## Verification and rollback
+
+Run ./mvnw -o -pl services/learning-profile-service spotless:check test with JDK 21 and isolated Testcontainers. Inspect learner and track isolation, skips, retakes, dates, focus and existing planner behavior. See the FE Learning Journey handoff for Chrome checks. Revert the paired Journey changes to roll back. No database migration, new grant, provider call or new service is required.

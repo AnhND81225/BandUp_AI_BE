@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AdaptivePlanner {
+  private final JourneyService journey;
   private final AdaptiveStore s;
   private final ServiceHttp http;
   private final String content, practice, assessment;
@@ -16,12 +17,14 @@ public class AdaptivePlanner {
 
   AdaptivePlanner(
       AdaptiveStore s,
+      JourneyService journey,
       ServiceHttp http,
       @Value("${CONTENT_URL:http://content-service:8082}") String content,
       @Value("${PRACTICE_URL:http://practice-service:8083}") String practice,
       @Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,
       @Value("${bandup.planner.enabled:true}") boolean enabled) {
     this.enabled = enabled;
+    this.journey = journey;
     this.assessment = assessment;
     this.s = s;
     this.http = http;
@@ -107,9 +110,16 @@ public class AdaptivePlanner {
               s.rows(
                   "SELECT to_jsonb(c)::text FROM projection_checkpoint c WHERE owner_id=:owner",
                   Map.of("owner", owner));
+          String focus = journey.focus(owner, p.get("exam_track").toString());
           String fingerprint =
               AdaptiveStore.hash(
-                  s.json(p) + ":" + s.json(checkpoint) + ":" + s.json(bank) + ":adaptive-v1");
+                  s.json(p)
+                      + ":"
+                      + s.json(checkpoint)
+                      + ":"
+                      + s.json(bank)
+                      + ":adaptive-v1:journey-v1:"
+                      + focus);
           var existing =
               s.rows(
                   "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
@@ -233,6 +243,7 @@ public class AdaptivePlanner {
           candidates.sort(
               Comparator.<Map<String, Object>>comparingInt(
                       c -> ((Number) c.get("priority")).intValue())
+                  .thenComparingInt(c -> Objects.equals(c.get("skillId"), focus) ? 0 : 1)
                   .thenComparingInt(c -> -((Number) c.get("minutes")).intValue())
                   .thenComparing(c -> c.get("versionId").toString()));
           int selected = 0;

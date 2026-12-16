@@ -79,7 +79,7 @@ The central lesson canvas retains focus mode for learning and timed tests. Use o
 | /admin/content | Content operations | License review, QA, publish | P0 minimal |
 
 ### Detailed UI layouts
-Learning Journey shows the profile target and four optional milestones. A submitted diagnostic or transfer check, a completed plan lesson, a skill measurement with evidence and a submitted timed exam each mark a separate stage. Prioritize an active timed exam and then the next saved lesson. Let the learner revisit any stage, choose a 5, 15, 30 or 60 minute plan and open detailed feedback. Missing history leaves the corresponding status unknown. These milestones describe practice only and cannot certify a band score.
+Learning Journey shows the profile target and four optional milestones. The first independently scored diagnostic on this track, a completed plan lesson, a current-track skill measurement with evidence and a submitted timed exam each mark a separate stage. Prioritize an active timed exam, then an active lesson or finished plan before the scheduled phase. Show remaining local dates and minutes from saved preferences. Separate Reading and Listening practice counts from diagnostic results. Let the learner revisit any stage, choose a 5, 15, 30 or 60 minute plan and open detailed feedback. Missing history leaves the corresponding status unknown. These milestones describe practice only and cannot certify a band score.
 
 Writing: desktop 25% prompt/outline, 50% editor, 25% AI panel. In assisted mode, show suggestions gradually and allow learner to accept/dismiss. Track revision diffs and rationale. In timed mode hide hints; feedback after submit. Save draft locally/server safely; recovery on disconnect; allow disabling timer in practice.
 

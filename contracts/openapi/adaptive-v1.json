@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -1834,6 +1834,21 @@
           },
           "estimatedBandAvailable": {
             "const": false
+          },
+          "baseline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartingSkill"
+            }
+          },
+          "practiceSamples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartingSkill"
+            }
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/Roadmap"
           }
         },
         "required": [
@@ -2795,6 +2810,143 @@
             "maxLength": 800
           }
         }
+      },
+      "StartingSkill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "skillId",
+          "submittedAt",
+          "difficulty",
+          "questions",
+          "answered",
+          "correct",
+          "kind"
+        ],
+        "properties": {
+          "skillId": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "answered": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "correct": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "enum": [
+              "DIAGNOSTIC",
+              "LISTENING",
+              "READING"
+            ]
+          }
+        }
+      },
+      "Roadmap": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "targetBand": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "dailyMinutes": {
+            "enum": [
+              5,
+              15,
+              30,
+              60
+            ]
+          },
+          "examDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "dateStatus": {
+            "enum": [
+              "SCHEDULED",
+              "EXPIRED",
+              "NOT_BOOKED",
+              "TODAY"
+            ]
+          },
+          "strategy": {
+            "enum": [
+              "MAINTAIN",
+              "BUILD"
+            ]
+          },
+          "focusSkill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "enum": [
+                    "DIAGNOSTIC",
+                    "PRACTICE",
+                    "CHECK",
+                    "TIMED"
+                  ]
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "stage",
+                "start",
+                "end",
+                "minutes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "targetBand",
+          "dailyMinutes",
+          "examDate",
+          "dateStatus",
+          "strategy",
+          "focusSkill",
+          "phases"
+        ]
       }
     }
   }
