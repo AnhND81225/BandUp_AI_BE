@@ -14,7 +14,8 @@ see [SOLO-ADMIN-HANDOFF](SOLO-ADMIN-HANDOFF.md). Historical evidence below remai
 - Preserve BandUp's existing public/login screen. A separate Create account action enters
   native registration through BFF/PKCE and preserves the intended route. The `bandup` theme
   extends Keycloak's own templates for login, registration, validation, verification, reset
-  and MFA. No React password form, password grant or browser token storage.
+  and MFA. Login and registration share aligned form edges with a stacked brand panel below 768 px.
+  The password toggle remains a native button inside the field. No React password form, password grant or browser token storage.
 - Admin → Permissions & RBAC finds one human account by exact email and confirms granting
   or revoking one role: AI_VIEWER, AI_OPERATOR, AI_BUDGET_MANAGER, KNOWLEDGE_AUTHOR,
   KNOWLEDGE_REVIEWER or KNOWLEDGE_PUBLISHER. Author/reviewer grants ensure their required

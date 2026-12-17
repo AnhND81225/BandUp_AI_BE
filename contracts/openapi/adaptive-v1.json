@@ -1494,6 +1494,8 @@
           "reasonCode": {
             "type": "string"
           },
+          "repeatedMistake": {"type":"boolean","description":"Repeated independent evidence for this skill and track at planning time."},
+          "continuedFromYesterday": {"type":"boolean","description":"Previously unstarted version selected again from the current eligible bank."},
           "evidenceIds": {
             "type": "array",
             "items": {
@@ -1898,6 +1900,7 @@
                 "attempts": {"type": "integer", "minimum": 1},
                 "independent": {"type": "integer", "minimum": 0},
                 "freshIndependent": {"type": "integer", "minimum": 0},
+                "latestMisses": {"type":"integer","minimum":0,"description":"Incorrect answered reviewed questions in the latest independent Reading or Listening attempt with known outcomes."},
                 "lastActivity": {"type": "string", "format": "date-time"}
               }
             }

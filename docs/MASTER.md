@@ -1,6 +1,8 @@
 # BandUp AI — Master Navigation
 
-17 December 2026 · [M12 connected learning](engineering/M12-LEARNING.md) is in development on the paired m12-complete-learning branches.
+17 December 2026 · [M13 Adaptive Journey](engineering/M13-JOURNEY.md) is in development on the paired m13-adaptive-journey branches.
+
+17 December 2026 · [M12 connected learning](engineering/M12-LEARNING.md) merged in BE #49 and FE #66.
 
 17 December 2026 · [M11h My Progress calendar](engineering/M11-JOURNEY.md) follows M11g on the paired m11-progress-week branches.
 

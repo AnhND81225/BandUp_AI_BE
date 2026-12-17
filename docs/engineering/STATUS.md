@@ -1,5 +1,18 @@
 # BandUp implementation status
 
+## 17 December 2026 · Keycloak form alignment
+
+The native BandUp theme aligns login and registration fields, password visibility control and account links. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, password visibility and PKCE sign-in. No change to authentication policy or realm configuration.
+
+## 17 December 2026 · M13 Adaptive Journey
+
+[Scope and rollback](M13-JOURNEY.md) covers the paired local branches. No release or production data. Existing four stages, service boundaries, calibration and reviewed content gates remain. Replanning considers yesterday's ready versions when a plan is generated. No automatic creation on page load. The Coach suggestions use reviewed lookup and contextual guidance. Saved generated chat still requires guided Writing.
+
+- Java 21 `./mvnw -o -B verify` passed 215 tests after fixing a mock varargs compilation warning. Python unittest discovery passed 21 tests including the operator origin regression. Secret boundary checks passed. Browser package `npm run contracts` passed with 25 warnings.
+- Frontend production build with envDir disabled, TypeScript, Prettier and 59 tests passed. Chrome fixtures covered 18 routes at six widths, seven Admin tabs, Journey including a repeated mistake and studio suggestion, Exam, M12, Coach, M10e, Reading, Listening, banks and public pages.
+- Disposable local-check with frontend, Speaking and operations used isolated ports and synthetic identities. Browser, token renewal, Kafka and DB recovery passed. The operator drill used a fixed identity port and returned 400. It now uses the isolated harness identity origin. The operations-only rerun with Speaking passed including encrypted backup and restore, observability and controlled erasure. No live providers or calibrated band claims.
+
+
 ## 17 December 2026 · M12 four-skill follow-up
 
 [Connected learning](M12-LEARNING.md) now adds Content V13 and Practice V8. They are forward migrations. The existing two-section flow stays available. Four-skill practice uses a reviewed essay and a different discussion prompt. Speaking and Writing remain unscored. The dashboard shows independent evidence within its review period. Coach can retrieve a reviewed reference for the selected track.

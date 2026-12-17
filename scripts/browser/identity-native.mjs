@@ -8,6 +8,17 @@ const fixture = JSON.parse(input);
 const browser = await chromium.launch({headless:true, executablePath:fixture.chrome || undefined});
 const context = await browser.newContext();
 const page = await context.newPage();
+async function checkAlignment(form, selectors, width) {
+  const bounds = await form.evaluate(selectors => selectors.map(selector => {
+    const { left, right } = document.querySelector(selector).getBoundingClientRect();
+    return { left, right };
+  }), selectors);
+  for (const [i, box] of bounds.entries()) {
+    assert.ok(Math.abs(box.left - bounds[0].left) < 2 && Math.abs(box.right - bounds[0].right) < 2,
+      `${selectors[i]} does not align at ${width}px: ${JSON.stringify(bounds)}`);
+  }
+}
+
 try {
   await mkdir(fixture.artifacts,{recursive:true});
   const destination = new URL(fixture.redirectUri);
@@ -18,11 +29,17 @@ try {
   await page.goto(fixture.origin + '/realms/bandup/protocol/openid-connect/auth?' + fixture.query);
   await page.locator('#username').waitFor();
   assert.ok(await page.locator('link[href*="bandup.css"]').count());
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({width,height:1000});
+  for (const width of [320, 390, 767, 768, 1440]) {
+    await page.setViewportSize({width,height:width === 320 ? 568 : width === 390 ? 844 : 900});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await checkAlignment(page, ['#username', '#kc-page-title', '.pf-c-input-group', '#kc-login', '#kc-info-wrapper'], width);
     await page.screenshot({path:fixture.artifacts+'/native-login-'+width+'.png',fullPage:true});
   }
+  const toggle = page.locator('[data-password-toggle]');
+  await toggle.click();
+  assert.equal(await page.locator('#password').getAttribute('type'), 'text');
+  await toggle.click();
+  assert.equal(await page.locator('#password').getAttribute('type'), 'password');
   await page.locator('#username').fill('owner@example.invalid');
   await page.locator('#password').fill(fixture.password);
   await page.locator('#kc-login').click();
@@ -47,10 +64,11 @@ try {
       throw error;
     }
     assert.ok(await register.locator('link[href*="bandup.css"]').count());
-    for (const width of [390, 1440]) {
-      await register.setViewportSize({width,height:1100});
+    for (const width of [320, 390, 767, 768, 1440]) {
+      await register.setViewportSize({width,height:width === 320 ? 568 : width === 390 ? 844 : 900});
       assert.ok(await register.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await register.screenshot({path:fixture.artifacts+'/native-register-'+width+'.png',fullPage:true});
+      await checkAlignment(register, ['#email', '#kc-page-title', '#firstName', '#lastName', '#kc-form-buttons input'], width);
+    await register.screenshot({path:fixture.artifacts+'/native-register-'+width+'.png',fullPage:true});
     }
   } finally { await registration.close(); }
   // Returned to the parent fixture in memory, never logged or written to an artifact.
