@@ -35,7 +35,11 @@ public class AssessmentWorker {
   void tick() {
     if (!enabled) return;
     try {
-      runOne();
+      // Drain a burst without holding a lease or a transaction across jobs.
+      long start = System.nanoTime();
+      for (int jobs = 0; jobs < 16; jobs++) {
+        if (!runOne() || System.nanoTime() - start >= 500_000_000L) break;
+      }
     } catch (org.springframework.dao.DataAccessException ex) {
       org.slf4j.LoggerFactory.getLogger(AssessmentWorker.class)
           .warn("Assessment storage unavailable: type={}", ex.getClass().getSimpleName());

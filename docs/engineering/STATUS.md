@@ -6,6 +6,22 @@
 
 The isolated acceptance run used the freshly built images and temporary host ports 28980 and 28981 because default ports were occupied. Simulated Coach citations matched the saved thread and provider mode. Database restart recovery passed. Paid OpenAI access, human quality evaluation, deployment and hosted CI remain unverified.
 
+## 18 December 2026 · M14 Practice connections
+
+[Before and after](M14-PERFORMANCE.md#practice-connection-usage) on a five-connection pool. Practice moved Content calls outside write transactions. Java 21 `./mvnw -B -pl services/practice-service verify` passed all 34 tests including concurrent draft changes during lookup. The isolated spike100 retest passed with 100 completed workflows, 9,411 requests, 84 matching submissions through profile evidence and no unexpected HTTP errors. Peak acquisition time fell from 106.93 to 15.08 ms. The earlier 300-learner result predates this change.
+
+## 18 December 2026 · M14 burst optimization
+
+[Measurements and limits](M14-PERFORMANCE.md) cover two ordered sweeps of 50, 100, 200 and 300 learners and a separate 300-learner follow-up. A confirmed Gateway OOM exit on the shared Docker VM motivated explicit JVM sizing in the performance overlay. The resized sweep passed at 50, missed the exam list latency target at 100, missed latency targets at 200 and completed 273 workflows at 300. After the Gateway pool adjustment, 300/300 completed, 244/244 submissions matched through projection and no HTTP errors were unexpected. The final 300 test still failed latency gates. No production capacity claim.
+
+Local checks passed for Gateway, Learning Profile and Assessment via `./mvnw -B -pl gateway,services/assessment-service,services/learning-profile-service verify` on Java 21 (81 tests), a repeat Gateway verify after the final change (20 tests), three additional worker tests, Python discovery (27 tests), secret boundaries and whitespace checks. No merge or deployment.
+
+## 17 December 2026 · M14 performance engineering
+
+[Runbook and scope](M14-PERFORMANCE.md) on BE `performance-testing` from 236dc43. The local `python3 scripts/local-check.py --k6=smoke` run passed with 483 HTTP requests including warm-up, zero unexpected responses, zero 401s and five of five sessions verified after token expiry. Across 421 measured API requests p95 was 95.37 ms and p99 was 214.23 ms. The separate 38-request warm-up had p95 of 330.41 ms. Two timed submissions reached visible assessment in 5.41 and 6.41 seconds including polling. Eight submitted attempts including four warm-up attempts matched delivered events, completed evaluations and active profile evidence. Grafana provisioning and Prometheus remote write passed. The disposable project was removed.
+
+An earlier cold run exceeded 500 ms at p95 for session creation, exam start and planning. An earlier warm run recorded 1,213 ms at p95 for initial evaluation reads. The final run tracked initial polls and reopened feedback independently at 60.50 and 159.05 ms p95. The slow poll was not consistently reproducible. No runtime latency fix or production capacity claim. All five profiles passed k6 inspect. Only smoke ran with traffic. Hosted CI and larger benchmarks remain unverified. Secret boundary checks and 27 Python tests passed.
+
 ## 17 December 2026 · Keycloak form alignment
 
 The native BandUp theme aligns login and registration fields, password visibility control and account links. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, password visibility and PKCE sign-in. No change to authentication policy or realm configuration.

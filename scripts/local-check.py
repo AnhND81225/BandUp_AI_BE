@@ -30,7 +30,8 @@ if WITH_SPEAKING:
     COMPOSE += ['-f',str(ROOT/'infra/compose.media.yaml'),'-f',str(ROOT/'infra/compose.speaking-test.yaml')]
 ENV.update(COMPOSE_BAKE='false',COMPOSE_PARALLEL_LIMIT='1')
 OPERATIONS_ONLY = '--operations-only' in sys.argv
-WITH_OPERATIONS = '--operations' in sys.argv or OPERATIONS_ONLY
+PERFORMANCE = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--k6=')), None)
+WITH_OPERATIONS = '--operations' in sys.argv or OPERATIONS_ONLY or PERFORMANCE is not None
 OPERATIONS_TEMP = None
 if WITH_OPERATIONS:
     import tempfile
@@ -41,6 +42,10 @@ if WITH_OPERATIONS:
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0)); ENV['GRAFANA_PORT'] = str(probe.getsockname()[1])
     COMPOSE += ['-f',str(ROOT/'infra/compose.observability.yaml'),'--profile','observability']
+if PERFORMANCE is not None:
+    from k6 import benchmark
+    benchmark.configure(PERFORMANCE, ENV, COMPOSE, PROJECT, ROOT)
+GATEWAY_ORIGIN = ENV['PUBLIC_ORIGIN']
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
@@ -61,8 +66,8 @@ def request(method, url, data=None, token=None, form=False, extra_headers=None):
     headers.update(extra_headers or {})
     if token:
         headers['Authorization'] = 'Bearer ' + token
-    if url.startswith('http://localhost:8080/') and method not in ('GET','HEAD','OPTIONS'):
-        csrf = request('GET','http://localhost:8080/api/v1/auth/csrf')[1]
+    if url.startswith(GATEWAY_ORIGIN + '/') and method not in ('GET','HEAD','OPTIONS'):
+        csrf = request('GET', GATEWAY_ORIGIN + '/api/v1/auth/csrf')[1]
         headers[csrf['headerName']] = csrf['token']
     body = (urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()) if data is not None else None
     try:
@@ -334,9 +339,11 @@ if __name__ == '__main__':
         assert 'SERVICE_CLIENT_SECRET' not in config['services']['postgres']['environment'], 'Service credentials must remain scoped to their service'
         print('PASS M6 Profile broker/client configuration and service credential boundaries',flush=True)
         compose('up','-d','--build','--wait','--wait-timeout','300')
-        if not OPERATIONS_ONLY:
+        if PERFORMANCE is not None:
+            benchmark.run(PERFORMANCE, ENV, COMPOSE, request, expect, compose)
+        elif not OPERATIONS_ONLY:
             smoke()
-        if WITH_OPERATIONS:
+        if WITH_OPERATIONS and PERFORMANCE is None:
             import m9_drill
             m9_drill.prepare(compose,ENV,request,expect)
             import m9_smoke

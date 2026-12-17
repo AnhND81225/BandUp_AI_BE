@@ -70,6 +70,13 @@ class PracticeIntegrationTest {
         .authorities(new SimpleGrantedAuthority("ROLE_LEARNER"));
   }
 
+  private static void assertOutsideTransaction() {
+    assertFalse(
+        org.springframework.transaction.support.TransactionSynchronizationManager
+            .isActualTransactionActive(),
+        "Content Service must not run inside the Practice transaction");
+  }
+
   @BeforeEach
   void fixture() {
     // Fresh, exclusively owned Testcontainers DB only. Never an existing deployment/volume.
@@ -406,6 +413,36 @@ class PracticeIntegrationTest {
     mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("alice")))
         .andExpect(jsonPath("$.text").value("Saved before rights failure"))
         .andExpect(jsonPath("$.state").value("DRAFT"));
+    assertEquals(0L, db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
+  }
+
+  @Test
+  void draftUpdatedDuringContentLookupCannotBeSubmitted() throws Exception {
+    org.mockito.Mockito.doAnswer(
+            call -> {
+              assertOutsideTransaction();
+              return null;
+            })
+        .when(content)
+        .readiness(any(), any());
+    var snapshot = content.current(null, contentId, versionId);
+    when(content.current(any(), eq(contentId), eq(versionId)))
+        .thenAnswer(call -> {
+          assertOutsideTransaction();
+          return snapshot;
+        });
+    String id = start("alice").get("id").toString();
+    save(id, "Original", 0, "alice", 200);
+    when(content.current(any(), eq(contentId), eq(versionId)))
+        .thenAnswer(call -> {
+          assertOutsideTransaction();
+          save(id, "Newer draft", 1, "alice", 200);
+          return snapshot;
+        });
+    postJson("/attempts/" + id + "/submit", Map.of("expectedRevision", 1), "alice", 409);
+    mvc.perform(get("/api/v1/practice/attempts/" + id).with(learner("alice")))
+        .andExpect(jsonPath("$.state").value("DRAFT"))
+        .andExpect(jsonPath("$.text").value("Newer draft"));
     assertEquals(0L, db.sql("SELECT count(*) FROM outbox_event").query(Long.class).single());
   }
 
@@ -799,11 +836,18 @@ class PracticeIntegrationTest {
                   "test"));
       if (refs.size() > 2) snap.put("type", "WRITING_TASK_2");
       else snap.put("questions", List.of(Map.of("id", "q1", "choices", List.of("A", "B"))));
-      when(content.current(any(), eq(item), eq(version))).thenReturn(snap);
+      when(content.current(any(), eq(item), eq(version)))
+          .thenAnswer(call -> {
+            assertOutsideTransaction();
+            return snap;
+          });
     }
     when(content.exam(any(), eq("Academic"), eq(blueprint)))
-        .thenReturn(
-            mapper.valueToTree(Map.of("title", "Test", "sections", refs, "minutes", full ? 7 : 2)));
+        .thenAnswer(call -> {
+          assertOutsideTransaction();
+          return mapper.valueToTree(
+              Map.of("title", "Test", "sections", refs, "minutes", full ? 7 : 2));
+        });
     var input = Map.of("blueprintId", blueprint, "track", "Academic");
     var exam = postJson("/exams", input, "alice", 200);
     String path = "/exams/" + exam.get("id"), url = "/api/v1/practice" + path;

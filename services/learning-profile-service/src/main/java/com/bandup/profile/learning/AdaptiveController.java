@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -64,12 +65,13 @@ class AdaptiveController {
         s.rows(
             "SELECT jsonb_build_object('skillId',skill_id,'comparisonKey',comparison_key,'achievedAt',achieved_at,'policyVersion',policy_version)::text FROM skill_achievement WHERE owner_id=:owner ORDER BY skill_id,comparison_key",
             Map.of("owner", owner));
+    var bySkill =
+        java.util.stream.Collectors.groupingBy((Map<String, Object> row) -> row.get("skillId"));
+    var earned = achievements.stream().collect(bySkill);
+    var measured = states.stream().collect(bySkill);
     for (var skill : definitions) {
-      skill.put(
-          "achievements",
-          achievements.stream().filter(a -> a.get("skillId").equals(skill.get("id"))).toList());
-      var variants =
-          states.stream().filter(state -> state.get("skillId").equals(skill.get("id"))).toList();
+      skill.put("achievements", earned.getOrDefault(skill.get("id"), List.of()));
+      var variants = measured.getOrDefault(skill.get("id"), List.of());
       skill.put("measurements", variants);
       skill.put(
           "state",
@@ -226,6 +228,7 @@ class AdaptiveController {
 
   @GetMapping("/api/v1/profile/dashboard")
   @PreAuthorize("hasRole('LEARNER')")
+  @Transactional(readOnly = true)
   Map<String, Object> dashboard(@AuthenticationPrincipal Jwt jwt) {
     String owner = jwt.getSubject();
     var samples =
@@ -234,15 +237,16 @@ class AdaptiveController {
                 java.util.stream.Collectors.partitioningBy(
                     row -> "DIAGNOSTIC".equals(row.get("kind"))));
     var baseline = samples.get(true);
+    var skillSummary = skills(owner);
     var result =
         new LinkedHashMap<String, Object>(
             Map.of(
                 "skills",
-                skills(owner),
+                skillSummary,
                 "mistakes",
                 mistakes(owner),
                 "projection",
-                checkpoint(owner),
+                skillSummary.get("projection"),
                 "trend",
                 trend(owner),
                 "baseline",

@@ -26,6 +26,17 @@ jobs:
         with:
           name: test-results
           path: '**/target/surefire-reports/*.xml'
+  performance-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/local-check.py --k6=smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-smoke
+          path: artifacts/k6/smoke.json
   compose-smoke:
     runs-on: ubuntu-24.04
     steps:

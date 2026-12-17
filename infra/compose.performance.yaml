@@ -1,0 +1,64 @@
+# Last overlay of the disposable local-check project only.
+# On a single Docker VM each JVM otherwise sizes itself against the entire VM.
+x-domain-jvm: &domain-jvm
+  JAVA_TOOL_OPTIONS: >-
+    -Xms64m -Xmx224m -XX:+ExitOnOutOfMemoryError -XX:ActiveProcessorCount=2
+    -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+  SERVER_TOMCAT_THREADS_MAX: "32"
+  SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
+services:
+  content-service:
+    environment: *domain-jvm
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx320m"
+  postgres:
+    image: bandup-check/postgres-vector:${IMAGE_TAG:?}
+  practice-service:
+    environment:
+      <<: *domain-jvm
+      BANDUP_OUTBOX_DELAY_MS: "250"
+  assessment-service:
+    environment:
+      <<: *domain-jvm
+      BANDUP_OUTBOX_DELAY_MS: "250"
+      BANDUP_CONSUMER_DELAY_MS: "200"
+      BANDUP_ASSESSMENT_DELAY_MS: "200"
+  learning-profile-service:
+    environment:
+      <<: *domain-jvm
+      BANDUP_CONSUMER_DELAY_MS: "200"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "10"
+  ai-tutor-service:
+    environment:
+      <<: *domain-jvm
+      BANDUP_AI_DELAY_MS: "100"
+  gateway:
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xms96m -Xmx320m -XX:+ExitOnOutOfMemoryError -XX:ActiveProcessorCount=4
+        -XX:TieredStopAtLevel=1 -Dio.netty.allocator.numDirectArenas=4
+        -Dio.netty.allocator.maxOrder=7 -Dio.netty.allocator.smallCacheSize=32
+        -Dio.netty.allocator.normalCacheSize=8
+    ports: !override ["127.0.0.1:${PERF_GATEWAY_PORT:?}:8080"]
+  keycloak:
+    environment:
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+      JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=4 -XX:TieredStopAtLevel=1"
+    ports: !override ["127.0.0.1:${PERF_IDENTITY_PORT:?}:8080"]
+  prometheus:
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=1d, --web.enable-remote-write-receiver]
+  grafana:
+    volumes:
+      - ./observability/performance:/var/lib/grafana/dashboards:ro
+  k6:
+    image: grafana/k6:1.4.2@sha256:3656673de3f30424e8ebcfa46acd9558d83b6a43612d0f668ffeac953950c6c7
+    profiles: [benchmark]
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: "p(95),p(99),avg"
