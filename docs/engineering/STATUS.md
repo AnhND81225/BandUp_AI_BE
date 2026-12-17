@@ -1,5 +1,11 @@
 # BandUp implementation status
 
+## 18 December 2026 · M15 Coach and RAG
+
+[Implementation and operator check](M15-COACH.md) on paired m15-ai-coach branches. Java 21 AI Tutor verify passed 55 tests, including migration compatibility and revoked-source exclusion from provider history. Python discovery passed 28 tests. Secret boundary and whitespace checks passed. The frontend passed TypeScript, formatting, 48 API tests, a Vite build with envDir disabled, Coach browser fixtures and the 18-route Chrome suite at six widths.
+
+The isolated acceptance run used the freshly built images and temporary host ports 28980 and 28981 because default ports were occupied. Simulated Coach citations matched the saved thread and provider mode. Database restart recovery passed. Paid OpenAI access, human quality evaluation, deployment and hosted CI remain unverified.
+
 ## 17 December 2026 · Keycloak form alignment
 
 The native BandUp theme aligns login and registration fields, password visibility control and account links. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, password visibility and PKCE sign-in. No change to authentication policy or realm configuration.

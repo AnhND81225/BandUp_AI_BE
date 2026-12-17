@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+18 December 2026 · [M15 AI Coach and source checks](engineering/M15-COACH.md) covers saved replies, provider history and optional operator checks.
+
 17 December 2026 · [M13 Adaptive Journey](engineering/M13-JOURNEY.md) is in development on the paired m13-adaptive-journey branches.
 
 17 December 2026 · [M12 connected learning](engineering/M12-LEARNING.md) merged in BE #49 and FE #66.

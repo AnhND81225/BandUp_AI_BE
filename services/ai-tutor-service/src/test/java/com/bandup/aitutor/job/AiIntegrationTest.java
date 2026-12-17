@@ -428,6 +428,60 @@ class AiIntegrationTest {
   }
 
   @Test
+  void coachRechecksSourcesForDisplayAndProviderHistory() {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var created =
+        controller.createThread(
+            jwt, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"));
+    UUID thread = UUID.fromString(created.get("id").toString());
+    controller.message(
+        jwt, thread, UUID.randomUUID(), new AiController.Message("How do I check agreement?"));
+    assertTrue(engine.runOne());
+    when(http.call(eq("POST"), contains("/retrieval/verify-batch"), any()))
+        .thenReturn(Map.of("validations", Map.of(retrieval.toString(), true)));
+    var messages = s.json.valueToTree(controller.thread(jwt, thread).get("messages"));
+    assertEquals(2, messages.size(), messages.toString());
+    var reply = messages.get(1);
+    assertEquals("GROUNDED", reply.path("groundingStatus").asString());
+    assertEquals("SIMULATED", reply.path("providerMode").asString());
+    assertEquals(
+        "Plural subjects take matching verbs.",
+        reply.path("citations").get(0).path("quote").asString());
+    assertFalse(reply.has("proof"));
+    assertTrue(engine.messages("bob", thread, null).isEmpty());
+    when(http.call(eq("POST"), contains("/retrieval/verify-batch"), any()))
+        .thenReturn(Map.of("validations", Map.of(retrieval.toString(), false)));
+    var blocked = s.json.valueToTree(engine.messages("alice", thread, UUID.randomUUID()));
+    assertEquals("UNAVAILABLE", blocked.get(1).path("groundingStatus").asString());
+    assertFalse(blocked.get(1).has("citations"));
+    assertNotEquals(reply.path("text").asString(), blocked.get(1).get("text").asString());
+    assertEquals("How do I check agreement?", blocked.get(0).get("text").asString());
+    controller.message(
+        jwt, thread, UUID.randomUUID(), new AiController.Message("Can you give me a hint?"));
+    assertTrue(engine.runOne());
+    var data = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider, times(2)).generate(anyString(), data.capture(), anyString(), anyInt());
+    var input = s.json.readTree(data.getValue());
+    assertEquals("Can you give me a hint?", input.path("question").asString());
+    assertEquals(1, input.path("history").size());
+    assertEquals("How do I check agreement?", input.path("history").get(0).path("text").asString());
+    assertEquals(
+        2L,
+        s.db
+            .sql(
+                "SELECT count(*) FROM ai_call_usage WHERE feature='COACH' AND prompt_version='grounded-coach-v1'")
+            .query(Long.class)
+            .single());
+  }
+
+  @Test
   void ownedHistoryAndFineAdminRolesDenyCrossAccountAndPrivilegeEscalation() throws Exception {
     UUID thread = UUID.randomUUID();
     s.db

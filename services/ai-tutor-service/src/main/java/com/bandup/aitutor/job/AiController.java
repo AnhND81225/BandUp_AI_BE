@@ -1,6 +1,5 @@
 package com.bandup.aitutor.job;
 
-import com.bandup.aitutor.exception.DomainProblem;
 import com.bandup.aitutor.persistence.AiStore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -246,32 +245,7 @@ public class AiController {
   @GetMapping("/api/v1/ai/coach/threads/{id}")
   Map<String, Object> thread(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
     var value = ownedThread(jwt, id);
-    var messages =
-        s.rows(
-            "SELECT jsonb_build_object('id',m.id,'role',m.role,'text',m.text,'jobId',m.job_id,'createdAt',m.created_at,'evidence',CASE WHEN m.role='ASSISTANT' THEN j.result ELSE NULL END)::text FROM (SELECT * FROM coach_message WHERE thread_id=:id ORDER BY created_at DESC,id DESC LIMIT 40) m LEFT JOIN ai_job j ON j.id=m.job_id ORDER BY m.created_at,m.id",
-            Map.of("id", id));
-    var evidence = new ArrayList<Map<String, Object>>();
-    for (var message : messages)
-      if (message.get("evidence") != null) evidence.add(s.parse(s.json(message.get("evidence"))));
-    Map<String, Boolean> allowed;
-    try {
-      allowed = engine.verifyBatch(evidence);
-    } catch (DomainProblem ex) {
-      allowed = Map.of();
-    }
-    for (var message : messages) {
-      Object proof = message.remove("evidence");
-      if (proof != null) {
-        var ref = s.json.valueToTree(proof).path("retrievalId").asString();
-        if (!Boolean.TRUE.equals(allowed.get(ref))) {
-          message.put(
-              "text",
-              "This saved tutor response is unavailable because its sources require review or could not be verified. Your own message remains saved.");
-          message.put("groundingStatus", "UNAVAILABLE");
-        }
-      }
-    }
-    value.put("messages", messages);
+    value.put("messages", engine.messages(jwt.getSubject(), id, null));
     value.put(
         "jobs",
         s.rows(

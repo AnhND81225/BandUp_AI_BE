@@ -1,0 +1,22 @@
+# M15 · Saved Coach replies and RAG evidence
+
+## Learner flow
+
+A learner can look up a reviewed explanation across skills, choose among the first five matches and inspect an excerpt. This lookup uses Content only. Guided Writing remains the context for personalized Coach messages. Opening another studio does not turn its task into a Writing attempt.
+
+For each generated answer, AI Tutor checks the quote against the selected document version and asks Content to verify the citations. The saved conversation now shows the quote, attribution and an HTTPS link where available. Source eligibility does not establish the correctness of an explanation. Simulation and missing learner context have separate notices.
+
+## Data and authorization
+
+The [v1 thread response](../../contracts/openapi/ai-tutor-v1.json) adds optional citations, provider mode and learner context status on grounded replies. Only the owner can read a thread. AI Tutor checks sources again when reading the latest 40 messages and when constructing provider history from the previous eight messages. Verification failure hides the affected assistant text and citations. User messages remain available. The provider gets only roles and text for retained history. The current question is sent once. The embedding and lexical searches receive the same bounded taxonomy query.
+
+Flyway V7 in AI Tutor registers grounded-coach-v1. The existing reservation, audit and settlement flow records the prompt version for Coach text calls. No change to reviewed bank publication, hybrid ranking activation, usage limits or grading calibration.
+
+## Verification and rollback
+
+- Run `./mvnw -B -pl services/ai-tutor-service verify` with Java 21 and Docker. The tests include source revocation, ownership, prompt accounting, migration compatibility and local HTTP fixtures for the OpenAI SDK.
+- Run `python3 scripts/local-check.py` for the disposable stack with simulated providers. The Coach check compares the saved citations with the job result.
+- Build the frontend with Vite using `envDir: false`, then run `node tests/settings-ui.mjs --coach` with the browser harness configured.
+- For an explicitly confirmed operator test, `python3 scripts/local-paid-check.py --coach` selects a guided draft instead of submitting an assessment. This mode can incur charges. It retains the three-call budget for one document embedding, one query embedding and one structured response. It checks the reloaded reply and citations against the completed job. Enter the key only at the hidden prompt. Keep paid runs outside CI.
+
+Deploy AI Tutor before the frontend. Existing clients ignore extra fields. To roll back, restore the previous UI and service binaries and retain the immutable prompt row and migration history. Reverting AI Tutor also removes the new history checks, so suspend generated chat if source revalidation is required during rollback.

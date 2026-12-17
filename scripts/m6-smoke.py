@@ -39,6 +39,11 @@ def run(request,expect,compose,gateway,learner,other,writing_attempt):
         return value if value['state']=='COMPLETED' else None
     reply=wait(coached,'job-bound learner context')
     assert reply['result']['learnerContextNotice']=='CURRENT_AS_OF' and reply['result']['providerMode']=='SIMULATED'
+    saved=get('/ai/coach/threads/'+thread['id'])['messages'][-1]
+    assert saved['jobId']==job['id'] and saved['groundingStatus']=='GROUNDED'
+    assert saved['citations']==reply['result']['citations'] and saved['citations']
+    assert saved['providerMode']=='SIMULATED' and reply['result']['promptVersion']=='grounded-coach-v1'
+    print('PASS M15 saved Coach citations and provider provenance',flush=True)
     plans={}
     for minutes in [5,15,30,60]:
         p=command('/profile/plans',{'minutes':minutes});plans[minutes]=p

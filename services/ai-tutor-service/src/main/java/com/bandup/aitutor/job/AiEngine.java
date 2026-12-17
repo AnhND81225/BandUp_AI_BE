@@ -303,7 +303,7 @@ public class AiEngine {
         && queryEnd > 0
         && Character.isHighSurrogate(query.charAt(queryEnd - 1))) queryEnd--;
     String queryText = query.substring(0, queryEnd);
-    var vector = embedMetered(id, owner, "QUERY_EMBEDDING", query);
+    var vector = embedMetered(id, owner, "QUERY_EMBEDDING", queryText);
     var retrieval =
         http.call(
             "POST",
@@ -380,9 +380,10 @@ public class AiEngine {
     if (job.get("thread_id") != null)
       input.put(
           "history",
-          s.rows(
-              "SELECT jsonb_build_object('role',role,'text',text)::text FROM (SELECT role,text,created_at,id FROM coach_message WHERE thread_id=:id ORDER BY created_at DESC,id DESC LIMIT 8) m ORDER BY created_at,id",
-              Map.of("id", UUID.fromString(job.get("thread_id").toString()))));
+          messages(owner, UUID.fromString(job.get("thread_id").toString()), id).stream()
+              .filter(m -> !"UNAVAILABLE".equals(m.get("groundingStatus")))
+              .map(m -> Map.of("role", m.get("role"), "text", m.get("text")))
+              .toList());
     if (feature.equals("REVISION")) {
       var finding =
           http.get(
@@ -403,8 +404,7 @@ public class AiEngine {
       input.put("targetFinding", finding.get("finding"));
       input.put("revision", payload.get("revision"));
     }
-    String promptVersion =
-        feature.equals("SPEAKING_AUDIO") ? "grounded-speaking-v1" : "grounded-writing-v1";
+    String promptVersion = UsageLedger.promptVersion(feature);
     String instructions =
         s.db
                 .sql("SELECT instructions FROM prompt_version WHERE id=:id")
@@ -534,7 +534,63 @@ public class AiEngine {
                 .toList()));
   }
 
-  Map<String, Boolean> verifyBatch(List<Map<String, Object>> results) {
+  // Exclude the current question from provider history. It already has its own input field.
+  List<Map<String, Object>> messages(String owner, UUID thread, UUID currentJob) {
+    var messages =
+        s.rows(
+            """
+            SELECT jsonb_build_object('id',m.id,'role',m.role,'text',m.text,'jobId',m.job_id,
+                'createdAt',m.created_at,'proof',CASE WHEN m.role='ASSISTANT' THEN
+                jsonb_build_object('retrievalId',j.result->'retrievalId','citations',j.result->'citations',
+                  'providerMode',j.result->'providerMode','learnerContextNotice',j.result->'learnerContextNotice') END)::text
+            FROM (SELECT m.* FROM coach_message m JOIN coach_thread t ON t.id=m.thread_id
+              WHERE t.owner_id=:owner AND m.thread_id=:thread AND m.job_id IS DISTINCT FROM CAST(NULLIF(:exclude,'') AS uuid)
+              ORDER BY m.created_at DESC,m.id DESC LIMIT :limit) m
+            LEFT JOIN ai_job j ON j.id=m.job_id AND j.thread_id=m.thread_id AND j.owner_id=:owner AND j.state='COMPLETED'
+            ORDER BY m.created_at,m.id
+            """,
+            Map.of(
+                "owner",
+                owner,
+                "thread",
+                thread,
+                "exclude",
+                currentJob == null ? "" : currentJob.toString(),
+                "limit",
+                currentJob == null ? 40 : 8));
+    var evidence = new ArrayList<Map<String, Object>>();
+    for (var m : messages) {
+      var proof = s.json.valueToTree(m.get("proof"));
+      if (proof.hasNonNull("retrievalId")
+          && proof.path("citations").isArray()
+          && !proof.path("citations").isEmpty()) evidence.add(s.parse(proof.toString()));
+    }
+    Map<String, Boolean> allowed;
+    try {
+      allowed = verifyBatch(evidence);
+    } catch (DomainProblem ex) {
+      allowed = Map.of();
+    }
+    for (var m : messages) {
+      var proof = s.json.valueToTree(m.remove("proof"));
+      if (!"ASSISTANT".equals(m.get("role"))) continue;
+      if (!proof.hasNonNull("retrievalId")
+          || !Boolean.TRUE.equals(allowed.get(proof.path("retrievalId").asString()))) {
+        m.put(
+            "text",
+            "This saved tutor response is unavailable because its sources require review or could not be verified. Your own message remains saved.");
+        m.put("groundingStatus", "UNAVAILABLE");
+        continue;
+      }
+      m.put("groundingStatus", "GROUNDED");
+      m.put("citations", proof.path("citations"));
+      for (String key : List.of("providerMode", "learnerContextNotice"))
+        if (proof.hasNonNull(key)) m.put(key, proof.path(key).asString());
+    }
+    return messages;
+  }
+
+  private Map<String, Boolean> verifyBatch(List<Map<String, Object>> results) {
     if (results.isEmpty()) return Map.of();
     var requests =
         results.stream()
