@@ -1,5 +1,9 @@
 # BandUp AI agent instructions
 
+Standing README rule (17/12/2026)
+
+Review README.md with every change. Update affected sections in the same change as the implementation, including any changes to features, business rules, architecture, APIs, setup, testing, limitations or roadmap. Keep both repositories' READMEs consistent when a change affects both. Preserve each README's existing headings, numbering, section order, layout and writing style. Edit in place without adding a changelog or restructuring the document unless the owner explicitly requests it. Before handoff, check the README against the actual implementation and verified results.
+
 Owner UI follow-up (14/12/2026): style hyperlinks as buttons across all production FE routes and show readable enum labels with semantic status colours. FE content-status-ui contains presentation-only changes; this writing-bulk-publish branch extends open BE27 with spec/status/evidence. Preserve native navigation/download/accessibility, API values and all authorization/confirmation gates. No BE runtime/schema changes, env access, live owner data/provider calls, owner-stack launch or merge/deploy.
 
 Owner follow-up (14/12/2026): support multi-selection and publication of up to 20 owner Writing drafts per explicit batch confirmation. FE reuses existing single-item APIs and server-generated audit/version checks. Show fresh full previews, require both acknowledgements for the displayed set, stop on first unconfirmed result, and report confirmed/unconfirmed/not-attempted items without replay. `writing-bulk-publish` branches; no BE runtime/schema/API change, env access, owner-stack launch, paid calls or merge/deploy.

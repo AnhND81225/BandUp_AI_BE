@@ -107,6 +107,10 @@ final class JourneyService {
         """
         WITH results AS (
           SELECT DISTINCT e.attempt_id,
+            (SELECT count(*) FILTER (WHERE q->'correct'='false'::jsonb)
+             FROM jsonb_array_elements(e.body->'feedback'->'coverage') q
+             WHERE q->'answered'='true'::jsonb AND q->'reviewed'='true'::jsonb
+             HAVING count(*)>0 AND count(*)=count(*) FILTER (WHERE jsonb_typeof(q->'correct')='boolean')) AS misses,
             (SELECT min((q->>'reviewAfterDays')::int)
                FROM jsonb_array_elements(e.body->'feedback'->'coverage') q
                WHERE q->'answered'='true'::jsonb AND q->'reviewed'='true'::jsonb) AS review_days,
@@ -124,10 +128,13 @@ final class JourneyService {
           FROM assessment_evidence e JOIN learner_preference p ON p.owner_id=e.owner_id
           WHERE e.owner_id=:owner AND e.active AND e.body->'context'->>'track'=p.exam_track
         )
-        SELECT jsonb_build_object('skill',skill,'attempts',count(DISTINCT attempt_id),
+        SELECT (jsonb_build_object('skill',skill,'attempts',count(DISTINCT attempt_id),
           'independent',count(DISTINCT attempt_id) FILTER (WHERE objective),
           'freshIndependent',count(DISTINCT attempt_id) FILTER (WHERE objective AND submitted + make_interval(days=>review_days)>now()),
-          'lastActivity',max(submitted))::text
+          'lastActivity',max(submitted))::jsonb
+          || jsonb_strip_nulls(jsonb_build_object('latestMisses',
+            (array_agg(misses ORDER BY submitted DESC,attempt_id)
+              FILTER (WHERE objective AND skill IN ('READING','LISTENING')))[1])))::text
         FROM results WHERE skill IS NOT NULL AND submitted IS NOT NULL GROUP BY skill ORDER BY skill
         """,
         Map.of("owner", owner));

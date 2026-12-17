@@ -6,7 +6,7 @@ import uuid
 
 
 def prepare(compose, env, request, expect):
-    identity = 'http://localhost:8081'
+    identity = env['IDENTITY_ORIGIN']
     token = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
         {'grant_type':'password','client_id':'admin-cli','username':env['KEYCLOAK_ADMIN_USER'],
          'password':env['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'operator-drill fixture control')['access_token']

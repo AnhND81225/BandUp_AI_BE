@@ -8,7 +8,7 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes [M12 work in progress](docs/engineering/M12-LEARNING.md). Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md) and [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md). Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ This checkout includes [M12 work in progress](docs/engineering/M12-LEARNING.md).
 | Detect a pattern | Group comparable findings and count distinct independent attempts. Two qualifying attempts establish recurrence | Several errors in one essay are one observation of recurrence |
 | Verify repair | A guided rewrite can start repair. Resolution requires two fresh independent successes across at least two study dates and 24 elapsed hours | Repeating a shown answer or crossing midnight cannot establish repair |
 | Award mastery | Require three fresh successful tasks, the same spacing, at least 80% accuracy, a correct latest result, current evidence and no unresolved critical pattern | A skill can return to review as evidence ages |
-| Plan today | Fit eligible lessons into 5, 15, 30 or 60 minutes. Prefer baseline checks and due transfers. Replan after new evidence, preferences or skips while preserving active and completed work | Learners can resume without losing work. An empty bank remains empty |
+| Plan today | Fit eligible lessons into 5, 15, 30 or 60 minutes. Prefer baseline checks and due transfers. Prioritize repeated errors on the current track and break ties with eligible lessons left unstarted yesterday. Replan after new evidence, preferences or skips while preserving active and completed work | Learners can resume without losing work. An empty bank remains empty |
 | Separate activity from ability | Count assessed days once in the learner calendar. The streak can end yesterday. Assisted activity earns no independent mastery credit | A habit is distinct from a skill result |
 | Govern knowledge and spend | Separate direct uploads, owner-approved Writing practice and independently reviewed banks. Check usage policy before paid work | Upload access cannot grant grading authority or bypass a budget |
 
@@ -132,7 +132,7 @@ sequenceDiagram
 
 ## 7. Security architecture
 
-- [Gateway security](gateway/src/main/java/com/bandup/gateway/security/) uses Keycloak authorization code with PKCE, a Redis-backed session, server-side token refresh and token relay. The browser uses a session cookie and CSRF header. Logout and invalidation end local session access.
+- [Gateway security](gateway/src/main/java/com/bandup/gateway/security/) uses Keycloak authorization code with PKCE, a Redis-backed session, server-side token refresh and token relay. The [BandUp theme](infra/keycloak/themes/bandup/login/resources/css/bandup.css) styles native Keycloak sign-in and registration across desktop and mobile. The browser uses a session cookie and CSRF header. Logout and invalidation end local session access.
 - Services validate JWT signature, issuer, audience and expiry, then apply scopes, application grants and owner checks. Internal service access and learner access are separate. A legacy realm admin role alone does not grant the composite [application administrator](docs/engineering/SOLO-ADMIN-HANDOFF.md) permissions.
 - Keep provider and database credentials in private runtime configuration. Use secure cookies and HTTPS outside local HTTP. Keep service ports, storage and management endpoints private.
 
@@ -204,7 +204,7 @@ python3 scripts/local-check.py --operations --speaking
 
 [CI](.github/workflows/ci.yml) runs Maven verification, Python checks, OpenAPI linting and isolated acceptance jobs. JUnit and Testcontainers exercise real stores, replay, ownership, spacing rules and AI output rejection. Redocly linting checks descriptions and structure. Runtime contract parity requires separate checks.
 
-For paired acceptance install frontend dependencies first and run `python3 scripts/local-check.py --frontend --operations --speaking` instead of the last command. The harness uses temporary credentials, a separate Compose project and simulated providers. On macOS it can use installed Chrome. The separate [paid smoke tool](scripts/local-paid-check.py) requires explicit operator authorization.
+The operator drill uses the disposable identity origin from the test harness. For paired acceptance install frontend dependencies first and run `python3 scripts/local-check.py --frontend --operations --speaking` instead of the last command. The harness uses temporary credentials, a separate Compose project and simulated providers. On macOS it can use installed Chrome. The separate [paid smoke tool](scripts/local-paid-check.py) requires explicit operator authorization.
 
 ## 13. Deployment
 

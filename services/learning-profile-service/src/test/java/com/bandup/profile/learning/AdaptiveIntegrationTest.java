@@ -280,6 +280,8 @@ class AdaptiveIntegrationTest {
         .andExpect(jsonPath("$.coverage.length()").value(2))
         .andExpect(jsonPath("$.coverage[0].skill").value("LISTENING"))
         .andExpect(jsonPath("$.coverage[0].independent").value(1))
+        .andExpect(jsonPath("$.coverage[0].latestMisses").value(1))
+        .andExpect(jsonPath("$.coverage[1].latestMisses").value(0))
         .andExpect(jsonPath("$.scheduledWords").value(0))
         .andExpect(jsonPath("$.practiceSamples.length()").value(2))
         .andExpect(jsonPath("$.practiceSamples[0].skillId").value("listening"))
@@ -1288,6 +1290,47 @@ class AdaptiveIntegrationTest {
     assertEquals("REPAIRING", s.db.sql("SELECT state FROM mistake").query(String.class).single());
     assertFalse(projection.correction(event, step));
     assertEquals(1, count("transfer_request"));
+  }
+
+  @Test
+  void repeatNeedsDistinctIndependentAttemptsForThisOwnerAndTrack() {
+    apply(diagnostic(Instant.now().minusSeconds(300), false, false, "DIAGNOSTIC"));
+    assertEquals(false, planner.dueMistakes("alice", "Academic").getFirst().get("repeated"));
+    apply(diagnostic(Instant.now(), false, false, "DIAGNOSTIC"));
+    assertEquals(true, planner.dueMistakes("alice", "Academic").getFirst().get("repeated"));
+    assertTrue(planner.dueMistakes("bob", "Academic").isEmpty());
+    assertTrue(planner.dueMistakes("alice", "General Training").isEmpty());
+  }
+
+  @Test
+  void unfinishedLessonBreaksTiesOnlyInsideBudgetAndEligibleBank() {
+    var version = UUID.randomUUID();
+    var lesson =
+        Map.of(
+            "versionId",
+            version,
+            "type",
+            "DIAGNOSTIC",
+            "minutes",
+            5,
+            "contentHash",
+            "old",
+            "skillId",
+            "grammar.agreement");
+    var other = new HashMap<String, Object>(lesson);
+    other.put("versionId", new UUID(0, 1));
+    other.put("contentHash", "other");
+    when(http.get(contains("/internal/content/plan-bank")))
+        .thenReturn(Map.of("items", List.of(lesson), "skills", List.of()))
+        .thenReturn(Map.of("items", List.of(other, lesson), "skills", List.of()))
+        .thenReturn(Map.of("items", List.of(other), "skills", List.of()));
+    planner.create("alice", UUID.randomUUID(), 5);
+    s.db.sql("UPDATE learning_plan SET study_date=study_date-1 WHERE owner_id='alice'").update();
+    var today = s.json.valueToTree(planner.create("alice", UUID.randomUUID(), 5));
+    assertTrue(today.at("/tasks/0/content/continuedFromYesterday").asBoolean());
+    assertEquals(version.toString(), today.at("/tasks/0/content/versionId").asString());
+    var refreshed = s.json.valueToTree(planner.create("alice", UUID.randomUUID(), 5));
+    assertEquals("other", refreshed.at("/tasks/0/content/contentHash").asString());
   }
 
   @Test

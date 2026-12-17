@@ -5,11 +5,22 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 from alert_receiver import signals, receiver
+import m9_drill
 
 spec=importlib.util.spec_from_file_location('deployment',Path(__file__).with_name('deploy-staging.py'))
 deployment=importlib.util.module_from_spec(spec);spec.loader.exec_module(deployment)
 
 class OperationsChecks(unittest.TestCase):
+    def test_drill_uses_disposable_identity_origin(self):
+        origin = 'http://localhost:49155'
+        fixture = dict(IDENTITY_ORIGIN=origin, KEYCLOAK_ADMIN_USER='test', KEYCLOAK_ADMIN_PASSWORD='synthetic')
+        with self.assertRaises(StopIteration):
+            def request(method, url, *args, **kwargs):
+                self.assertEqual(method, 'POST')
+                self.assertEqual(url, origin + '/realms/master/protocol/openid-connect/token')
+                raise StopIteration
+            m9_drill.prepare(None, fixture, request, None)
+
     def test_alert_metadata_is_allowlisted_redacted_and_retry_stable(self):
         event={'status':'firing','labels':{'service':'gateway','error_code':'HIGH_ERROR_RATE','severity':'WARNING','version':'local'},'startsAt':'2026-12-08T00:00:00Z','annotations':{'raw':'must-never-be-forwarded'}}
         result=signals({'alerts':[event]})

@@ -151,6 +151,23 @@ public class AdaptivePlanner {
                   .param("duration", minutes)
                   .query(UUID.class)
                   .list();
+          var due = dueMistakes(owner, p.get("exam_track").toString());
+          var carry =
+              new HashSet<>(
+                  s.db
+                      .sql(
+                          """
+                          SELECT DISTINCT t.content_version_id FROM plan_task t
+                          JOIN learning_plan p ON p.id=t.plan_id
+                          WHERE p.owner_id=:owner AND p.study_date=:yesterday AND t.state='READY'
+                            AND NOT EXISTS (SELECT FROM plan_task other JOIN learning_plan op ON op.id=other.plan_id
+                              WHERE op.owner_id=p.owner_id AND op.study_date=p.study_date
+                                AND other.content_version_id=t.content_version_id AND other.state IN ('ACTIVE','COMPLETED','SKIPPED'))
+                          """)
+                      .param("owner", owner)
+                      .param("yesterday", date.minusDays(1))
+                      .query(UUID.class)
+                      .list());
           String fingerprint =
               AdaptiveStore.hash(
                   s.json(p)
@@ -158,7 +175,10 @@ public class AdaptivePlanner {
                       + s.json(checkpoint)
                       + ":"
                       + s.json(bank)
-                      + ":adaptive-v1:journey-v1:"
+                      + ":adaptive-v1:journey-v2:"
+                      + s.json(due)
+                      + new TreeSet<>(carry)
+                      + ":"
                       + focus
                       + ":"
                       + skipped);
@@ -245,10 +265,6 @@ public class AdaptivePlanner {
                               .get("comparisonKey")
                               .toString()
                               .startsWith(p.get("exam_track") + "|"));
-          var due =
-              s.rows(
-                  "SELECT DISTINCT jsonb_build_object('id',m.id,'skillId',m.skill_id,'patternKey',m.pattern_key)::text FROM mistake m WHERE m.owner_id=:owner AND m.state IN ('DETECTED','RECURRING','REOPENED','REPAIRING') AND NOT EXISTS(SELECT FROM transfer_request t WHERE t.mistake_id=m.id AND t.due_at>now())",
-                  Map.of("owner", owner));
           var candidates = new ArrayList<Map<String, Object>>();
           for (var item : s.json.valueToTree(bank.get("items"))) {
             var candidate = s.parse(item.toString());
@@ -270,6 +286,10 @@ public class AdaptivePlanner {
                             ? "PREREQUISITE_MASTERY_UNLOCKED"
                             : weak.contains(skill) ? "SUPPORTED_SKILL_GAP" : "COVERAGE_PRACTICE";
             candidate.put("reasonCode", reason);
+            if (carry.contains(UUID.fromString(candidate.get("versionId").toString())))
+              candidate.put("continuedFromYesterday", true);
+            if (related.filter(m -> Boolean.TRUE.equals(m.get("repeated"))).isPresent())
+              candidate.put("repeatedMistake", true);
             candidate.put(
                 "priority",
                 reason.equals("BASELINE_REQUIRED")
@@ -286,12 +306,15 @@ public class AdaptivePlanner {
           candidates.sort(
               Comparator.<Map<String, Object>>comparingInt(
                       c -> ((Number) c.get("priority")).intValue())
+                  .thenComparingInt(c -> Boolean.TRUE.equals(c.get("repeatedMistake")) ? 0 : 1)
                   .thenComparingInt(c -> Objects.equals(c.get("skillId"), focus) ? 0 : 1)
                   .thenComparingInt(c ->
                       levels.containsKey(c.get("skillId"))
                               && levels.get(c.get("skillId")).equals(c.get("difficulty"))
                           ? 0
                           : 1)
+                  .thenComparingInt(
+                      c -> Boolean.TRUE.equals(c.get("continuedFromYesterday")) ? 0 : 1)
                   .thenComparingInt(c -> -((Number) c.get("minutes")).intValue())
                   .thenComparing(c -> c.get("versionId").toString()));
           int selected = 0;
@@ -302,6 +325,10 @@ public class AdaptivePlanner {
             // difficulty formula.
             if (!baseline && spent > 0) break;
             if (!baseline && !candidate.get("type").equals("DIAGNOSTIC")) continue;
+            if (!used.add(
+                (String) candidate.getOrDefault("taskFingerprint", candidate.get("contentHash"))))
+              continue;
+
             candidate.remove("priority");
             candidate.put("planPosition", selected);
             candidate.put(
@@ -330,6 +357,26 @@ public class AdaptivePlanner {
               .update();
           return read(owner, id);
         });
+  }
+
+  List<Map<String, Object>> dueMistakes(String owner, String track) {
+    return s.rows(
+        """
+        WITH eligible AS (
+          SELECT m.id,m.skill_id,
+            count(DISTINCT e.attempt_id) FILTER (WHERE e.body->'context'->>'mode'='INDEPENDENT'
+              AND e.body->'context'->'assisted'='false'::jsonb) >= (SELECT (body->>'recurringAttempts')::int FROM learning_policy WHERE id='adaptive-v1') AS repeated
+          FROM mistake m JOIN grouped_mistake_evidence f ON f.mistake_id=m.id
+          JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.owner_id=m.owner_id
+          WHERE m.owner_id=:owner AND e.active AND e.body->'context'->>'track'=:track
+            AND m.state IN ('DETECTED','RECURRING','REOPENED','REPAIRING')
+            AND NOT EXISTS(SELECT FROM transfer_request t WHERE t.mistake_id=m.id AND t.due_at>now())
+          GROUP BY m.id,m.skill_id
+        )
+        SELECT jsonb_build_object('id',id,'skillId',skill_id,'repeated',repeated)::text
+        FROM eligible ORDER BY repeated DESC,id
+        """,
+        Map.of("owner", owner, "track", track));
   }
 
   Map<String, Object> today(String owner, int duration) {
