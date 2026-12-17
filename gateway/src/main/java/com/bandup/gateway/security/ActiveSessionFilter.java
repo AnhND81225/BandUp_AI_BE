@@ -20,10 +20,20 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 
 /** Live identity check at the BFF boundary: disabled/deleted/revoked accounts cannot reuse a cached JWT. */
 @Component
 public class ActiveSessionFilter implements GlobalFilter, Ordered {
+  // Isolate live introspection from authorization-code exchanges and token refresh.
+  private final ConnectionProvider introspectionPool =
+      ConnectionProvider.builder("identity-introspection")
+          .maxConnections(48)
+          .pendingAcquireMaxCount(256)
+          // Leave the outer three-second introspection deadline in force across queue and I/O.
+          .pendingAcquireTimeout(Duration.ofSeconds(2))
+          .maxIdleTime(Duration.ofSeconds(10))
+          .build();
   private final WebClient identity;
   private final ReactiveOAuth2AuthorizedClientManager clients;
   private final ProblemHandler problems;
@@ -40,14 +50,22 @@ public class ActiveSessionFilter implements GlobalFilter, Ordered {
             .baseUrl(base)
             .clientConnector(
                 new ReactorClientHttpConnector(
-                    HttpClient.create().responseTimeout(Duration.ofSeconds(2))))
+                    HttpClient.create(introspectionPool).responseTimeout(Duration.ofSeconds(2))))
             .defaultHeaders(headers -> headers.setBasicAuth("bandup-bff", secret))
             .build();
+  }
+
+  @jakarta.annotation.PreDestroy
+  void closePool() {
+    introspectionPool.dispose();
   }
 
   static class IdentityUnavailable extends RuntimeException {
     IdentityUnavailable(Throwable cause) {
       super(cause);
+      // Never log token values, request URIs or provider error bodies.
+      org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class)
+          .warn("Identity request unavailable: type={}", cause.getClass().getSimpleName());
     }
   }
 

@@ -9,17 +9,24 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.*;
 
 @Service
-@Transactional
 class TimedExams {
+  private final TransactionTemplate tx;
   private final JdbcClient db;
   private final ObjectMapper json;
   private final ContentClient content;
   private final ExamFinalizer finalizer;
 
-  TimedExams(JdbcClient db, ObjectMapper json, ContentClient content, ExamFinalizer finalizer) {
+  TimedExams(
+      TransactionTemplate tx,
+      JdbcClient db,
+      ObjectMapper json,
+      ContentClient content,
+      ExamFinalizer finalizer) {
+    this.tx = tx;
     this.db = db;
     this.json = json;
     this.content = content;
@@ -49,32 +56,8 @@ class TimedExams {
 
   public JsonNode start(Jwt jwt, UUID key, ExamController.Start input) {
     String owner = jwt.getSubject();
-    db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:owner,74))")
-        .param("owner", owner)
-        .query(Object.class)
-        .single();
-    var prior =
-        db.sql(
-                "SELECT "
-                    + SUMMARY
-                    + "::text FROM exam_simulation WHERE owner_id=:owner AND start_key=:key")
-            .param("owner", owner)
-            .param("key", key)
-            .query(String.class)
-            .optional();
-    if (prior.isPresent()) {
-      var old = json.readTree(prior.get());
-      if (!old.path("blueprintId").asString().equals(input.blueprintId().toString())
-          || !old.path("track").asString().equals(input.track()))
-        throw conflict(
-            "PRACTICE_IDEMPOTENCY_CONFLICT", "This start key belongs to a different exam.");
-      return resume(jwt, UUID.fromString(old.path("id").asString()));
-    }
-    if (db.sql(
-            "SELECT EXISTS(SELECT FROM exam_simulation WHERE owner_id=:owner AND state='ACTIVE')")
-        .param("owner", owner)
-        .query(Boolean.class)
-        .single()) throw conflict("EXAM_SECTION_OUT_OF_ORDER", "Resume your current exam first.");
+    var existing = existingStart(owner, key, input);
+    if (existing.isPresent()) return resume(jwt, existing.get());
     var blueprint = content.exam(jwt, input.track(), input.blueprintId());
     var sections = new ArrayList<Map<String, Object>>();
     int minutes = 0;
@@ -108,6 +91,53 @@ class TimedExams {
       sections.add(item);
     }
     if (minutes != blueprint.path("minutes").asInt()) throw unavailable();
+    int duration = minutes;
+    var created =
+        tx.execute(status -> {
+          db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:owner,74))")
+              .param("owner", owner)
+              .query(Object.class)
+              .single();
+          if (existingStart(owner, key, input).isPresent()) return null;
+          return create(owner, key, input, blueprint, sections, duration);
+        });
+    if (created != null) return created;
+    return resume(jwt, existingStart(owner, key, input).orElseThrow());
+  }
+
+  private Optional<UUID> existingStart(String owner, UUID key, ExamController.Start input) {
+    var prior =
+        db.sql(
+                """
+                SELECT jsonb_build_object('id',id,'blueprintId',blueprint_id,'track',track,'sameKey',start_key=:key)::text
+                FROM exam_simulation WHERE owner_id=:owner AND (start_key=:key OR state='ACTIVE')
+                ORDER BY (start_key=:key) DESC NULLS LAST LIMIT 1
+                """)
+            .param("owner", owner)
+            .param("key", key)
+            .query(String.class)
+            .optional();
+    if (prior.isPresent()) {
+      var old = json.readTree(prior.get());
+      if (!old.path("sameKey").asBoolean())
+        throw conflict("EXAM_SECTION_OUT_OF_ORDER", "Resume your current exam first.");
+      if (!old.path("blueprintId").asString().equals(input.blueprintId().toString())
+          || !old.path("track").asString().equals(input.track()))
+        throw conflict(
+            "PRACTICE_IDEMPOTENCY_CONFLICT", "This start key belongs to a different exam.");
+      return Optional.of(UUID.fromString(old.path("id").asString()));
+    }
+    return Optional.empty();
+  }
+
+  private JsonNode create(
+      String owner,
+      UUID key,
+      ExamController.Start input,
+      JsonNode blueprint,
+      List<Map<String, Object>> sections,
+      int minutes) {
+    int size = sections.size();
     UUID id = UUID.randomUUID();
     var params =
         Map.of(
@@ -167,22 +197,58 @@ class TimedExams {
 
   public JsonNode resume(Jwt jwt, UUID id) {
     String owner = jwt.getSubject();
-    if (lock(owner, id).equals("ACTIVE")) {
-      if (expired(id)) finalizer.finish(id, true);
-      else {
-        verifyAccess(jwt, current(id));
-        if (expired(id)) finalizer.finish(id, true);
-      }
-    }
-    return view(owner, id);
+    var checked = checkAccess(jwt, id, 0);
+    return tx.execute(status -> {
+      return resumeLocked(owner, id, checked, lock(owner, id));
+    });
   }
 
-  private void verifyAccess(Jwt jwt, JsonNode section) {
+  private JsonNode resumeLocked(String owner, UUID id, Set<SectionRef> checked, String state) {
+    if ("ACTIVE".equals(state) && expired(id)) finalizer.finish(id, true);
+    var result = view(owner, id);
+    if (result.has("section")) requireChecked(checked, result.path("section"));
+    return result;
+  }
+
+  private record SectionRef(int position, UUID item, UUID version) {}
+
+  // A submit may reveal the following section. Check both before holding any row locks.
+  private Set<SectionRef> checkAccess(Jwt jwt, UUID id, int submitting) {
+    var refs =
+        db.sql(
+                """
+                SELECT s.position,s.snapshot->>'id',s.snapshot->>'versionId'
+                FROM exam_section_attempt s JOIN exam_simulation e ON s.exam_id=e.id
+                WHERE e.id=:id AND e.owner_id=:owner AND e.state='ACTIVE'
+                  AND e.expires_at>clock_timestamp() AND s.locked_at IS NULL
+                ORDER BY s.position LIMIT 2
+                """)
+            .param("id", id)
+            .param("owner", jwt.getSubject())
+            .query((rs, n) ->
+                new SectionRef(
+                    rs.getInt(1),
+                    UUID.fromString(rs.getString(2)),
+                    UUID.fromString(rs.getString(3))))
+            .list();
+    var checked = new HashSet<SectionRef>();
+    for (var ref : refs) {
+      content.current(jwt, ref.item(), ref.version());
+      checked.add(ref);
+      if (ref.position() != submitting) break;
+    }
+    return checked;
+  }
+
+  private void requireChecked(Set<SectionRef> checked, JsonNode section) {
     var snapshot = section.path("content");
-    content.current(
-        jwt,
-        UUID.fromString(snapshot.path("id").asString()),
-        UUID.fromString(snapshot.path("versionId").asString()));
+    var ref =
+        new SectionRef(
+            section.path("position").asInt(),
+            UUID.fromString(snapshot.path("id").asString()),
+            UUID.fromString(snapshot.path("versionId").asString()));
+    if (!checked.contains(ref))
+      throw conflict("EXAM_SECTION_OUT_OF_ORDER", "The section changed. Resume your exam.");
   }
 
   private JsonNode current(UUID id) {
@@ -232,7 +298,18 @@ class TimedExams {
   }
 
   public JsonNode answer(Jwt jwt, UUID id, int position, ExamController.Answers input, UUID key) {
-    String owner = jwt.getSubject(), state = lock(owner, id);
+    var checked = checkAccess(jwt, id, key == null ? 0 : position);
+    return tx.execute(status -> answerLocked(jwt.getSubject(), id, position, input, key, checked));
+  }
+
+  private JsonNode answerLocked(
+      String owner,
+      UUID id,
+      int position,
+      ExamController.Answers input,
+      UUID key,
+      Set<SectionRef> checked) {
+    String state = lock(owner, id);
     String answers = encode(position, input);
     if (key != null) {
       var prior =
@@ -249,7 +326,7 @@ class TimedExams {
         if (!prior.get())
           throw conflict(
               "PRACTICE_IDEMPOTENCY_CONFLICT", "This key belongs to another submission.");
-        return resume(jwt, id);
+        return resumeLocked(owner, id, checked, state);
       }
     }
     if (state.equals("EXPIRED") || state.equals("ACTIVE") && expired(id))
@@ -274,7 +351,7 @@ class TimedExams {
             .optional()
             .isEmpty())
       throw conflict("MEDIA_UNAVAILABLE", "Save a recording for this exam first.");
-    verifyAccess(jwt, section);
+    requireChecked(checked, section);
     int count =
         db.sql(
                 "UPDATE exam_section_attempt SET answers=CAST(:answers AS jsonb),revision=revision+1,locked_at=CASE WHEN :submit THEN clock_timestamp() END,submit_key=:key WHERE exam_id=:id AND position=:pos AND locked_at IS NULL AND clock_timestamp()<(SELECT expires_at FROM exam_simulation WHERE id=:id)")
@@ -298,11 +375,12 @@ class TimedExams {
           .param("id", id)
           .query(Boolean.class)
           .single()) finalizer.finish(id, false);
-      else return resume(jwt, id);
+      else return resumeLocked(owner, id, checked, state);
     }
     return view(owner, id);
   }
 
+  @Transactional
   @Scheduled(fixedDelay = 10000)
   public void expire() {
     for (UUID id :

@@ -40,6 +40,10 @@ services:
     image: quay.io/keycloak/keycloak:26.8.2
     command: [start-dev, --import-realm]
     environment:
+      # Bound concurrent password hashing and database sessions on the shared host.
+      KC_HTTP_POOL_MAX_THREADS: "12"
+      KC_DB_POOL_MAX_SIZE: "16"
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/identity_db
       KC_DB_USERNAME: identity_app

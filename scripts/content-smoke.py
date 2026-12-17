@@ -1,7 +1,7 @@
 """Synthetic Content service acceptance using native Keycloak grants; no real corpus approval."""
 import secrets, uuid
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False):
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None):
     base=identity+'/admin/realms/bandup'
     resources=expect(200,request('GET',base+'/clients?clientId=bandup-content',token=admin_token),'lookup Content resource client')
     resource=resources[0]['id']
@@ -62,6 +62,8 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
         spec=importlib.util.spec_from_file_location('m6_prepare',__file__.replace('content-smoke.py','m6-smoke.py'))
         m6=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6)
         item['m6Banks']=m6.prepare(command,author,reviewer,publisher,src,reviewer_id,item)
+    if performance_bank:
+        return performance_bank(command, author, reviewer, publisher, src, reviewer_id, item)
     if m5_quota is None:
         spec=importlib.util.spec_from_file_location('m7_prepare',__file__.replace('content-smoke.py','m7-smoke.py'))
         m7=importlib.util.module_from_spec(spec);spec.loader.exec_module(m7)
