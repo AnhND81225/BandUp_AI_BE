@@ -413,6 +413,55 @@
                           "createdAt": {
                             "type": "string"
                           },
+                          "providerMode": {
+                            "type": "string"
+                          },
+                          "learnerContextNotice": {
+                            "type": "string"
+                          },
+                          "citations": {
+                            "type": "array",
+                            "maxItems": 6,
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "chunkId",
+                                "documentVersionId",
+                                "quote"
+                              ],
+                              "properties": {
+                                "chunkId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "documentVersionId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "quote": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "attribution": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "url": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
                           "groundingStatus": {
                             "type": "string"
                           }

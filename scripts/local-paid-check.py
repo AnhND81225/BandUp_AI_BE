@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Owner-run, opt-in paid M5 smoke. Never run from CI/agent or accept a key in argv/files."""
+"""Owner-run, opt-in paid assessment or M15 Coach smoke. Never run from CI/agent or accept a key in argv/files."""
 import contextlib,getpass,importlib.util,io,json,os,subprocess,sys,time,uuid
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -7,13 +7,40 @@ ROOT=Path(__file__).resolve().parents[1]
 def load(name,file):
     spec=importlib.util.spec_from_file_location(name,ROOT/'scripts'/file);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
+def check_coach(post, get, attempt):
+    thread = post('/ai/coach/threads', {'attemptId': attempt, 'kind': 'COACH'})
+    path = '/ai/coach/threads/' + thread['id']
+    job = post(path + '/messages', {'text': 'Give me a hint about subject and verb agreement in my draft.'}, 202)
+    for _ in range(120):
+        result = get('/ai/jobs/' + job['id'])
+        if result['state'] == 'COMPLETED':
+            break
+        if result['state'] not in ('QUEUED', 'RUNNING'):
+            raise RuntimeError('Coach stopped before completion. No automatic retry.')
+        time.sleep(1)
+    else:
+        raise RuntimeError('Coach wait expired. No automatic retry.')
+    reply = next((m for m in get(path)['messages']
+                  if m['role'] == 'ASSISTANT' and m['jobId'] == job['id']), {})
+    proof = result.get('result') or {}
+    if (reply.get('providerMode') != 'OPENAI' or reply.get('groundingStatus') != 'GROUNDED'
+            or proof.get('promptVersion') != 'grounded-coach-v1'
+            or not reply.get('citations') or reply['citations'] != proof.get('citations')
+            or not reply.get('text') or reply['text'] != proof.get('reply')):
+        raise RuntimeError('Saved Coach reply or evidence could not be verified.')
+    print('PASS OpenAI Coach saved reply and citations')
+    print(json.dumps({'jobId': job['id'], 'sources': len(reply['citations']), 'model': proof.get('resolvedModel')}))
+    return 0
+
 def main():
     if sys.argv[1:]==['--check']:
         text=(ROOT/'infra/compose.paid-check.yaml').read_text()
         assert 'OPENAI_API_KEY: ${OPENAI_API_KEY:?' in text and 'SPRING_PROFILES_ACTIVE: local-paid-check' in text
         print('PASS owner-run paid smoke entry point; no key/file access, provider call or container action performed')
         return 0
-    if sys.argv[1:]:raise RuntimeError('Use no arguments; keys are accepted only by the hidden terminal prompt')
+    coach = sys.argv[1:] == ['--coach']
+    if sys.argv[1:] and not coach:raise RuntimeError('Use --coach or no arguments. Enter keys only at the hidden terminal prompt.')
+    print('Selected test', 'M15 guided Writing Coach' if coach else 'Writing assessment')
     if not sys.stdin.isatty() or not sys.stderr.isatty():raise RuntimeError('Run directly in your own Terminal; hidden key entry requires a TTY')
     print('This creates an isolated local stack and uses synthetic fixtures only.')
     print('Maximum: 3 provider calls (2 embeddings + 1 structured response, max2048 output tokens).')
@@ -49,10 +76,10 @@ def main():
         # The prepare helper has no learner AI jobs; only one chunk embedding can be invoked here.
         with contextlib.redirect_stdout(io.StringIO()):
             task=content.prepare(local.request,expect,identity,gateway,admin,m5_quota={'maxRequests':3,'maxTokens':60000,'maxConcurrent':1,'reason':'Owner-run maximum three paid calls on synthetic fixtures only'})
-        print('Synthetic knowledge embedded and indexed. Starting one writing assessment…')
+        print('Synthetic knowledge embedded and indexed.')
         # Synthetic learner client never receives any service, admin or provider credential.
         name='paid-smoke-learner';secret=uuid.uuid4().hex;base=identity+'/admin/realms/bandup'
-        client={'clientId':name,'secret':secret,'serviceAccountsEnabled':True,'standardFlowEnabled':False,'directAccessGrantsEnabled':False,'defaultClientScopes':['roles'],'protocolMappers':[{'name':aud,'protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':aud,'access.token.claim':'true','id.token.claim':'false'}} for aud in ['bandup-api','bandup-bff','bandup-content','bandup-practice','bandup-assessment']]}
+        client={'clientId':name,'secret':secret,'serviceAccountsEnabled':True,'standardFlowEnabled':False,'directAccessGrantsEnabled':False,'defaultClientScopes':['roles'],'protocolMappers':[{'name':aud,'protocol':'openid-connect','protocolMapper':'oidc-audience-mapper','config':{'included.custom.audience':aud,'access.token.claim':'true','id.token.claim':'false'}} for aud in ['bandup-api','bandup-bff','bandup-content','bandup-practice',('bandup-ai-tutor' if coach else 'bandup-assessment')]]}
         expect(201,local.request('POST',base+'/clients',client,admin),'synthetic learner client')
         actor=expect(200,local.request('GET',base+'/clients?clientId='+name,token=admin),'synthetic client lookup')[0]
         user=expect(200,local.request('GET',base+'/clients/'+actor['id']+'/service-account-user',token=admin),'synthetic learner subject')
@@ -66,6 +93,10 @@ def main():
         attempt=post('/practice/attempts',{'sessionId':session['id'],'contentId':task['id'],'contentVersionId':task['versionId']})
         essay='A fictional town should improve its buses. Many student goes to university by bus, and reliable public transport can reduce delays. Better routes may help residents reach jobs. Widening roads could help some journeys, but it may require space that the town needs for other purposes. I would compare costs and improve the busiest bus routes first.'
         saved=expect(200,local.request('PATCH',gateway+'/api/v1/practice/attempts/'+attempt['id']+'/draft',{'text':essay,'expectedRevision':0},token),'save synthetic essay')
+        if coach:
+            def get(path):
+                return expect(200, local.request('GET', gateway+'/api/v1'+path, token=token), 'Coach read')
+            return check_coach(post, get, attempt['id'])
         post('/practice/attempts/'+attempt['id']+'/submit',{'expectedRevision':saved['revision']},202)
         result=None
         for _ in range(120):

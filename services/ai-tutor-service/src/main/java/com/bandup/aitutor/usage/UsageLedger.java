@@ -17,6 +17,15 @@ public class UsageLedger {
     this.provider = provider.equals("auto") ? "openai" : provider;
   }
 
+  public static String promptVersion(String feature) {
+    return switch (feature) {
+      case "COACH" -> "grounded-coach-v1";
+      case "SPEAKING_AUDIO" -> "grounded-speaking-v1";
+      case "CONTENT_GENERATION" -> "knowledge-draft-v1";
+      default -> "grounded-writing-v1";
+    };
+  }
+
   public record Reservation(UUID id, int maxOutput) {}
 
   public Reservation reserve(
@@ -154,11 +163,7 @@ public class UsageLedger {
           .param("feature", feature)
           .param("model", model)
           .param("provider", provider)
-          .param(
-              "prompt",
-              feature.equals("CONTENT_GENERATION")
-                  ? "knowledge-draft-v1"
-                  : kind.equals("EMBEDDING") ? "embedding-v1" : "grounded-writing-v1")
+          .param("prompt", kind.equals("EMBEDDING") ? "embedding-v1" : promptVersion(feature))
           .param("rate", rateId)
           .update();
       return new Reservation(id, maxOutput);
