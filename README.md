@@ -8,13 +8,13 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes the M11e Learning Journey changes. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 work in progress](docs/engineering/M12-LEARNING.md). Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
 | IMPLEMENTED | Executable application path | Identity, access checks, content governance, saved attempts, assessment jobs, evidence projections, daily plans, streaks and administrative APIs |
-| PARTIALLY IMPLEMENTED | Working subset with explicit limits | Four-skill practice, guided AI Coach, hybrid retrieval rollout and staging operations. The timed exam covers Listening and Reading only |
-| PLANNED | Target without a verified delivery here | Full four-skill timed simulation, externally validated grading and a monitored learner pilot |
+| PARTIALLY IMPLEMENTED | Working subset with explicit limits | Four-skill practice, guided AI Coach, hybrid retrieval rollout and staging operations. Timed exams can include unscored Writing and recorded Speaking |
+| PLANNED | Target without a verified delivery here | Full-length IELTS simulation, externally validated grading and a monitored learner pilot |
 | MOCKED | Fixtures or simulation only | Deterministic AI and speech providers in isolated checks, synthetic learner accounts and test banks |
 
 ## 2. Business logic

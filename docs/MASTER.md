@@ -1,5 +1,9 @@
 # BandUp AI — Master Navigation
 
+17 December 2026 · [M12 connected learning](engineering/M12-LEARNING.md) is in development on the paired m12-complete-learning branches.
+
+17 December 2026 · [M11h My Progress calendar](engineering/M11-JOURNEY.md) follows M11g on the paired m11-progress-week branches.
+
 17 December 2026 · [M11g study day details](engineering/M11-JOURNEY.md) is verified locally.
 
 16 December 2026 · [M11f seven-day activity comparison](engineering/M11-JOURNEY.md) is verified locally.

@@ -102,6 +102,37 @@ final class JourneyService {
         Map.of("owner", owner));
   }
 
+  List<Map<String, Object>> coverage(String owner) {
+    return store.rows(
+        """
+        WITH results AS (
+          SELECT DISTINCT e.attempt_id,
+            (SELECT min((q->>'reviewAfterDays')::int)
+               FROM jsonb_array_elements(e.body->'feedback'->'coverage') q
+               WHERE q->'answered'='true'::jsonb AND q->'reviewed'='true'::jsonb) AS review_days,
+            CASE WHEN e.body->'context'->>'contentType' IN ('READING','LISTENING')
+                 THEN e.body->'context'->>'contentType'
+                 WHEN e.body->'context'->>'contentType' IN ('WRITING_TASK_1','WRITING_TASK_2') THEN 'WRITING'
+                 WHEN e.body->'context'->>'contentType' IN ('SPEAKING_AUDIO','SPEAKING_TEXT') THEN 'SPEAKING'
+            END AS skill,
+            (e.body->'context'->>'submittedAt')::timestamptz AS submitted,
+            e.body->'context'->>'mode'='INDEPENDENT'
+              AND e.body->'context'->'assisted'='false'::jsonb
+              AND e.body->>'measurement'='REVIEWED_OBJECTIVE'
+              AND EXISTS(SELECT FROM jsonb_array_elements(e.body->'feedback'->'coverage') q
+                WHERE q->'answered'='true'::jsonb AND q->'reviewed'='true'::jsonb) AS objective
+          FROM assessment_evidence e JOIN learner_preference p ON p.owner_id=e.owner_id
+          WHERE e.owner_id=:owner AND e.active AND e.body->'context'->>'track'=p.exam_track
+        )
+        SELECT jsonb_build_object('skill',skill,'attempts',count(DISTINCT attempt_id),
+          'independent',count(DISTINCT attempt_id) FILTER (WHERE objective),
+          'freshIndependent',count(DISTINCT attempt_id) FILTER (WHERE objective AND submitted + make_interval(days=>review_days)>now()),
+          'lastActivity',max(submitted))::text
+        FROM results WHERE skill IS NOT NULL AND submitted IS NOT NULL GROUP BY skill ORDER BY skill
+        """,
+        Map.of("owner", owner));
+  }
+
   record Phase(String stage, LocalDate start, LocalDate end, long minutes) {}
 
   record Roadmap(

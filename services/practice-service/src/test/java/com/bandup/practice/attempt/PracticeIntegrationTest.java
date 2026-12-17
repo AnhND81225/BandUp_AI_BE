@@ -761,11 +761,21 @@ class PracticeIntegrationTest {
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
   void timedExam(boolean timeout) throws Exception {
+    runExam(timeout, false);
+  }
+
+  @org.junit.jupiter.api.Test
+  void fourSkillsLockBeforeScoring() throws Exception {
+    runExam(false, true);
+  }
+
+  private void runExam(boolean timeout, boolean full) throws Exception {
     UUID blueprint = UUID.randomUUID();
-    var refs = new ArrayList<Map<String, UUID>>();
-    for (String type : List.of("LISTENING", "READING")) {
+    var refs = new ArrayList<Map<String, Object>>();
+    for (String type :
+        List.of("LISTENING", "READING", "WRITING", "SPEAKING").subList(0, full ? 4 : 2)) {
       UUID item = UUID.randomUUID(), version = UUID.randomUUID();
-      refs.add(Map.of("id", item, "versionId", version));
+      refs.add(Map.of("id", item, "versionId", version, "type", type));
       var snap =
           new HashMap<String, Object>(
               Map.of(
@@ -787,11 +797,13 @@ class PracticeIntegrationTest {
                   type,
                   "prompt",
                   "test"));
-      snap.put("questions", List.of(Map.of("id", "q1", "choices", List.of("A", "B"))));
+      if (refs.size() > 2) snap.put("type", "WRITING_TASK_2");
+      else snap.put("questions", List.of(Map.of("id", "q1", "choices", List.of("A", "B"))));
       when(content.current(any(), eq(item), eq(version))).thenReturn(snap);
     }
     when(content.exam(any(), eq("Academic"), eq(blueprint)))
-        .thenReturn(mapper.valueToTree(Map.of("title", "Test", "sections", refs, "minutes", 2)));
+        .thenReturn(
+            mapper.valueToTree(Map.of("title", "Test", "sections", refs, "minutes", full ? 7 : 2)));
     var input = Map.of("blueprintId", blueprint, "track", "Academic");
     var exam = postJson("/exams", input, "alice", 200);
     String path = "/exams/" + exam.get("id"), url = "/api/v1/practice" + path;
@@ -839,6 +851,27 @@ class PracticeIntegrationTest {
           Map.of("answers", Map.of(), "expectedRevision", 0),
           "alice",
           200);
+      if (full) {
+        var essay =
+            Map.of(
+                "answers", Map.of(), "expectedRevision", 0, "writing", "An independent response.");
+        postJson(path + "/sections/3/submit", form, "alice", 409);
+        postJson(path + "/sections/3/submit", essay, "alice", 200);
+        assertEquals(0, db.sql("SELECT count(*) FROM outbox_event").query(Integer.class).single());
+        postJson(
+            path + "/sections/4/submit",
+            Map.of("answers", Map.of(), "expectedRevision", 0, "mediaId", UUID.randomUUID()),
+            "alice",
+            409);
+        postJson(
+            path + "/sections/4/submit",
+            Map.of("answers", Map.of(), "expectedRevision", 0),
+            "alice",
+            200);
+        mvc.perform(get(url).with(learner("alice")))
+            .andExpect(jsonPath("$.results[2].answered").value(1))
+            .andExpect(jsonPath("$.results[3].answered").value(0));
+      }
     }
     mvc.perform(get(url).with(learner("alice")))
         .andExpect(jsonPath("$.state").value(timeout ? "EXPIRED" : "SUBMITTED"))

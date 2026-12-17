@@ -8,6 +8,8 @@ import org.springframework.security.oauth2.client.registration.*;
 import org.springframework.security.oauth2.client.web.DefaultReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.web.server.*;
 import org.springframework.security.oauth2.core.*;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
 
 @Configuration
 public class OidcConfig {
@@ -24,9 +26,32 @@ public class OidcConfig {
     manager.setAuthorizedClientProvider(
         ReactiveOAuth2AuthorizedClientProviderBuilder.builder()
             .authorizationCode()
-            .refreshToken()
+            .refreshToken(config -> config.clockSkew(java.time.Duration.ofSeconds(5)))
             .build());
-    return manager;
+    return oncePerExchange(manager);
+  }
+
+  // Introspection and TokenRelay must use the same authorization, even at the expiry boundary.
+  static ReactiveOAuth2AuthorizedClientManager oncePerExchange(
+      ReactiveOAuth2AuthorizedClientManager delegate) {
+    return request -> {
+      ServerWebExchange exchange = request.getAttribute(ServerWebExchange.class.getName());
+      if (exchange == null || request.getAuthorizedClient() != null)
+        return delegate.authorize(request);
+      String key =
+          OidcConfig.class.getName()
+              + "."
+              + request.getClientRegistrationId()
+              + ":"
+              + request.getPrincipal().getName();
+      synchronized (exchange.getAttributes()) {
+        Mono<OAuth2AuthorizedClient> cached = exchange.getAttribute(key);
+        if (cached != null) return cached;
+        var authorization = delegate.authorize(request).cache();
+        exchange.getAttributes().put(key, authorization);
+        return authorization;
+      }
+    };
   }
 
   @Bean

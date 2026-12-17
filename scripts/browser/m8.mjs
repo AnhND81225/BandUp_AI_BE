@@ -163,7 +163,7 @@ export async function m8({ page, context, origin }) {
     await p.goto(`${origin}/#reading-studio`);
     await p
       .getByRole("heading", {
-        name: "Reading practice is unavailable",
+        name: "No reviewed passages yet",
         exact: true,
       })
       .waitFor();
@@ -198,7 +198,7 @@ export async function m8({ page, context, origin }) {
     await p.goto(`${origin}/#listening-studio`);
     await p
       .getByRole("heading", {
-        name: "Listening practice is unavailable",
+        name: "No reviewed recordings yet",
         exact: true,
       })
       .waitFor();

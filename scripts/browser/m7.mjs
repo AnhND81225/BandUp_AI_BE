@@ -32,7 +32,7 @@ export async function m7Import({page,content}) {
   await form.getByRole('status').filter({hasText:'Independent review is required before publication.'}).waitFor();
   const card=page.getByRole('article').filter({hasText:'UI-imported M7 draft'});
   await card.getByRole('heading').waitFor();
-  assert.ok((await card.textContent()).includes('DRAFT'));
+  assert.ok((await card.textContent()).includes('Draft'));
   assert.equal(await card.getByRole('button',{name:/Publish/}).count(),0);
   console.log('PASS M7 Admin file import creates visible immutable draft, without publisher controls');
 }

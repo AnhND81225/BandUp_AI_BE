@@ -9,6 +9,33 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AdaptivePlanner {
+  // Only break ties among already eligible tasks. Preserve prerequisites and active plans.
+  private static final List<String> LEVELS = List.of("A1", "A2", "B1", "B2", "C1", "C2");
+
+  static Map<String, String> preferredLevels(
+      List<Map<String, Object>> states, String track, Instant now) {
+    var result = new HashMap<String, String>();
+    var latest = new HashMap<String, Instant>();
+    for (var state : states) {
+      var key = String.valueOf(state.get("comparisonKey")).split("[|]");
+      if (key.length != 3
+          || !track.equals(key[0])
+          || !"exact-choice-v1".equals(key[2])
+          || state.get("freshUntil") == null
+          || state.get("lastAssessedAt") == null
+          || !Instant.parse(state.get("freshUntil").toString()).isAfter(now)) continue;
+      int index = LEVELS.indexOf(key[1]);
+      if (index < 0) continue;
+      var skill = state.get("skillId").toString();
+      var at = Instant.parse(state.get("lastAssessedAt").toString());
+      if (!at.isAfter(latest.getOrDefault(skill, Instant.MIN))) continue;
+      latest.put(skill, at);
+      if ("MASTERED".equals(state.get("state"))) index = Math.min(index + 1, LEVELS.size() - 1);
+      result.put(skill, LEVELS.get(index));
+    }
+    return result;
+  }
+
   private final JourneyService journey;
   private final AdaptiveStore s;
   private final ServiceHttp http;
@@ -198,7 +225,7 @@ public class AdaptivePlanner {
                   .list());
           var states =
               s.rows(
-                  "SELECT body::text FROM skill_state WHERE owner_id=:owner",
+                  "SELECT body::text FROM skill_state WHERE owner_id=:owner ORDER BY skill_id,comparison_key",
                   Map.of("owner", owner));
           var mastered = new HashSet<String>();
           var weak = new HashSet<String>();
@@ -255,10 +282,16 @@ public class AdaptivePlanner {
             candidate.put("evidenceIds", related.map(m -> List.of(m.get("id"))).orElse(List.of()));
             candidates.add(candidate);
           }
+          var levels = preferredLevels(states, p.get("exam_track").toString(), Instant.now());
           candidates.sort(
               Comparator.<Map<String, Object>>comparingInt(
                       c -> ((Number) c.get("priority")).intValue())
                   .thenComparingInt(c -> Objects.equals(c.get("skillId"), focus) ? 0 : 1)
+                  .thenComparingInt(c ->
+                      levels.containsKey(c.get("skillId"))
+                              && levels.get(c.get("skillId")).equals(c.get("difficulty"))
+                          ? 0
+                          : 1)
                   .thenComparingInt(c -> -((Number) c.get("minutes")).intValue())
                   .thenComparing(c -> c.get("versionId").toString()));
           int selected = 0;

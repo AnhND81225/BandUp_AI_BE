@@ -17,6 +17,69 @@ import reactor.core.publisher.Mono;
 
 class ActiveSessionFilterTest {
   @Test
+  void oneAuthorizationPerExchangeEvenAcrossRelayAndIntrospection() {
+    var calls = new AtomicInteger();
+    var manager =
+        OidcConfig.oncePerExchange(r ->
+            Mono.defer(() -> {
+              calls.incrementAndGet();
+              return Mono.empty();
+            }));
+    var principal =
+        new org.springframework.security.authentication.TestingAuthenticationToken("learner", null);
+    for (int n = 1; n <= 2; n++) {
+      var exchange =
+          MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/profile/mistakes"));
+      var request =
+          org.springframework.security.oauth2.client.OAuth2AuthorizeRequest
+              .withClientRegistrationId("bandup")
+              .principal(principal)
+              .attribute(org.springframework.web.server.ServerWebExchange.class.getName(), exchange)
+              .build();
+      Mono.when(manager.authorize(request), manager.authorize(request)).block();
+      assertEquals(n, calls.get());
+    }
+  }
+
+  @Test
+  void temporaryRenewalFailurePreservesSessionButRevocationEndsIt() {
+    var user =
+        new org.springframework.security.oauth2.core.user.DefaultOAuth2User(
+            java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "ROLE_LEARNER")),
+            java.util.Map.of("sub", "fixture"),
+            "sub");
+    var auth =
+        new org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken(
+            user, user.getAuthorities(), "bandup");
+    for (String code : java.util.List.of("temporarily_unavailable", "invalid_grant")) {
+      var filter =
+          new ActiveSessionFilter(
+              request ->
+                  Mono.error(
+                      new org.springframework.security.oauth2.core.OAuth2AuthorizationException(
+                          new org.springframework.security.oauth2.core.OAuth2Error(code))),
+              new ProblemHandler(new tools.jackson.databind.ObjectMapper()),
+              "http://127.0.0.1",
+              "test-only");
+      var exchange =
+          MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/profile/mistakes"))
+              .mutate()
+              .principal(Mono.just(auth))
+              .build();
+      var session = exchange.getSession().block();
+      session.start();
+      filter.filter(exchange, ignored -> Mono.error(new AssertionError("Do not forward"))).block();
+      boolean revoked = code.equals("invalid_grant");
+      assertEquals(
+          revoked ? HttpStatus.UNAUTHORIZED : HttpStatus.SERVICE_UNAVAILABLE,
+          exchange.getResponse().getStatusCode());
+      assertEquals(revoked, session.isExpired());
+    }
+  }
+
+  @Test
   void inactiveAndUnavailableIdentityFailClosedBeforeAnyDomainAction() throws Exception {
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     var mode = new AtomicInteger(1);

@@ -23,6 +23,8 @@ class ExamBlueprintController {
       @NotBlank @Size(max = 160) String title,
       @NotNull UUID listening,
       @NotNull UUID reading,
+      UUID writing,
+      UUID discussion,
       @NotBlank @Size(max = 1000) String evidence) {}
 
   @GetMapping("/content/exams")

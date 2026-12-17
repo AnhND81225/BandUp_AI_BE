@@ -83,7 +83,7 @@ class ContentMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(8, upgrade.migrate().migrationsExecuted);
+    assertEquals(9, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
     assertEquals(0, upgrade.migrate().migrationsExecuted);
     assertEquals(
@@ -190,7 +190,7 @@ class ContentMigrationCompatibilityTest {
             .single();
     var upgrade =
         Flyway.configure().dataSource(datasource).schemas(schema).defaultSchema(schema).load();
-    assertEquals(4, upgrade.migrate().migrationsExecuted);
+    assertEquals(5, upgrade.migrate().migrationsExecuted);
     upgrade.validate();
     assertEquals(
         beforeWriting,

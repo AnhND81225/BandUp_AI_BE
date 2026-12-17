@@ -195,7 +195,24 @@ class ContentService {
   @PreAuthorize(EDITORS)
   List<Map<String, Object>> drafts(Jwt jwt) {
     return store.rows(
-        "SELECT (to_jsonb(v)-'body')::text FROM content_version v WHERE author_id=:actor OR reviewer_id=:actor OR (state IN ('APPROVED','PUBLISHED','RETIRED') AND :publisher) ORDER BY created_at,id LIMIT 200",
+        """
+        SELECT ((to_jsonb(v)-'body') || jsonb_build_object('bankStatus',
+          CASE WHEN v.approval_policy='OWNER_APPROVAL' THEN 'OWNER_PRACTICE'
+            WHEN v.state='RETIRED' THEN 'RETIRED'
+            WHEN NOT COALESCE((%s) AND s.allowed_uses @> '["DISPLAY"]'::jsonb,false) THEN 'SOURCE_REQUIRED'
+            WHEN v.state='DRAFT' THEN 'DRAFT'
+            WHEN v.state='APPROVED' THEN 'AWAITING_PUBLICATION'
+            WHEN v.state='PUBLISHED' AND i.active_version_id=v.id AND EXISTS (
+              SELECT FROM review r WHERE r.target_id=v.id AND r.content_hash=v.content_hash AND r.decision='APPROVED')
+              THEN 'ACTIVE'
+            ELSE 'REVIEW_REQUIRED' END))::text
+        FROM content_version v LEFT JOIN source s ON s.id=v.source_id
+        LEFT JOIN content_item i ON i.id=v.item_id
+        WHERE v.author_id=:actor OR v.reviewer_id=:actor
+           OR (v.state IN ('APPROVED','PUBLISHED','RETIRED') AND :publisher)
+        ORDER BY v.created_at,v.id LIMIT 200
+        """
+            .formatted(RIGHTS),
         Map.of("actor", jwt.getSubject(), "publisher", store.publisher(jwt)));
   }
 

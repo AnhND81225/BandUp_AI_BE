@@ -303,7 +303,18 @@ public class RagEvaluation {
           "Report must be approved, real-provider and match the current baseline/candidate corpus and model.");
     var metrics = json.valueToTree(report.get("metrics"));
     var policy = json.valueToTree(gate.get("policy"));
-    if (metrics.path("unknownCostCalls").asInt() > 0
+    // Prior reports also retain the case outcomes. Never infer abstention quality from an empty
+    // cohort.
+    var outcomes = json.valueToTree(report.get("outcomes"));
+    if (!hasBothCohorts(outcomes, metrics.path("sampleSize").asInt())
+        || !metrics.path("unknownCostCalls").isIntegralNumber()
+        || metrics.path("unknownCostCalls").asLong() != 0
+        || !metrics.path("hybridP95Ms").isNumber()
+        || !metrics.path("hybridRecall5").isNumber()
+        || !metrics.path("baselineRecall5").isNumber()
+        || !metrics.path("hybridAbstentionRecall").isNumber()
+        || !(report.get("groundedness") instanceof Number)
+        || !(report.get("citation_validity") instanceof Number)
         || metrics.path("sampleSize").asInt() < 100
         || metrics.path("categoryCount").asInt() < 6
         || metrics.path("skillCount").asInt() < 2
@@ -319,6 +330,17 @@ public class RagEvaluation {
             < policy.path("minCitationValidity").asDouble())
       throw blocked(
           "Reviewed sample coverage or measured quality/latency gates failed. Keep the previous policy/index.");
+  }
+
+  static boolean hasBothCohorts(tools.jackson.databind.JsonNode outcomes, int sampleSize) {
+    if (!outcomes.isArray() || outcomes.size() != sampleSize) return false;
+    int answerable = 0;
+    for (var item : outcomes) {
+      var label = item.path("answerable");
+      if (!label.isBoolean()) return false;
+      if (label.asBoolean()) answerable++;
+    }
+    return answerable > 0 && answerable < sampleSize;
   }
 
   private void independent(String actor, String reviewer) {

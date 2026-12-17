@@ -4399,6 +4399,19 @@
           "content_hash"
         ],
         "properties": {
+          "bankStatus": {
+            "type": "string",
+            "description": "Assigned content list only. Does not authorize delivery.",
+            "enum": [
+              "OWNER_PRACTICE",
+              "RETIRED",
+              "SOURCE_REQUIRED",
+              "DRAFT",
+              "AWAITING_PUBLICATION",
+              "ACTIVE",
+              "REVIEW_REQUIRED"
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -4720,8 +4733,17 @@
           "evidence": {
             "type": "string",
             "maxLength": 1000
+          },
+          "writing": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "discussion": {
+            "type": "string",
+            "format": "uuid"
           }
-        }
+        },
+        "description": "Writing and discussion must be supplied together as distinct, independently reviewed Task 2 version IDs. The reviewer approves the latter for spoken discussion."
       },
       "ExamBlueprint": {
         "type": "object",
@@ -4780,7 +4802,9 @@
                   "type": "string",
                   "enum": [
                     "LISTENING",
-                    "READING"
+                    "READING",
+                    "WRITING",
+                    "SPEAKING"
                   ]
                 }
               }

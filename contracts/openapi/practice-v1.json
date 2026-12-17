@@ -2789,6 +2789,14 @@
               "minimum": 0,
               "maximum": 5
             }
+          },
+          "writing": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -2861,6 +2869,13 @@
               "SUBMITTED",
               "EXPIRED"
             ]
+          },
+          "sectionCount": {
+            "type": "integer",
+            "enum": [
+              2,
+              4
+            ]
           }
         }
       },
@@ -2893,13 +2908,32 @@
                         "type": "integer"
                       },
                       "answers": {
-                        "type": "object",
-                        "maxProperties": 30,
-                        "additionalProperties": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 5
-                        }
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "maxProperties": 30,
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "writing": {
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              "mediaId": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "maxProperties": 1
+                          }
+                        ]
                       },
                       "content": {
                         "type": "object",
@@ -2923,7 +2957,9 @@
                             "type": "string",
                             "enum": [
                               "LISTENING",
-                              "READING"
+                              "READING",
+                              "WRITING",
+                              "SPEAKING"
                             ]
                           },
                           "title": {
@@ -2966,7 +3002,9 @@
                           "type": "string",
                           "enum": [
                             "LISTENING",
-                            "READING"
+                            "READING",
+                            "WRITING",
+                            "SPEAKING"
                           ]
                         },
                         "answered": {
