@@ -111,9 +111,12 @@ public class ActiveSessionFilter implements GlobalFilter, Ordered {
                           new org.springframework.core.ParameterizedTypeReference<
                               Map<String, Object>>() {})
                       .timeout(Duration.ofSeconds(3))
+                      .switchIfEmpty(
+                          Mono.error(new IllegalStateException("Empty introspection response")))
                       .onErrorMap(IdentityUnavailable::new))
               .filter(body -> {
-                boolean active = Boolean.TRUE.equals(body.get("active"));
+                if (!(body.get("active") instanceof Boolean active))
+                  throw new IdentityUnavailable(new IllegalStateException("Missing active flag"));
                 if (!active)
                   org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class)
                       .warn("BFF identity session is inactive");
@@ -125,7 +128,11 @@ public class ActiveSessionFilter implements GlobalFilter, Ordered {
             error -> {
               org.slf4j.LoggerFactory.getLogger(ActiveSessionFilter.class)
                   .warn("BFF renewal rejected: code={}", error.getError().getErrorCode());
-              return Mono.empty();
+              // An unavailable token endpoint cannot establish that the user was revoked.
+              return switch (error.getError().getErrorCode()) {
+                case "invalid_grant", "invalid_token", "access_denied" -> Mono.empty();
+                default -> Mono.error(new IdentityUnavailable(error));
+              };
             })
         .switchIfEmpty(
             exchange

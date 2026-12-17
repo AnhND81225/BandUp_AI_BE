@@ -88,7 +88,7 @@ class PracticeController {
         () -> {
           var session =
               one(
-                  "SELECT to_jsonb(s)::text FROM practice_session s WHERE id=:id AND owner_id=:owner AND policy_version<>'timed-choice-v1'",
+                  "SELECT to_jsonb(s)::text FROM practice_session s WHERE id=:id AND owner_id=:owner AND policy_version NOT IN ('timed-choice-v1','timed-four-v1')",
                   Map.of("id", input.sessionId(), "owner", jwt.getSubject()));
           if (input.previousAttemptId() != null) {
             var previous = owned(jwt, input.previousAttemptId(), false);

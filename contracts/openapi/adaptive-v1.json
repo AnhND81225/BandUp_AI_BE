@@ -1883,6 +1883,25 @@
               "$ref": "#/components/schemas/StartingSkill"
             }
           },
+          "scheduledWords": {
+            "type": "integer", "minimum": 0,
+            "description": "Owner-wide due count before source revalidation in the review queue."
+          },
+          "coverage": {
+            "type": "array",
+            "description": "Active assessed attempts for the current track. Independent counts require answered reviewed objective evidence.",
+            "items": {
+              "type": "object",
+              "required": ["skill", "attempts", "independent", "lastActivity"],
+              "properties": {
+                "skill": {"type": "string", "enum": ["READING", "LISTENING", "WRITING", "SPEAKING"]},
+                "attempts": {"type": "integer", "minimum": 1},
+                "independent": {"type": "integer", "minimum": 0},
+                "freshIndependent": {"type": "integer", "minimum": 0},
+                "lastActivity": {"type": "string", "format": "date-time"}
+              }
+            }
+          },
           "practiceSamples": {
             "type": "array",
             "items": {

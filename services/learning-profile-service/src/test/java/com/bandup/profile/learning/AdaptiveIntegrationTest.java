@@ -232,6 +232,25 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void difficultyOnlyAdvancesForFreshMasteryOnMatchingTrack() {
+    var now = Instant.parse("2026-12-17T10:00:00Z");
+    Map<String, Object> row = new HashMap<>();
+    row.put("skillId", "grammar.tense");
+    row.put("comparisonKey", "Academic|B1|exact-choice-v1");
+    row.put("lastAssessedAt", now.minusSeconds(1).toString());
+    row.put("freshUntil", now.plusSeconds(60).toString());
+    row.put("state", "DEVELOPING");
+    assertEquals(
+        "B1", AdaptivePlanner.preferredLevels(List.of(row), "Academic", now).get("grammar.tense"));
+    row.put("state", "MASTERED");
+    assertEquals(
+        "B2", AdaptivePlanner.preferredLevels(List.of(row), "Academic", now).get("grammar.tense"));
+    assertTrue(AdaptivePlanner.preferredLevels(List.of(row), "General", now).isEmpty());
+    assertTrue(
+        AdaptivePlanner.preferredLevels(List.of(row), "Academic", now.plusSeconds(60)).isEmpty());
+  }
+
+  @Test
   void practiceDoesNotEstablishDiagnosticOrMastery() throws Exception {
     apply(diagnostic(Instant.now(), true, false, "READING"));
     apply(diagnostic(Instant.now(), false, false, "LISTENING"));
@@ -258,6 +277,10 @@ class AdaptiveIntegrationTest {
     mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.baseline").isEmpty())
+        .andExpect(jsonPath("$.coverage.length()").value(2))
+        .andExpect(jsonPath("$.coverage[0].skill").value("LISTENING"))
+        .andExpect(jsonPath("$.coverage[0].independent").value(1))
+        .andExpect(jsonPath("$.scheduledWords").value(0))
         .andExpect(jsonPath("$.practiceSamples.length()").value(2))
         .andExpect(jsonPath("$.practiceSamples[0].skillId").value("listening"))
         .andExpect(jsonPath("$.practiceSamples[1].correct").value(5))
@@ -287,6 +310,7 @@ class AdaptiveIntegrationTest {
         .andExpect(jsonPath("$.roadmap.strategy").value("MAINTAIN"))
         .andExpect(jsonPath("$.roadmap.phases[0].minutes").value(60));
     mvc.perform(get("/api/v1/profile/dashboard").with(learner("other")))
+        .andExpect(jsonPath("$.coverage").isEmpty())
         .andExpect(jsonPath("$.roadmap").doesNotExist());
   }
 

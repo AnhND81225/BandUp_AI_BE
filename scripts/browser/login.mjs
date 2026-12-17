@@ -80,6 +80,9 @@ let phase = "initial login";
 try {
   const context = await browser.newContext();
   const loadedScripts=new Set();
+  context.on("response",response=>{
+    if(new URL(response.url()).pathname==="/api/v1/content/items") console.log((response.ok()?"PASS ":"FAIL ")+"catalog HTTP "+response.status());
+  });
   context.on("request",request=>{if(request.resourceType()==="script")loadedScripts.add(new URL(request.url()).pathname);});
   let firstAttemptId;
   const page = await login(context, username, password);
@@ -110,6 +113,7 @@ try {
     await page.reload();
     await page.locator("#set-name").waitFor();
     assert.equal(await page.locator("#set-name").inputValue(), "Browser verified learner");
+    phase="Learning Hub published catalog";
     await page.goto(`${origin}/#learning-hub`);
     await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
     assert.ok(![...loadedScripts].some(path=>path.includes("AdminAccessView-")),"Admin route chunk must not load in learner onboarding");
@@ -124,6 +128,13 @@ try {
     console.log("PASS route chunks load on demand and draft is saved authoritatively on server");
     console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
+  phase="M12 learner coverage";
+  const dashboardResponse=await context.request.get(origin+"/api/v1/profile/dashboard");
+  assert.equal(dashboardResponse.status(),200);
+  const dashboard=await dashboardResponse.json();
+  assert.deepEqual(dashboard.coverage,[]);
+  assert.equal(dashboard.scheduledWords,0);
+  console.log("PASS M12 fresh learner has no recorded assessments or scheduled vocabulary");
   if(speakingOnly){phase="M10a recorded Speaking";await m10a({browser,page,context,origin,ui,fresh:true,admin,login,password});return;}
   phase = "published Content catalog";
   const catalogResponse=await context.request.get(`${origin}/api/v1/content/items`);
@@ -174,8 +185,9 @@ try {
     await devicePage.getByRole("button",{name:"Submit response",exact:true}).click();
     await devicePage.getByRole("status").filter({hasText:"Submitted · waiting for assessment"}).waitFor();
     await devicePage.getByRole("button",{name:"Open saved assessment",exact:true}).click();
-    await devicePage.getByRole("heading",{name:"Feedback available · score calibration pending",exact:true}).waitFor({timeout:60000});
-    await devicePage.locator("mark").filter({hasText:"student goes"}).waitFor();
+    await devicePage.getByRole("heading",{name:"Writing feedback",exact:true}).waitFor({timeout:60000});
+    await devicePage.getByText("Band estimate unavailable",{exact:true}).waitFor();
+    await devicePage.locator("button.essay-highlight").filter({hasText:"student goes"}).waitFor();
     await devicePage.getByRole("textbox",{name:"Your correction",exact:true}).fill("Many students go to university.");
     await devicePage.getByRole("button",{name:"Check my correction",exact:true}).click();
     for(let i=0;i<30;i++){
@@ -192,10 +204,10 @@ try {
     for(const speaking of [false,true]){
       phase=speaking?"M5 text speaking bridge":"M5 saved coach";
       await devicePage.goto(`${origin}/#${speaking?"speaking-studio":"ai-studio"}`);
-      const box=devicePage.locator(speaking?"#speaking-turn":"#coach-message");await box.fill(speaking?"I would improve buses because they serve many students.":"How can I check subject verb agreement?");
-      const section=box.locator("..");await section.getByRole("button",{name:"Send",exact:true}).click();
+      const box=devicePage.locator(speaking?"#speaking-turn":"#coach-question");await box.fill(speaking?"I would improve buses because they serve many students.":"How can I check subject verb agreement?");
+      const section=speaking?box.locator(".."):devicePage;await section.getByRole("button",{name:speaking?"Send":"Send question to AI Coach",exact:true}).click();
       for(let i=0;i<30;i++){
-        await section.getByRole("button",{name:"Refresh saved reply",exact:true}).click();
+        await section.getByRole("button",{name:speaking?"Refresh saved reply":"Refresh saved conversation",exact:true}).click();
         if(await section.getByText("Synthetic tutor reply:",{exact:false}).count())break;
         await new Promise(resolve=>setTimeout(resolve,1000));
       }
@@ -216,7 +228,11 @@ try {
 
   // Token lifespan is shortened only in the disposable realm; this crosses actual expiry.
   await new Promise(resolve => setTimeout(resolve, 17000));
-  await profile(context);
+  for (const active of [context,device]) {
+    const requests=await Promise.all(["me","dashboard","mistakes"].map(path=>active.request.get(origin+"/api/v1/profile/"+path)));
+    for(const result of requests) assert.equal(result.status(),200,"Concurrent profile reads must survive expiry on both devices");
+    assert.equal((await requests[0].json()).ownerId,initial.ownerId);
+  }
   console.log("PASS two-device profile persistence and refresh after access-token expiry");
   console.log("READY gateway restart");
   await lines.next();
@@ -297,6 +313,7 @@ try {
     await page.reload();
     await page.getByRole("button", {name:"Skip setup",exact:true}).click();
     await page.waitForURL("**/#today");
+    phase="Learning Hub published catalog";
     await page.goto(`${origin}/#learning-hub`);
     await page.getByRole("button", {name:"Start Synthetic published transport practice",exact:true}).click();
     await page.locator("#essay-editor").waitFor();
@@ -331,7 +348,7 @@ try {
   if (ui) {
     operatorPage = await operator.newPage();
     await operatorPage.goto(`${origin}/#admin`);
-    await operatorPage.getByRole("button", {name:"Sign in / Create account",exact:true}).click();
+    await operatorPage.getByRole("button", {name:"Sign in",exact:true}).click();
     await operatorPage.locator("#username").fill(operatorEmail);
     await operatorPage.locator("#password").fill(password);
     await operatorPage.locator("#kc-login").click();
@@ -373,22 +390,28 @@ try {
     await operatorPage.getByRole("button", {name:"Refresh access",exact:true}).click();
     await operatorPage.getByRole("heading", {name:"Verified access",exact:true}).waitFor();
     await operatorPage.getByRole("button", {name:"Content",exact:true}).click();
-    await operatorPage.getByRole("heading", {name:"Content governance",exact:true}).waitFor();
+    await operatorPage.getByRole("heading", {name:"Knowledge base",exact:true}).waitFor();
+    await operatorPage.getByText("Advanced content workflows",{exact:true}).click();
+    const form=operatorPage.locator("form").filter({has:operatorPage.getByRole("heading",{name:"New Writing Task 2 revision"})});
     await m7Import({page:operatorPage,content});
     const sourceResponse=await operator.request.get(`${origin}/api/v1/admin/content/knowledge/sources`);
     assert.equal(sourceResponse.status(),200,"Content source list must be authorized");
     assert.ok((await sourceResponse.json()).some(source=>source.id===content.sourceId),"Published fixture source must be listed");
-    await operatorPage.getByLabel("Source",{exact:true}).selectOption(content.sourceId);
-    await operatorPage.getByLabel("Title",{exact:true}).fill("UI-authored synthetic draft");
-    await operatorPage.getByLabel("Prompt",{exact:true}).fill("A town can open a park or extend a library. Discuss the options and explain your view.");
-    await operatorPage.getByLabel("Assigned reviewer identity",{exact:true}).last().fill(content.reviewerId);
+    await form.getByLabel("Source",{exact:true}).selectOption(content.sourceId);
+    await form.getByLabel("Title",{exact:true}).fill("UI-authored synthetic draft");
+    await form.getByLabel("Prompt",{exact:true}).fill("A town can open a park or extend a library. Discuss the options and explain your view.");
+    await form.getByLabel("Assigned reviewer identity",{exact:true}).last().fill(content.reviewerId);
     await operatorPage.getByRole("button", {name:"Create draft revision",exact:true}).click();
     const card=operatorPage.getByRole("article").filter({hasText:"UI-authored synthetic draft"});
     await card.getByRole("heading").waitFor();
+    const readiness=operatorPage.locator("details").filter({hasText:"Content readiness"}).first();
+    await readiness.getByText(/Content readiness/).click();
+    await readiness.getByText("Writing task 2",{exact:true}).click();
+    await readiness.getByText(/UI-authored synthetic draft.*Finish draft/).waitFor();
     assert.equal(await card.getByRole("button",{name:"Submit for review",exact:true}).isDisabled(),true);
     await operatorPage.getByLabel("Decision evidence or operation reason",{exact:true}).fill("Synthetic UI test submission; requires independent review.");
     await card.getByRole("button",{name:"Submit for review",exact:true}).click();
-    await card.getByText(/IN_REVIEW/).waitFor();
+    await card.getByText(/^In review$/i).waitFor();
     assert.equal(await operatorPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     console.log("PASS Content Admin native grants, source selection, draft creation, required reason and review submission on mobile");
   }
@@ -403,8 +426,10 @@ try {
   await admin(`/users/${users[0].id}`, "PUT", { enabled: false });
   assert.equal((await resetDevice.request.get(`${origin}/api/v1/profile/me`)).status(), 401);
   if (ui) {
-    await resetPage.getByRole("button", { name: "Save Changes", exact: true }).click();
-    await resetPage.getByRole("button", { name: "Sign in / Create account", exact: true }).waitFor();
+    // An in-flight settings read can clear the UI before the next click.
+    // Dispatch a real form submit only if the protected view is still mounted.
+    await resetPage.evaluate(()=>document.querySelector("#set-name")?.form?.requestSubmit());
+    await resetPage.getByRole("button", { name: "Sign in", exact: true }).waitFor();
     assert.equal(await resetPage.locator("#set-name").count(), 0);
   }
   console.log("PASS disabled account denied immediately at BFF and protected UI cleared");

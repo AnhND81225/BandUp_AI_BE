@@ -48,6 +48,16 @@ public class MediaService {
         value, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
   }
 
+  Map<String, Object> processable(String owner, UUID id) {
+    var media = owned(owner, id);
+    if (db.sql("SELECT EXISTS(SELECT FROM exam_simulation WHERE id=:id)")
+        .param("id", UUID.fromString(media.get("session_id").toString()))
+        .query(Boolean.class)
+        .single())
+      throw problem(404, "RESOURCE_NOT_FOUND", "Exam recordings cannot be used for coaching.");
+    return media;
+  }
+
   public Map<String, Object> view(String owner, UUID id) {
     var m = owned(owner, id);
     var out = new LinkedHashMap<String, Object>();

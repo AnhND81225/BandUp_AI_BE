@@ -220,6 +220,19 @@ class AdvancedRagIntegrationTest {
   String base = "/api/v1/admin/content";
 
   @Test
+  void releaseRequiresAnswerableAndNoContextEvidence() {
+    var mapper = new tools.jackson.databind.ObjectMapper();
+    var cases = mapper.createArrayNode();
+    cases.addObject().put("answerable", true);
+    assertFalse(RagEvaluation.hasBothCohorts(cases, 1));
+    cases.addObject().put("answerable", false);
+    assertTrue(RagEvaluation.hasBothCohorts(cases, 2));
+    assertFalse(RagEvaluation.hasBothCohorts(cases, 3));
+    cases.addObject();
+    assertFalse(RagEvaluation.hasBothCohorts(cases, 3));
+  }
+
+  @Test
   void hybridFusesKeywordsAfterRightsTrackSkillAndLanguageFilters() throws Exception {
     for (int i = 1; i <= 8; i++)
       document(
@@ -482,6 +495,8 @@ class AdvancedRagIntegrationTest {
             .single();
     var metrics = json.readTree(report);
     assertEquals(1, metrics.path("sampleSize").asInt());
+    assertEquals(1, metrics.path("answerableCases").asInt());
+    assertEquals(0, metrics.path("noContextCases").asInt());
     assertEquals(1.0, metrics.path("hybridRecall5").asDouble());
     assertTrue(metrics.path("hybridP95Ms").asLong() >= 0);
     assertEquals(
@@ -689,7 +704,7 @@ class AdvancedRagIntegrationTest {
                     500)))
         .update();
     db.sql(
-            "INSERT INTO rag_report(id,actor_id,reviewer_id,target_index,corpus_hash,baseline_hash,model,provider_mode,state,metrics,groundedness,citation_validity) VALUES(:id,'fixture-author','fixture-reviewer',:target,:corpus,:baseline,'text-embedding-3-small','OPENAI','APPROVED',CAST(:metrics AS jsonb),1,1)")
+            "INSERT INTO rag_report(id,actor_id,reviewer_id,target_index,corpus_hash,baseline_hash,model,provider_mode,state,metrics,groundedness,citation_validity,outcomes) VALUES(:id,'fixture-author','fixture-reviewer',:target,:corpus,:baseline,'text-embedding-3-small','OPENAI','APPROVED',CAST(:metrics AS jsonb),1,1,(SELECT jsonb_agg(jsonb_build_object('answerable', n<100)) FROM generate_series(1,100) n))")
         .param("id", report)
         .param("target", target)
         .param("corpus", search.corpusHash(target))

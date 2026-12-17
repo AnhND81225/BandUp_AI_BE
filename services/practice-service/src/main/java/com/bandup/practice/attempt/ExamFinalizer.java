@@ -28,15 +28,20 @@ class ExamFinalizer {
         .param("id", id)
         .update();
     db.sql(
+            "UPDATE voice_session SET state='COMPLETED',completed_at=now() WHERE id=:id AND cue->>'exam'='true' AND state='OPEN'")
+        .param("id", id)
+        .update();
+    // Only choice responses have a reviewed answer key. Other responses remain locked in the exam.
+    db.sql(
             """
             INSERT INTO attempt(id,session_id,owner_id,content_id,content_version_id,content_version,skill_id,track,content_type,content_snapshot,state,revision,started_at,submitted_at)
             SELECT attempt_id,e.id,owner_id,(snapshot->>'id')::uuid,(snapshot->>'versionId')::uuid,(snapshot->>'revision')::bigint,snapshot->>'skillId',track,snapshot->>'type',snapshot,'SUBMITTED',revision+1,e.started_at,s.locked_at
-            FROM exam_section_attempt s JOIN exam_simulation e ON e.id=s.exam_id WHERE e.id=:id
+            FROM exam_section_attempt s JOIN exam_simulation e ON e.id=s.exam_id WHERE e.id=:id AND s.position<=2
             """)
         .param("id", id)
         .update();
     db.sql(
-            "INSERT INTO response(attempt_id,text) SELECT attempt_id,jsonb_build_object('answers',answers,'assisted',false,'writing','')::text FROM exam_section_attempt WHERE exam_id=:id")
+            "INSERT INTO response(attempt_id,text) SELECT attempt_id,jsonb_build_object('answers',answers,'assisted',false,'writing','')::text FROM exam_section_attempt WHERE exam_id=:id AND position<=2")
         .param("id", id)
         .update();
     db.sql(

@@ -31,7 +31,7 @@ class TimedExams {
   }
 
   private static final String SUMMARY =
-      "jsonb_build_object('id',id,'mode','EXAM','policyVersion','timed-choice-v1','blueprintId',blueprint_id,'title',title,'state',state,'track',track,'startedAt',started_at,'expiresAt',expires_at,'finishedAt',finished_at,'serverNow',clock_timestamp())";
+      "jsonb_build_object('id',id,'mode','EXAM','sectionCount',section_count,'policyVersion',CASE WHEN section_count=4 THEN 'timed-four-v1' ELSE 'timed-choice-v1' END,'blueprintId',blueprint_id,'title',title,'state',state,'track',track,'startedAt',started_at,'expiresAt',expires_at,'finishedAt',finished_at,'serverNow',clock_timestamp())";
 
   public List<JsonNode> history(String owner) {
     return db
@@ -78,36 +78,57 @@ class TimedExams {
     var blueprint = content.exam(jwt, input.track(), input.blueprintId());
     var sections = new ArrayList<Map<String, Object>>();
     int minutes = 0;
-    for (String type : List.of("LISTENING", "READING")) {
+    int size = blueprint.path("sections").size();
+    if (size != 2 && size != 4) throw unavailable();
+    for (String type : List.of("LISTENING", "READING", "WRITING", "SPEAKING").subList(0, size)) {
       var ref = blueprint.path("sections").path(sections.size());
       var item =
           content.current(
               jwt,
               UUID.fromString(ref.path("id").asString()),
               UUID.fromString(ref.path("versionId").asString()));
-      if (!type.equals(item.get("type"))
+      boolean production = sections.size() >= 2;
+      if (production && !type.equals(ref.path("type").asString())) throw unavailable();
+      if (!(production ? "WRITING_TASK_2" : type).equals(item.get("type"))
           || !input.track().equals(item.get("track"))
           || !(item.get("minutes") instanceof Number time)
           || time.intValue() < 1
           || time.intValue() > 60
-          || !(item.get("questions") instanceof List<?> questions)
-          || questions.isEmpty()) throw unavailable();
+          || !production
+              && (!(item.get("questions") instanceof List<?> questions) || questions.isEmpty()))
+        throw unavailable();
       content.readiness(jwt, item);
-      minutes += time.intValue();
+      if (production) {
+        item = new LinkedHashMap<>(item);
+        item.put("type", type);
+        item.put("questions", List.of());
+        if (type.equals("SPEAKING")) item.put("minutes", 4);
+      }
+      minutes += ((Number) item.get("minutes")).intValue();
       sections.add(item);
     }
     if (minutes != blueprint.path("minutes").asInt()) throw unavailable();
     UUID id = UUID.randomUUID();
-    var params = Map.of("id", id, "owner", owner, "track", input.track());
+    var params =
+        Map.of(
+            "id",
+            id,
+            "owner",
+            owner,
+            "track",
+            input.track(),
+            "policy",
+            size == 4 ? "timed-four-v1" : "timed-choice-v1");
     db.sql(
-            "INSERT INTO practice_session(id,owner_id,track,mode,policy_version,started_at) VALUES(:id,:owner,:track,'INDEPENDENT','timed-choice-v1',clock_timestamp())")
+            "INSERT INTO practice_session(id,owner_id,track,mode,policy_version,started_at) VALUES(:id,:owner,:track,'INDEPENDENT',:policy,clock_timestamp())")
         .params(params)
         .update();
     db.sql(
-            "INSERT INTO exam_simulation(id,owner_id,track,blueprint_id,title,started_at,expires_at,state,start_key) SELECT id,owner_id,track,:blueprint,:title,started_at,started_at+make_interval(mins=>:minutes),'ACTIVE',:key FROM practice_session WHERE id=:id")
+            "INSERT INTO exam_simulation(id,owner_id,track,blueprint_id,title,started_at,expires_at,state,start_key,section_count) SELECT id,owner_id,track,:blueprint,:title,started_at,started_at+make_interval(mins=>:minutes),'ACTIVE',:key,:size FROM practice_session WHERE id=:id")
         .param("id", id)
         .param("blueprint", input.blueprintId())
         .param("title", blueprint.path("title").asString())
+        .param("size", size)
         .param("minutes", minutes)
         .param("key", key)
         .update();
@@ -191,16 +212,28 @@ class TimedExams {
           "results",
           json.readTree(
               db.sql(
-                      "SELECT jsonb_agg(jsonb_build_object('attemptId',attempt_id,'type',snapshot->>'type','total',jsonb_array_length(snapshot->'questions'),'answered',(SELECT count(*) FROM jsonb_object_keys(answers))) ORDER BY position)::text FROM exam_section_attempt WHERE exam_id=:id")
+                      "SELECT jsonb_agg(jsonb_build_object('attemptId',attempt_id,'type',snapshot->>'type','total',CASE WHEN position>2 THEN 1 ELSE jsonb_array_length(snapshot->'questions') END,'answered',(SELECT count(*) FROM jsonb_object_keys(answers))) ORDER BY position)::text FROM exam_section_attempt WHERE exam_id=:id")
                   .param("id", id)
                   .query(String.class)
                   .single()));
     return result;
   }
 
+  private String encode(int position, ExamController.Answers input) {
+    if ((position > 2 && !input.answers().isEmpty())
+        || (position != 3 && input.writing() != null)
+        || (position != 4 && input.mediaId() != null))
+      throw conflict(
+          "EXAM_SECTION_OUT_OF_ORDER", "Use the response format for the current section.");
+    if (input.writing() != null && !input.writing().isBlank())
+      return json.writeValueAsString(Map.of("writing", input.writing()));
+    if (input.mediaId() != null) return json.writeValueAsString(Map.of("mediaId", input.mediaId()));
+    return json.writeValueAsString(input.answers());
+  }
+
   public JsonNode answer(Jwt jwt, UUID id, int position, ExamController.Answers input, UUID key) {
     String owner = jwt.getSubject(), state = lock(owner, id);
-    String answers = json.writeValueAsString(input.answers());
+    String answers = encode(position, input);
     if (key != null) {
       var prior =
           db.sql(
@@ -229,8 +262,19 @@ class TimedExams {
     if (section.path("revision").asLong() != input.expectedRevision())
       throw conflict(
           "PRACTICE_DRAFT_CONFLICT", "Another tab changed your answers. Resume the saved exam.");
-    ExamChoices.validateAnswers(section.path("content"), input.answers());
-    if (key == null) verifyAccess(jwt, section);
+    if (position <= 2) ExamChoices.validateAnswers(section.path("content"), input.answers());
+    if (position == 4
+        && input.mediaId() != null
+        && db.sql(
+                "SELECT id FROM media_upload WHERE id=:media AND session_id=:id AND owner_id=:owner AND state='READY' FOR UPDATE")
+            .param("media", input.mediaId())
+            .param("id", id)
+            .param("owner", owner)
+            .query(UUID.class)
+            .optional()
+            .isEmpty())
+      throw conflict("MEDIA_UNAVAILABLE", "Save a recording for this exam first.");
+    verifyAccess(jwt, section);
     int count =
         db.sql(
                 "UPDATE exam_section_attempt SET answers=CAST(:answers AS jsonb),revision=revision+1,locked_at=CASE WHEN :submit THEN clock_timestamp() END,submit_key=:key WHERE exam_id=:id AND position=:pos AND locked_at IS NULL AND clock_timestamp()<(SELECT expires_at FROM exam_simulation WHERE id=:id)")
@@ -242,8 +286,20 @@ class TimedExams {
             .update();
     if (count != 1)
       throw conflict("EXAM_DEADLINE_EXPIRED", "Time is up. Reload your saved results.");
-    if (key != null && position == 2) finalizer.finish(id, false);
-    if (key != null && position == 1) return resume(jwt, id);
+    if (key != null) {
+      if (position == 3)
+        db.sql(
+                "INSERT INTO voice_session(id,owner_id,cue) VALUES(:id,:owner,jsonb_build_object('exam',true))")
+            .param("id", id)
+            .param("owner", owner)
+            .update();
+      if (db.sql("SELECT section_count=:pos FROM exam_simulation WHERE id=:id")
+          .param("pos", position)
+          .param("id", id)
+          .query(Boolean.class)
+          .single()) finalizer.finish(id, false);
+      else return resume(jwt, id);
+    }
     return view(owner, id);
   }
 

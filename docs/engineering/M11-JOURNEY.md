@@ -47,3 +47,9 @@ The seven-day calendar opens the latest available study day by default. Select a
 Adaptive-v1 1.6.0 adds optional `skillIds` to Trend on the dashboard and mistake history. The existing owner-scoped aggregation collects distinct nonblank context skills from active assessments across tracks. It returns an empty array when no skill is recorded. Attempt counts include guided work. This measures participation and leaves mastery, grading and planning unchanged.
 
 Verify with `./mvnw -o -pl services/learning-profile-service spotless:check test` and `npm run contracts --prefix scripts/browser`. No database migration or new request is needed. Either side can revert independently. Older responses retain counts without skill names.
+
+## M11h · My Progress calendar
+
+Learning Journey and My Progress use the same seven calendar dates ending on the profile's local today. The chart shows distinct assessed attempts per date and opens the latest available detail. Activity markers without a matching trend record carry no numeric count. A gap represents no recorded assessment. Independent mastery rules stay unchanged.
+
+The existing dashboard returns at most 30 study dates. Earlier study days lists the older rows from that response. A dashboard without activity retains the last seven assessed dates and labels them accordingly. No extra request, schema change or backend release is required. Roll back the paired frontend change to restore the previous chart.

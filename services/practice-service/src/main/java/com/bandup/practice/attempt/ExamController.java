@@ -26,7 +26,9 @@ class ExamController {
       @NotNull @PositiveOrZero Long expectedRevision,
       @NotNull @Size(max = 30)
           Map<@Pattern(regexp = "[a-zA-Z0-9_-]{1,40}") String, @NotNull @Min(0) @Max(5) Integer>
-              answers) {}
+              answers,
+      @Size(max = 10000) String writing,
+      UUID mediaId) {}
 
   @GetMapping
   List<?> history(@AuthenticationPrincipal Jwt jwt) {

@@ -54,7 +54,7 @@ export async function m9({browser,origin,admin,login,password,ui,signalReady,del
     await page.getByLabel('Review reason (exclude private data)',{exact:true}).fill('Controlled synthetic request review');
     const card=page.getByRole('article').filter({hasText:row.id});
     await card.getByRole('button',{name:'Approve controlled deletion',exact:true}).click();
-    await card.getByText(/APPROVED/).waitFor();
+    await card.getByText(/^Approved$/i).waitFor();
   }else assert.equal((await post('/admin/privacy/requests/'+row.id+'/approve',{expectedVersion:row.version,reason:'Controlled synthetic request review'})).status(),200);
   const operator=await admin('/clients/'+client.id+'/roles/AI_OPERATOR');
   await admin('/users/'+user.id+'/role-mappings/clients/'+client.id,'POST',[operator]);
@@ -72,8 +72,8 @@ export async function m9({browser,origin,admin,login,password,ui,signalReady,del
     await page.getByRole('button',{name:'Errors & Incidents',exact:true}).click();
     await page.getByLabel('Review reason (exclude private data)',{exact:true}).fill('Synthetic delivery and operator recovery verified');
     const card=page.getByRole('article').filter({hasText:incident.id});
-    await card.getByRole('button',{name:'Acknowledge incident',exact:true}).click();await card.getByText(/ACKNOWLEDGED/).waitFor();
-    await card.getByRole('button',{name:'Resolve incident',exact:true}).click();await card.getByText(/RESOLVED/).waitFor();
+    await card.getByRole('button',{name:'Acknowledge incident',exact:true}).click();await card.getByText(/^Acknowledged$/i).waitFor();
+    await card.getByRole('button',{name:'Resolve incident',exact:true}).click();await card.getByText(/^Resolved$/i).waitFor();
   }else{
     assert.equal((await post('/admin/incidents/'+incident.id+'/acknowledge',{expectedVersion:incident.version,reason:'Synthetic operator acknowledgement'})).status(),200);
     assert.equal((await post('/admin/incidents/'+incident.id+'/resolve',{expectedVersion:incident.version+1,reason:'Synthetic recovery verified'})).status(),200);

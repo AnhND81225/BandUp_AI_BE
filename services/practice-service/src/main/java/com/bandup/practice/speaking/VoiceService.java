@@ -125,7 +125,7 @@ class VoiceService {
 
   List<Map<String, Object>> list(String owner) {
     return rows(
-        "SELECT jsonb_build_object('id',id,'state',state,'contextAttemptId',context_attempt_id,'version',version,'cue',cue)::text FROM voice_session WHERE owner_id=:owner AND state<>'DELETED' ORDER BY created_at DESC LIMIT 20",
+        "SELECT jsonb_build_object('id',id,'state',state,'contextAttemptId',context_attempt_id,'version',version,'cue',cue)::text FROM voice_session WHERE owner_id=:owner AND cue->>'exam' IS NULL AND state<>'DELETED' ORDER BY created_at DESC LIMIT 20",
         Map.of("owner", owner));
   }
 
@@ -344,7 +344,8 @@ class VoiceService {
   }
 
   private void lock(String owner, UUID id) {
-    db.sql("SELECT id FROM voice_session WHERE id=:id AND owner_id=:owner FOR UPDATE")
+    db.sql(
+            "SELECT id FROM voice_session WHERE id=:id AND owner_id=:owner AND cue->>'exam' IS NULL FOR UPDATE")
         .param("id", id)
         .param("owner", owner)
         .query(UUID.class)
@@ -354,7 +355,7 @@ class VoiceService {
 
   private Map<String, Object> owned(String owner, UUID id) {
     return one(
-        "SELECT to_jsonb(s)::text FROM voice_session s WHERE id=:id AND owner_id=:owner AND state<>'DELETED'",
+        "SELECT to_jsonb(s)::text FROM voice_session s WHERE id=:id AND owner_id=:owner AND cue->>'exam' IS NULL AND state<>'DELETED'",
         Map.of("id", id, "owner", owner));
   }
 

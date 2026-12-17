@@ -577,6 +577,7 @@ class ContentIntegrationTest {
             .getResponse()
             .getContentAsString();
     assertTrue(operatorList.contains(next.get("versionId").toString()));
+    assertTrue(operatorList.contains("\"bankStatus\":\"ACTIVE\""));
     mvc.perform(get(versionPath(next)).with(publisher())).andExpect(status().isOk());
     postJson(
         versionPath(next) + "/retire",
@@ -1391,6 +1392,22 @@ class ContentIntegrationTest {
     postJson(changes + "/retire", Map.of(), publisher(), 200);
     mvc.perform(get("/api/v1/content/exams?track=Academic").with(learner()))
         .andExpect(jsonPath("$").isEmpty());
+    var full = new HashMap<String, Object>(pair);
+    var writing = publish(source(true));
+    full.put("writing", writing.get("versionId"));
+    postJson(exams + "review", full, reviewer(), 422);
+    var discussion = draft(source(true).get("id"), null);
+    discussion.put(
+        "prompt",
+        "Discuss the impact of remote learning on university students and give examples.");
+    full.put(
+        "discussion",
+        publishVersion(postJson("/api/v1/admin/content/items", discussion, author(), 200))
+            .get("versionId"));
+    var four = postJson(exams + "review", full, reviewer(), 200);
+    postJson(exams + four.get("id") + "/publish", Map.of(), publisher(), 200);
+    mvc.perform(get("/api/v1/content/exams?track=Academic").with(learner()))
+        .andExpect(jsonPath("$[0].sections[3].type").value("SPEAKING"));
     mvc.perform(get(audio).header("Range", "bytes=0-43").with(learner()))
         .andExpect(status().isPartialContent());
     mvc.perform(get(audio).with(learner()))

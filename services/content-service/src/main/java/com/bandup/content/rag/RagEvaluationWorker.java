@@ -193,6 +193,12 @@ public class RagEvaluationWorker {
   static Map<String, Object> metrics(List<Map<String, Object>> outcomes) {
     var result = new LinkedHashMap<String, Object>();
     result.put("sampleSize", outcomes.size());
+    result.put(
+        "answerableCases",
+        outcomes.stream().filter(o -> Boolean.TRUE.equals(o.get("answerable"))).count());
+    result.put(
+        "noContextCases",
+        outcomes.stream().filter(o -> Boolean.FALSE.equals(o.get("answerable"))).count());
     result.put("categoryCount", outcomes.stream().map(o -> o.get("category")).distinct().count());
     result.put("skillCount", outcomes.stream().map(o -> o.get("skillId")).distinct().count());
     for (String mode : List.of("baseline", "hybrid")) {

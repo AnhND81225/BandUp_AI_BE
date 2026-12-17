@@ -257,6 +257,16 @@ class AdaptiveController {
                 "estimatedBandAvailable",
                 false));
     journey.activity(owner).ifPresent(activity -> result.put("activity", activity));
+    result.put("coverage", journey.coverage(owner));
+    // A count only. The review queue rechecks display rights before returning any text.
+    result.put(
+        "scheduledWords",
+        s.db
+            .sql(
+                "SELECT count(*) FROM vocabulary_card WHERE owner_id=:owner AND retired_at IS NULL AND due_at<=now()")
+            .param("owner", owner)
+            .query(Long.class)
+            .single());
     result.put("practiceSamples", samples.get(false));
     journey.roadmap(owner, baseline.isEmpty()).ifPresent(roadmap -> result.put("roadmap", roadmap));
     return result;

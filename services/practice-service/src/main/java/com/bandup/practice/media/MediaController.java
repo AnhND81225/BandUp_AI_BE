@@ -82,7 +82,7 @@ class MediaController {
 
   @GetMapping("/internal/practice/media/{id}")
   Map<String, Object> metadata(@PathVariable UUID id, @RequestParam String ownerId) {
-    var m = media.owned(ownerId, id);
+    var m = media.processable(ownerId, id);
     if (!m.get("state").equals("READY"))
       throw MediaService.problem(410, "MEDIA_UNAVAILABLE", "This recording is unavailable.");
     return Map.of(
@@ -100,6 +100,7 @@ class MediaController {
 
   @GetMapping(value = "/internal/practice/media/{id}/content", produces = "audio/wav")
   ResponseEntity<byte[]> internal(@PathVariable UUID id, @RequestParam String ownerId) {
+    media.processable(ownerId, id);
     return ResponseEntity.ok().header("Cache-Control", "no-store").body(media.bytes(ownerId, id));
   }
 
