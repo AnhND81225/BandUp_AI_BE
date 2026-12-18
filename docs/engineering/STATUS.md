@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## 19 December 2026 · M18 planning
+
+[Scope and acceptance criteria](M18-PERSONALIZED-LEARNING.md) only. No runtime changes. M17 merged through [BE #54](https://github.com/AnhND81225/BandUp_AI_BE/pull/54) and [FE #70](https://github.com/AnhND81225/BandUp_AI_FE/pull/70). All PR checks passed before merge. The first Compose run recorded one HTTP 503 during the 125-request rate check. The unchanged job passed on retry. The cause remains unconfirmed.
+
 ## 18 December 2026 · M17 Vocabulary and Grammar
 
 [Implementation and rollout](M17-LANGUAGE-STUDIO.md) on paired `m17-language-studio` branches. Java 21 verification passed 50 Profile and 48 Content tests. OpenAPI passed with 25 warnings. Frontend TypeScript, formatting, Vite build with envDir disabled, 48 API tests, 7 admin tests and 4 legacy tests passed. Chrome covered 18 routes at six widths, the four guided grammar modes, M16 template round trips and Reading, Listening and Coach regression fixtures.
