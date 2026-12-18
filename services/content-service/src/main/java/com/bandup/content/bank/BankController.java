@@ -55,4 +55,12 @@ public class BankController {
   org.springframework.core.io.Resource templates() {
     return new org.springframework.core.io.ClassPathResource("grammar-drafts.json");
   }
+
+  @GetMapping(value = "/api/v1/admin/content/bank/templates", produces = "application/json")
+  @PreAuthorize(ContentPermissions.AUTHOR)
+  org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> skillTemplates() {
+    return org.springframework.http.ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(new org.springframework.core.io.ClassPathResource("skill-bank-drafts.json"));
+  }
 }

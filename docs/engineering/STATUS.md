@@ -1,5 +1,11 @@
 # BandUp implementation status
 
+## 18 December 2026 · M16 Four-skill practice bank
+
+[Author templates](M16-SKILL-BANK.md) on paired `m16-skill-bank` branches. Content Service verification passed 48 tests with isolated PostgreSQL. OpenAPI validation passed with 25 warnings. Frontend TypeScript, 48 API tests, 7 admin tests and the Vite build with envDir disabled passed. Chrome fixtures covered all 20 template submissions, four roleplay selections, Reading and Listening administration and 18 routes at six widths.
+
+An isolated Chrome run verified draft persistence, learner denial and four-section exam access for both tracks with synthetic identities and audio. No live content was published. Rights verification, matching recordings, independent review and separate exam blueprint approval remain operator steps.
+
 ## 18 December 2026 · M15 Coach and RAG
 
 [Implementation and operator check](M15-COACH.md) on paired m15-ai-coach branches. Java 21 AI Tutor verify passed 55 tests, including migration compatibility and revoked-source exclusion from provider history. Python discovery passed 28 tests. Secret boundary and whitespace checks passed. The frontend passed TypeScript, formatting, 48 API tests, a Vite build with envDir disabled, Coach browser fixtures and the 18-route Chrome suite at six widths.

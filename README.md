@@ -8,7 +8,7 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -150,6 +150,7 @@ All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](cont
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
+| `GET /admin/content/bank/templates` | `content:author` | Load editable practice templates with answer keys and suggested timings |
 | GET `/auth/csrf` | Browser session | Obtain the header name and token for a write |
 | GET `/profile/dashboard` | Learner | Read evidence, roadmap and activity |
 | POST `/profile/plans` | Learner with command key | Generate or refresh a daily session |
