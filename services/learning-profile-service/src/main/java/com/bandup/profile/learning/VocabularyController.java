@@ -72,11 +72,14 @@ class VocabularyController {
             input.evaluationId(),
             "version",
             UUID.fromString(context.path("contentVersionId").asString()));
+    var fields = new HashMap<String, Object>(args);
+    for (String name : List.of("topic", "ipa", "collocation"))
+      fields.put(name, word.path(name).asString(""));
     return store.tx.execute(tx -> {
       store.lock(owner);
       var existing =
           store.rows(
-              "SELECT jsonb_build_object('id',id,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en' AND retired_at IS NULL FOR UPDATE",
+              "SELECT jsonb_build_object('id',id,'contentVersionId',content_version_id)::text FROM vocabulary_card WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en' AND retired_at IS NULL AND content_version_id IS NOT NULL FOR UPDATE",
               args);
       if (reviews.keepExisting(args.get("version").toString(), existing))
         return Map.of("id", existing.getFirst().get("id"), "created", false);
@@ -92,12 +95,38 @@ class VocabularyController {
           store
               .db
               .sql(
-                  "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,:lemma,:sense,'en',:context,:evaluation,:version) RETURNING id")
-              .params(args)
+                  "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id,topic,ipa,collocation) VALUES(:owner,:lemma,:sense,'en',:context,:evaluation,:version,:topic,:ipa,:collocation) RETURNING id")
+              .params(fields)
               .query(UUID.class)
               .single();
       return Map.of("id", id, "created", true);
     });
+  }
+
+  enum Origin {
+    READING,
+    LISTENING,
+    SPEAKING,
+    WRITING
+  }
+
+  record Note(
+      @NotNull Origin origin,
+      @NotBlank @Size(max = 80) String lemma,
+      @NotBlank @Size(max = 200) String sense,
+      @NotBlank @Size(max = 500) String context,
+      @Size(max = 80) String topic,
+      @Size(max = 100) String ipa,
+      @Size(max = 160) String collocation) {}
+
+  @PostMapping("/notes")
+  Map<String, Object> note(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Note note) {
+    return reviews.saveNote(jwt.getSubject(), note);
+  }
+
+  @GetMapping("/stats")
+  Map<String, Object> stats(@AuthenticationPrincipal Jwt jwt) {
+    return reviews.stats(jwt.getSubject());
   }
 
   @GetMapping

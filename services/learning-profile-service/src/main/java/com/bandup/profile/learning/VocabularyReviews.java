@@ -48,10 +48,71 @@ class VocabularyReviews {
     }
   }
 
+  Map<String, Object> saveNote(String owner, VocabularyController.Note note) {
+    String lemma = note.lemma().strip().toLowerCase(Locale.ROOT);
+    if (lemma.length() > 80 || !note.context().toLowerCase(Locale.ROOT).contains(lemma))
+      throw error(422, "VALIDATION_FAILED", "Include the word or phrase in your example.");
+    var args =
+        Map.of(
+            "owner",
+            owner,
+            "origin",
+            note.origin().name(),
+            "lemma",
+            lemma,
+            "sense",
+            note.sense().strip(),
+            "context",
+            note.context().strip(),
+            "topic",
+            Objects.toString(note.topic(), "").strip(),
+            "ipa",
+            Objects.toString(note.ipa(), "").strip(),
+            "collocation",
+            Objects.toString(note.collocation(), "").strip());
+    return store.tx.execute(tx -> {
+      store.lock(owner);
+      return store.one(
+          """
+          WITH inserted AS (
+            INSERT INTO vocabulary_card(owner_id,origin,lemma,sense,language,context,topic,ipa,collocation)
+            VALUES(:owner,:origin,:lemma,:sense,'en',:context,:topic,:ipa,:collocation)
+            ON CONFLICT DO NOTHING RETURNING id
+          )
+          SELECT jsonb_build_object('id',id,'created',true)::text FROM inserted
+          UNION ALL
+          SELECT jsonb_build_object('id',id,'created',false)::text FROM vocabulary_card
+          WHERE owner_id=:owner AND lemma=:lemma AND sense=:sense AND language='en'
+            AND retired_at IS NULL AND content_version_id IS NULL
+          """,
+          args);
+    });
+  }
+
+  Map<String, Object> stats(String owner) {
+    return store.one(
+        """
+        WITH cards AS (SELECT id,repetitions,due_at FROM vocabulary_card WHERE owner_id=:owner AND retired_at IS NULL),
+        ratings AS (SELECT rating FROM srs_review_log JOIN cards ON cards.id=card_id)
+        SELECT jsonb_build_object('total',count(*),'due',count(*) FILTER(WHERE due_at<=now()),
+          'retained',count(*) FILTER(WHERE repetitions>=3),
+          'reviews',(SELECT count(*) FROM ratings),'recalled',(SELECT count(*) FROM ratings WHERE rating IN ('GOOD','EASY')))::text
+        FROM cards
+        """,
+        Map.of("owner", owner));
+  }
+
   // Only send version IDs to Content. An incomplete lookup must never retire a card.
   private Set<String> inactive(List<Map<String, Object>> rows) {
-    if (rows.isEmpty()) return Set.of();
-    var ids = rows.stream().map(r -> r.get("contentVersionId").toString()).distinct().toList();
+
+    var ids =
+        rows.stream()
+            .map(r -> r.get("contentVersionId"))
+            .filter(Objects::nonNull)
+            .map(Object::toString)
+            .distinct()
+            .toList();
+    if (ids.isEmpty()) return Set.of();
     var states = http.call("POST", content + "/internal/content/reading-availability", ids);
     var invalid = new HashSet<String>();
     for (var id : ids) {
@@ -85,6 +146,7 @@ class VocabularyReviews {
           store.rows(
               """
               SELECT jsonb_build_object('id',id,'lemma',lemma,'sense',sense,'context',context,'language',language,
+               'origin',origin,'ipa',ipa,'collocation',collocation,'topic',topic,'repetitions',repetitions,
                'contentVersionId',content_version_id,'revision',revision,'nextReviewAt',due_at,'intervalDays',interval_days)::text
               FROM vocabulary_card WHERE owner_id=:owner AND retired_at IS NULL
               """

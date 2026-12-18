@@ -286,7 +286,7 @@ public class BankService {
     return c.rows(
         """
         SELECT jsonb_build_object('id',v.item_id,'versionId',v.id,'title',v.title,'track',v.track,
-          'skillId',v.skill_id,'lesson',v.body->'grammar','attribution',s.attribution)::text
+          'skillId',v.skill_id,'difficulty',v.difficulty,'lesson',v.body->'grammar','attribution',s.attribution)::text
         FROM content_version v JOIN content_item i ON i.active_version_id=v.id JOIN source s ON s.id=v.source_id
         WHERE v.type='TRANSFER' AND v.state='PUBLISHED' AND v.track=:track AND v.body->'grammar' IS NOT NULL
         AND v.approval_policy='INDEPENDENT_REVIEW'

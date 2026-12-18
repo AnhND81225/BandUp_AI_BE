@@ -1506,7 +1506,19 @@ class AdaptiveIntegrationTest {
   void readingCardsAreOwnedAndIdempotent() throws Exception {
     var id = UUID.randomUUID().toString();
     var word =
-        Map.of("lemma", "Library", "sense", "a collection", "context", "The library opened.");
+        Map.of(
+            "lemma",
+            "Library",
+            "sense",
+            "a collection",
+            "context",
+            "The library opened.",
+            "topic",
+            "Books",
+            "ipa",
+            "/ˈlaɪbrəri/",
+            "collocation",
+            "local library");
     results.put(
         id,
         Map.of(
@@ -1533,7 +1545,101 @@ class AdaptiveIntegrationTest {
     mvc.perform(get(url).with(learner("bob"))).andExpect(jsonPath("$.items.length()").value(0));
     mvc.perform(get(url).with(learner("alice")))
         .andExpect(jsonPath("$.items.length()").value(1))
-        .andExpect(jsonPath("$.items[0].lemma").value("library"));
+        .andExpect(jsonPath("$.items[0].lemma").value("library"))
+        .andExpect(jsonPath("$.items[0].origin").value("REVIEWED_READING"))
+        .andExpect(jsonPath("$.items[0].collocation").value("local library"));
+    String note =
+        s.json(
+            Map.of(
+                "origin",
+                "LISTENING",
+                "lemma",
+                "library",
+                "sense",
+                "a collection",
+                "context",
+                "Our library."));
+    mvc.perform(
+            post(url + "/notes")
+                .with(learner("alice"))
+                .contentType("application/json")
+                .content(note))
+        .andExpect(jsonPath("$.created").value(true));
+    mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(body))
+        .andExpect(jsonPath("$.created").value(false));
+    mvc.perform(get(url).with(learner("alice"))).andExpect(jsonPath("$.items.length()").value(2));
+  }
+
+  @Test
+  void personalCardsStayPrivateAndUseScheduledReviews() throws Exception {
+    String base = "/api/v1/profile/vocabulary";
+    for (String origin : List.of("READING", "LISTENING", "WRITING", "SPEAKING")) {
+      String body =
+          s.json(
+              Map.of(
+                  "origin",
+                  origin,
+                  "lemma",
+                  "repair",
+                  "sense",
+                  "fix in " + origin,
+                  "context",
+                  "We repair bikes.",
+                  "topic",
+                  "Tools",
+                  "ipa",
+                  "/rɪˈpeə/",
+                  "collocation",
+                  "repair a bike"));
+      for (boolean created : List.of(true, false))
+        mvc.perform(
+                post(base + "/notes")
+                    .with(learner("alice"))
+                    .contentType("application/json")
+                    .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.created").value(created));
+    }
+    mvc.perform(
+            post(base + "/notes")
+                .with(learner("alice"))
+                .contentType("application/json")
+                .content(
+                    s.json(
+                        Map.of(
+                            "origin",
+                            "WRITING",
+                            "lemma",
+                            "bike",
+                            "sense",
+                            "bicycle",
+                            "context",
+                            "No match"))))
+        .andExpect(status().is(422));
+    var response =
+        mvc.perform(get(base + "/due").with(learner("alice")))
+            .andExpect(jsonPath("$.items.length()").value(4))
+            .andExpect(jsonPath("$.items[0].topic").value("Tools"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = s.json.readTree(response).path("items").path(0).path("id").asString();
+    String path = base + "/" + id + "/review";
+    mvc.perform(
+            post(path)
+                .with(learner("alice"))
+                .header("Idempotency-Key", UUID.randomUUID())
+                .contentType("application/json")
+                .content(s.json(Map.of("rating", "EASY", "expectedRevision", 0))))
+        .andExpect(status().isOk());
+    mvc.perform(get(base + "/stats").with(learner("alice")))
+        .andExpect(jsonPath("$.total").value(4))
+        .andExpect(jsonPath("$.due").value(3))
+        .andExpect(jsonPath("$.reviews").value(1))
+        .andExpect(jsonPath("$.recalled").value(1))
+        .andExpect(jsonPath("$.retained").value(0));
+    mvc.perform(get(base + "/stats").with(learner("bob"))).andExpect(jsonPath("$.total").value(0));
+    mvc.perform(get(base).with(learner("bob"))).andExpect(jsonPath("$.items.length()").value(0));
   }
 
   @Test

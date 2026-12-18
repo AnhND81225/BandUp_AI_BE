@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+18 December 2026 · [M17 Vocabulary and Grammar](engineering/M17-LANGUAGE-STUDIO.md) covers personal cards, recall statistics and guided grammar practice.
+
 18 December 2026 · [M16 Four-skill practice bank](engineering/M16-SKILL-BANK.md) covers author templates and publication prerequisites.
 
 18 December 2026 · [M15 AI Coach and source checks](engineering/M15-COACH.md) covers saved replies, provider history and optional operator checks.

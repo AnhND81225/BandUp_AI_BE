@@ -1,5 +1,11 @@
 # BandUp implementation status
 
+## 18 December 2026 · M17 Vocabulary and Grammar
+
+[Implementation and rollout](M17-LANGUAGE-STUDIO.md) on paired `m17-language-studio` branches. Java 21 verification passed 50 Profile and 48 Content tests. OpenAPI passed with 25 warnings. Frontend TypeScript, formatting, Vite build with envDir disabled, 48 API tests, 7 admin tests and 4 legacy tests passed. Chrome covered 18 routes at six widths, the four guided grammar modes, M16 template round trips and Reading, Listening and Coach regression fixtures.
+
+In isolated Chrome sessions, four skill labels, duplicate handling, reload, separate learner accounts, a scheduled rating and progress totals passed. An edited Admin lesson went through synthetic review and publication. An independent answer was graded correctly and the learner returned to My Progress. No live AI, owner data, production publication or deployment was used.
+
 ## 18 December 2026 · M16 Four-skill practice bank
 
 [Author templates](M16-SKILL-BANK.md) on paired `m16-skill-bank` branches. Content Service verification passed 48 tests with isolated PostgreSQL. OpenAPI validation passed with 25 warnings. Frontend TypeScript, 48 API tests, 7 admin tests and the Vite build with envDir disabled passed. Chrome fixtures covered all 20 template submissions, four roleplay selections, Reading and Listening administration and 18 routes at six widths.
