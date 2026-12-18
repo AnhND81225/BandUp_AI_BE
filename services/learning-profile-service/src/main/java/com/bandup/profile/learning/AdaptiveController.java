@@ -228,8 +228,12 @@ class AdaptiveController {
 
   @GetMapping("/api/v1/profile/dashboard")
   @PreAuthorize("hasRole('LEARNER')")
-  @Transactional(readOnly = true)
-  Map<String, Object> dashboard(@AuthenticationPrincipal Jwt jwt) {
+  @Transactional(
+      readOnly = true,
+      isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+  Map<String, Object> dashboard(
+      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "15") int minutes) {
+    AdaptivePlanner.validateDuration(minutes);
     String owner = jwt.getSubject();
     var samples =
         journey.startingResults(owner).stream()
@@ -238,6 +242,19 @@ class AdaptiveController {
                     row -> "DIAGNOSTIC".equals(row.get("kind"))));
     var baseline = samples.get(true);
     var skillSummary = skills(owner);
+    // Count due words only. The review queue rechecks display rights before returning text.
+    var counts =
+        s.db
+            .sql(
+                """
+                SELECT (SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id
+                          WHERE p.owner_id=:owner AND t.state='COMPLETED') AS completed,
+                       (SELECT count(*) FROM vocabulary_card
+                          WHERE owner_id=:owner AND retired_at IS NULL AND due_at<=now()) AS due
+                """)
+            .param("owner", owner)
+            .query()
+            .singleRow();
     var result =
         new LinkedHashMap<String, Object>(
             Map.of(
@@ -252,27 +269,26 @@ class AdaptiveController {
                 "baseline",
                 baseline,
                 "completedTaskCount",
-                s.db
-                    .sql(
-                        "SELECT count(*) FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE p.owner_id=:owner AND t.state='COMPLETED'")
-                    .param("owner", owner)
-                    .query(Long.class)
-                    .single(),
+                counts.get("completed"),
+                "scheduledWords",
+                counts.get("due"),
                 "estimatedBandAvailable",
                 false));
     journey.activity(owner).ifPresent(activity -> result.put("activity", activity));
-    result.put("coverage", journey.coverage(owner));
-    // A count only. The review queue rechecks display rights before returning any text.
-    result.put(
-        "scheduledWords",
-        s.db
-            .sql(
-                "SELECT count(*) FROM vocabulary_card WHERE owner_id=:owner AND retired_at IS NULL AND due_at<=now()")
-            .param("owner", owner)
-            .query(Long.class)
-            .single());
+    var coverage = journey.coverage(owner);
+    result.put("coverage", coverage);
     result.put("practiceSamples", samples.get(false));
     journey.roadmap(owner, baseline.isEmpty()).ifPresent(roadmap -> result.put("roadmap", roadmap));
+    var groups = journey.relatedPatterns(owner);
+    result.put("relatedPatterns", groups);
+    JourneyService.nextAction(
+            planner.snapshot(owner, minutes),
+            baseline.isEmpty(),
+            ((Number) result.get("scheduledWords")).longValue(),
+            groups,
+            coverage,
+            ((Map<?, ?>) result.get("projection")).get("status"))
+        .ifPresent(action -> result.put("nextAction", action));
     return result;
   }
 

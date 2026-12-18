@@ -14,6 +14,88 @@ final class JourneyService {
     this.store = store;
   }
 
+  // Keep the assessment records separate. Only the three shared, reviewed patterns link studios.
+  List<Map<String, Object>> relatedPatterns(String owner) {
+    return store.rows(
+        """
+        SELECT jsonb_build_object('skillId','grammar.'||m.pattern_key,
+            'attemptCount',count(DISTINCT e.attempt_id),
+            'skills',jsonb_agg(DISTINCT m.skill_id ORDER BY m.skill_id))::text
+        FROM mistake m JOIN grouped_mistake_evidence f ON f.mistake_id=m.id
+        JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.owner_id=m.owner_id
+        JOIN learner_preference p ON p.owner_id=e.owner_id
+        WHERE m.owner_id=:owner AND m.state NOT IN ('WITHDRAWN','RESOLVED')
+          AND m.pattern_key IN ('agreement','articles','tense')
+          AND (m.skill_id='grammar.'||m.pattern_key OR m.skill_id IN ('reading','listening','writing.task1','writing.task2','speaking'))
+          AND e.active AND e.body->>'measurement'='REVIEWED_OBJECTIVE'
+          AND e.body->'context'->>'track'=p.exam_track
+          AND e.body->'context'->>'mode'='INDEPENDENT' AND e.body->'context'->'assisted'='false'::jsonb
+        GROUP BY m.pattern_key
+        HAVING count(DISTINCT e.attempt_id)>=(SELECT (body->>'recurringAttempts')::int FROM learning_policy WHERE id='adaptive-v1')
+        ORDER BY count(DISTINCT e.attempt_id) DESC,m.pattern_key
+        """,
+        Map.of("owner", owner));
+  }
+
+  static Optional<Map<String, Object>> nextAction(
+      Map<String, Object> plan,
+      boolean needsBaseline,
+      long due,
+      List<Map<String, Object>> groups,
+      List<Map<String, Object>> coverage,
+      Object status) {
+    var tasks = (List<?>) plan.get("tasks");
+    var mission = (Map<?, ?>) plan.get("mission");
+    boolean stale =
+        Boolean.TRUE.equals(plan.get("refreshPending"))
+            || !("CURRENT_AS_OF".equals(status) || "NO_EVIDENCE".equals(status));
+    for (Object row : tasks) {
+      var task = (Map<?, ?>) row;
+      if (!task.get("id").equals(mission.get("nextTaskId"))) continue;
+      boolean resume = "ACTIVE".equals(task.get("state"));
+      if (!resume && stale) return Optional.empty();
+      var action = new LinkedHashMap<String, Object>();
+      action.put("kind", resume ? "RESUME" : "START");
+      action.put(
+          "reasonCode",
+          resume ? "ACTIVE_TASK" : ((Map<?, ?>) task.get("content")).get("reasonCode"));
+      action.put("planId", plan.get("id"));
+      action.put("planVersion", plan.get("version"));
+      action.put("taskId", task.get("id"));
+      if (resume) action.put("attemptId", task.get("attemptId"));
+      return Optional.of(action);
+    }
+    if (stale) return Optional.empty();
+    if (needsBaseline && !"NO_ELIGIBLE_REVIEWED_CONTENT".equals(plan.get("availability")))
+      return Optional.of(Map.of("kind", "DIAGNOSTIC", "reasonCode", "BASELINE_REQUIRED"));
+    if (due > 0)
+      return Optional.of(
+          Map.of("kind", "REVIEW_WORDS", "reasonCode", "WORDS_DUE", "dueCount", due));
+    if (!needsBaseline && !groups.isEmpty())
+      return Optional.of(
+          Map.of(
+              "kind",
+              "GRAMMAR",
+              "reasonCode",
+              "SUPPORTED_SKILL_GAP",
+              "skillId",
+              groups.getFirst().get("skillId")));
+    if (!needsBaseline && "NO_ELIGIBLE_REVIEWED_CONTENT".equals(plan.get("availability"))) {
+      for (String skill : List.of("READING", "LISTENING", "WRITING", "SPEAKING")) {
+        if (coverage.stream().noneMatch(row -> skill.equals(row.get("skill"))))
+          return Optional.of(
+              Map.of(
+                  "kind",
+                  "STUDIO",
+                  "reasonCode",
+                  "COVERAGE_PRACTICE",
+                  "skillId",
+                  skill.toLowerCase(Locale.ROOT)));
+      }
+    }
+    return Optional.of(Map.of("kind", "PLAN", "reasonCode", "PLAN_REQUIRED"));
+  }
+
   record Activity(
       LocalDate today,
       int currentDays,

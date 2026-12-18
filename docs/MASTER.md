@@ -1,6 +1,6 @@
 # BandUp AI — Master Navigation
 
-19 December 2026 · [M18 Personalized Learning Intelligence](engineering/M18-PERSONALIZED-LEARNING.md) proposes a single next action across Journey and review.
+19 December 2026 · [M18 Personalized Learning Intelligence](engineering/M18-PERSONALIZED-LEARNING.md) connects the saved plan, independent evidence and scheduled review to one next action.
 
 18 December 2026 · [M17 Vocabulary and Grammar](engineering/M17-LANGUAGE-STUDIO.md) covers personal cards, recall statistics and guided grammar practice.
 

@@ -8,7 +8,7 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. [M17 Vocabulary and Grammar](docs/engineering/M17-LANGUAGE-STUDIO.md) adds personal cards from all four skills, recall statistics and level-based grammar practice. [M18 Personalized Learning Intelligence](docs/engineering/M18-PERSONALIZED-LEARNING.md) proposes one next action based on saved tasks, independent checks and due reviews. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. [M17 Vocabulary and Grammar](docs/engineering/M17-LANGUAGE-STUDIO.md) adds personal cards from all four skills, recall statistics and level-based grammar practice. [M18 Personalized Learning Intelligence](docs/engineering/M18-PERSONALIZED-LEARNING.md) shows one next step for the selected session length. Active lessons come first, followed by assigned work. Without an assignment, the learner can start a diagnostic, review due words or practise a repeated grammar pattern. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -139,6 +139,10 @@ sequenceDiagram
 ## 8. Reliability and observability
 
 [Assessment workers](services/assessment-service/src/main/java/com/bandup/assessment/evaluation/AssessmentWorker.java) bound dependency retries. AI jobs use leases. A queued job can be cancelled, while running work receives a cancellation request and may already incur cost. Uncertain provider outcomes can enter `REVIEW_NEEDED` to avoid duplicate charges.
+
+[Learning Profile](services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptivePlanner.java) refreshes up to 12 due plans sequentially, oldest request first. The worker stops taking new work after 500 ms and waits 500 ms between runs by default. A failed request waits 30 seconds unless newer evidence supersedes it.
+
+Learning Profile initializes its MVC servlet on startup. Existing preferences take one read. Today's plan and the dashboard each use a read-only, repeatable-read transaction so readers can see a consistent snapshot during a refresh. Plan creation synchronizes skill definitions in one statement and skips unchanged rows before taking update locks.
 
 [Usage ledgers](services/ai-tutor-service/src/main/java/com/bandup/aitutor/usage/) reserve quota and record token counts, audio seconds, simulated or unknown usage and rate-card estimates. Missing prices remain unknown. Operator actions have audit records. RFC 9457 problem handlers classify validation, conflict and dependency errors with recovery guidance.
 

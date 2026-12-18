@@ -1,8 +1,24 @@
 # BandUp implementation status
 
-## 19 December 2026 · M18 planning
+## 19 December 2026 · M18 Personalized Learning Intelligence
 
-[Scope and acceptance criteria](M18-PERSONALIZED-LEARNING.md) only. No runtime changes. M17 merged through [BE #54](https://github.com/AnhND81225/BandUp_AI_BE/pull/54) and [FE #70](https://github.com/AnhND81225/BandUp_AI_FE/pull/70). All PR checks passed before merge. The first Compose run recorded one HTTP 503 during the 125-request rate check. The unchanged job passed on retry. The cause remains unconfirmed.
+[Implementation and rollout](M18-PERSONALIZED-LEARNING.md) on paired `m18-personalized-learning` branches. Learning Profile recommends one action for the selected duration. The frontend checks plan and attempt identity and keeps independent checks separate from guided practice. No new schema, service or provider access.
+
+Java 21 `./mvnw -B verify` passed 224 tests. The Python suite passed 28 tests. OpenAPI lint passed with 25 warnings. Frontend type, format and build checks passed with 50 service, 7 admin and 4 legacy tests. Chrome exercised Journey at 320, 390, 767, 768, 1024 and 1440 px plus regression checks across 18 routes. A separate Chrome run through disposable Keycloak and Gateway covered the initial diagnostic suggestion, unavailable diagnostic bank, saving and reviewing a personal card and returning to Journey. These checks used synthetic records only.
+
+A temporary mixed k6 scenario used the M14 spike stages with 100 synthetic users and 40 seconds at peak. The single-user cold run exceeded start latency limits. The initial spike incorrectly assumed the recommendation stayed PLAN after grading. The corrected scenario checked the saved plan before and, on a change, after the dashboard read. The baseline run passed with 8,495 requests, 100 completed workflows, 100 sessions verified after TTL and zero HTTP failures. API p95 was 41.4 ms and p99 was 69.3 ms. All 201 submissions across warm-up and both spikes matched delivered, evaluated and projected IDs.
+
+The baseline worker processed three plans per run with a five-second delay. For 100 learners the time from evidence receipt to plan update reached 133.7 seconds at p95 and 138.8 seconds maximum. The queue drained without manual intervention.
+
+The tuned worker processes up to 12 due plans sequentially, yields after a 500 ms work budget and waits 500 ms between runs. Idle polling is ten times as frequent by default. Java 21 `./mvnw -B -pl services/learning-profile-service -am verify` passed 54 tests with none skipped, including failure isolation, superseded requests and local midnight. On a fresh disposable stack the single-user warm-up exceeded the Profile API p95 budget. The warm-up is excluded from the spike metrics.
+
+The first optimized 100-user spike completed 7,802 requests with API p95 of 407.0 ms but missed 12 per-route latency thresholds. Plan refresh p95 was 0.938 seconds and maximum was 0.968 seconds. A repeat with 100 new users on the same warm stack passed all unchanged thresholds over 8,427 requests. Plan refresh p95 was 0.493 seconds and maximum was 0.954 seconds. API p95/p99 remained above baseline at 104.8/277.1 ms. Asynchronous grading p95 was 1.57 seconds. Both spikes completed 100 workflows and 100 post-TTL checks each, with zero HTTP failures, unexpected 401s or pending plans. All 201 attempt IDs including warm-up matched delivery, grading and projection. The bank had no eligible diagnostic content. Separate local stacks and warm-up effects limit comparison. These measurements cover short local spikes only.
+
+The Profile read-path changes passed 55 tests. An intermediate spike without a successful learner warm-up completed 100 workflows but plan creation p95 was 552.7 ms. The temporary smoke runner had used the wrong synthetic username prefix. After correcting the fixture and batching skill synchronization, Java 21 `./mvnw -B -pl services/learning-profile-service -am verify` passed 56 tests with no skips. On a new isolated stack, the single-learner smoke passed with the first Profile read at 199.1 ms and plan creation at 219.2 ms. These are first learner requests after service readiness and synthetic provisioning. They do not measure process startup or a distribution across restarts.
+
+The subsequent 100 VU mixed spike passed all thresholds with 8,375 requests, 100 completed workflows, 100 post-TTL checks and zero HTTP failures or unexpected 401s. API p95/p99 was 93.04/161.89 ms. Profile, dashboard and plan creation p95 were 121.24, 92.48 and 201.49 ms respectively. Plan creation and Profile p95 exceeded the previous warm repeat but improved on the previous first spike. Grading p95 was 1.35 seconds. The 100 plan refreshes took 0.531 seconds at p95 and 0.753 seconds maximum with zero pending. All 101 submission IDs including smoke matched delivery, evaluation and projection. These results use the temporary M18 scenario on synthetic data with 40 seconds at peak.
+
+M17 merged through [BE #54](https://github.com/AnhND81225/BandUp_AI_BE/pull/54) and [FE #70](https://github.com/AnhND81225/BandUp_AI_FE/pull/70). All PR checks passed before merge. The first Compose run recorded one HTTP 503 during the 125-request rate check. The unchanged job passed on retry. The cause remains unconfirmed.
 
 ## 18 December 2026 · M17 Vocabulary and Grammar
 

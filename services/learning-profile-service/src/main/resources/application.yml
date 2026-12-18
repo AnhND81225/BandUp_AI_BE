@@ -5,6 +5,9 @@ server:
     include-message: never
     include-stacktrace: never
 spring:
+  mvc:
+    servlet:
+      load-on-startup: 1
   application:
     name: learning-profile-service
   datasource:

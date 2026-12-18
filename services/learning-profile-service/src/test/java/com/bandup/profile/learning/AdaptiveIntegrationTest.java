@@ -211,6 +211,55 @@ class AdaptiveIntegrationTest {
     return s.db.sql("SELECT count(*) FROM " + table).query(Long.class).single();
   }
 
+  @Test
+  void recommendationsRespectEvidenceOwnershipAndTrack() throws Exception {
+    var path = "/api/v1/profile/dashboard";
+    mvc.perform(get(path).with(learner("alice")))
+        .andExpect(jsonPath("$.nextAction.kind").value("DIAGNOSTIC"));
+    mvc.perform(get(path).param("minutes", "7").with(learner("alice"))).andExpect(status().is(422));
+    assertEquals(0, count("learning_plan"));
+    apply(diagnostic(Instant.now(), false, false, "DIAGNOSTIC"));
+    apply(diagnostic(Instant.now(), false, true, "READING"));
+    mvc.perform(get(path).with(learner("alice")))
+        .andExpect(jsonPath("$.relatedPatterns").isEmpty());
+    apply(diagnostic(Instant.now(), false, false, "LISTENING"));
+    mvc.perform(get(path).with(learner("alice")))
+        .andExpect(jsonPath("$.nextAction.kind").value("GRAMMAR"))
+        .andExpect(jsonPath("$.relatedPatterns[0].attemptCount").value(2));
+    mvc.perform(get(path).with(learner("other")))
+        .andExpect(jsonPath("$.relatedPatterns").isEmpty());
+    s.db
+        .sql("UPDATE learner_preference SET exam_track='General Training' WHERE owner_id='alice'")
+        .update();
+    mvc.perform(get(path).with(learner("alice")))
+        .andExpect(jsonPath("$.relatedPatterns").isEmpty());
+  }
+
+  @Test
+  void exhaustedBankAndStaleProjectionDoNotInventLessons() {
+    Map<String, Object> empty =
+        Map.of("tasks", List.of(), "availability", "NO_ELIGIBLE_REVIEWED_CONTENT");
+    assertTrue(
+        JourneyService.nextAction(empty, false, 4, List.of(), List.of(), "PROJECTION_PENDING")
+            .isEmpty());
+    assertEquals(
+        "REVIEW_WORDS",
+        JourneyService.nextAction(empty, true, 4, List.of(), List.of(), "NO_EVIDENCE")
+            .orElseThrow()
+            .get("kind"));
+    assertEquals(
+        "PLAN",
+        JourneyService.nextAction(empty, true, 0, List.of(), List.of(), "NO_EVIDENCE")
+            .orElseThrow()
+            .get("kind"));
+    assertEquals(
+        "listening",
+        JourneyService.nextAction(
+                empty, false, 0, List.of(), List.of(Map.of("skill", "READING")), "CURRENT_AS_OF")
+            .orElseThrow()
+            .get("skillId"));
+  }
+
   @Autowired WritingPatternRepair repair;
 
   private Map<String, Object> diagnostic(
@@ -883,6 +932,46 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void planBankUpdatesChangedSkillsAndPreservesUnchangedRows() {
+    var root = Map.of("id", "grammar", "label", "Grammar", "objective", "Use grammar");
+    var child =
+        Map.of(
+            "id",
+            "grammar.tense",
+            "parent_id",
+            "grammar",
+            "label",
+            "Tenses",
+            "objective",
+            "Choose tense");
+    var changed = new HashMap<>(child);
+    changed.put("label", "Verb tense");
+    when(http.get(contains("/internal/content/plan-bank")))
+        .thenReturn(Map.of("items", List.of(), "skills", List.of(child, root)))
+        .thenReturn(Map.of("items", List.of(), "skills", List.of(root, changed)));
+    planner.create("alice", UUID.randomUUID(), 15);
+    String version = "SELECT xmin::text FROM skill_definition WHERE id='grammar'";
+    var original = s.db.sql(version).query(String.class).single();
+    planner.create("bob", UUID.randomUUID(), 15);
+    assertEquals(original, s.db.sql(version).query(String.class).single());
+    assertEquals(
+        "Verb tense",
+        s.db
+            .sql(
+                "SELECT label FROM skill_definition WHERE id='grammar.tense' AND parent_id='grammar'")
+            .query(String.class)
+            .single());
+  }
+
+  @Test
+  void readingTodaysPlanDoesNotCreatePreferences() throws Exception {
+    mvc.perform(get("/api/v1/profile/plans/today?minutes=15").with(learner("new")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.availability").value("NOT_GENERATED"));
+    assertEquals(0, count("learner_preference"));
+  }
+
+  @Test
   void noDataOwnershipManualMasteryAndContextBindingAreEnforced() throws Exception {
     mvc.perform(get("/api/v1/profile/plans/today?minutes=999").with(learner("new")))
         .andExpect(status().is(422));
@@ -971,6 +1060,13 @@ class AdaptiveIntegrationTest {
       var again = planner.create("alice", UUID.randomUUID(), minutes);
       assertEquals(p.get("id"), again.get("id"));
       assertEquals(1, s.json.valueToTree(again.get("tasks")).size());
+      mvc.perform(
+              get("/api/v1/profile/dashboard")
+                  .param("minutes", String.valueOf(minutes))
+                  .with(learner("alice")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.nextAction.kind").value("START"))
+          .andExpect(jsonPath("$.nextAction.planId").value(p.get("id").toString()));
       if (minutes == 15) keep = UUID.fromString(p.get("id").toString());
     }
     assertNotNull(keep);
@@ -981,6 +1077,9 @@ class AdaptiveIntegrationTest {
         .update();
     s.db.sql("UPDATE learner_preference SET revision=revision+1 WHERE owner_id='alice'").update();
     planner.create("alice", UUID.randomUUID(), 15);
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(jsonPath("$.nextAction.kind").value("RESUME"))
+        .andExpect(jsonPath("$.nextAction.attemptId").isNotEmpty());
     assertEquals(
         1L,
         s.db
@@ -1441,6 +1540,85 @@ class AdaptiveIntegrationTest {
     assertTrue(exhausted.at("/mission/nextTaskId").isNull());
     assertEquals("NO_ELIGIBLE_REVIEWED_CONTENT", exhausted.path("availability").asString());
     assertEquals(2, exhausted.at("/mission/skippedTasks").asInt());
+  }
+
+  @Test
+  void refreshBoundsTheBurstAndSkipsFailedWorkUntilDue() {
+    Map<String, Object> bank = Map.of("items", List.of(), "skills", List.of());
+    when(http.get(contains("/internal/content/plan-bank"))).thenReturn(bank);
+    for (int i = 0; i < 15; i++) planner.create("learner-" + i, UUID.randomUUID(), 15);
+    s.db
+        .sql(
+            """
+            UPDATE learning_plan SET needs_refresh=true,refresh_after=CASE
+              WHEN owner_id='learner-0' THEN now()-interval '1 minute' ELSE now() END
+            """)
+        .update();
+    clearInvocations(http);
+    doThrow(new IllegalStateException("Content unavailable"))
+        .doReturn(bank)
+        .when(http)
+        .get(contains("/internal/content/plan-bank"));
+    planner.refresh();
+    verify(http, atMost(12)).get(contains("/internal/content/plan-bank"));
+    assertTrue(
+        s.db
+            .sql(
+                "SELECT needs_refresh AND refresh_after>now() FROM learning_plan WHERE owner_id='learner-0'")
+            .query(Boolean.class)
+            .single());
+    assertTrue(
+        s.db
+                .sql("SELECT count(*) FROM learning_plan WHERE needs_refresh")
+                .query(Integer.class)
+                .single()
+            >= 4);
+    for (int i = 0; i < 15; i++) planner.refresh();
+    assertEquals(
+        1,
+        s.db
+            .sql("SELECT count(*) FROM learning_plan WHERE needs_refresh")
+            .query(Integer.class)
+            .single());
+    s.db.sql("UPDATE learning_plan SET refresh_after=now() WHERE needs_refresh").update();
+    planner.refresh();
+    assertEquals(
+        0,
+        s.db
+            .sql("SELECT count(*) FROM learning_plan WHERE needs_refresh")
+            .query(Integer.class)
+            .single());
+    assertEquals(15, count("learning_plan"));
+  }
+
+  @Test
+  void failureDoesNotPostponeNewerEvidenceOrRefreshTheNextLocalDay() {
+    Map<String, Object> bank = Map.of("items", List.of(), "skills", List.of());
+    when(http.get(contains("/internal/content/plan-bank"))).thenReturn(bank);
+    planner.create("alice", UUID.randomUUID(), 15);
+    s.db
+        .sql("UPDATE learning_plan SET needs_refresh=true,refresh_after=now()-interval '1 minute'")
+        .update();
+    doAnswer(
+            call -> {
+              s.db.sql("UPDATE learning_plan SET refresh_after=now()").update();
+              throw new IllegalStateException("Late failure");
+            })
+        .doAnswer(call -> {
+          s.db.sql("UPDATE learning_plan SET study_date=study_date-1").update();
+          return bank;
+        })
+        .when(http)
+        .get(contains("/internal/content/plan-bank"));
+    planner.refresh();
+    assertTrue(
+        s.db
+            .sql("SELECT needs_refresh AND refresh_after<=now() FROM learning_plan")
+            .query(Boolean.class)
+            .single());
+    planner.refresh();
+    assertEquals(1, count("learning_plan"));
+    assertTrue(s.db.sql("SELECT needs_refresh FROM learning_plan").query(Boolean.class).single());
   }
 
   @Test
