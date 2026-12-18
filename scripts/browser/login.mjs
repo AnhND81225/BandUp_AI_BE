@@ -133,6 +133,9 @@ try {
   assert.equal(dashboardResponse.status(),200);
   const dashboard=await dashboardResponse.json();
   assert.deepEqual(dashboard.coverage,[]);
+  assert.deepEqual(dashboard.nextAction,{kind:"DIAGNOSTIC",reasonCode:"BASELINE_REQUIRED"});
+  assert.deepEqual(dashboard.relatedPatterns,[]);
+  assert.equal((await context.request.get(origin+"/api/v1/profile/dashboard?minutes=7")).status(),422);
   assert.equal(dashboard.scheduledWords,0);
   console.log("PASS M12 fresh learner has no recorded assessments or scheduled vocabulary");
   if(speakingOnly){phase="M10a recorded Speaking";await m10a({browser,page,context,origin,ui,fresh:true,admin,login,password});return;}

@@ -306,8 +306,10 @@ public class ProfileProjection {
         Instant at = Instant.parse(c.path("submittedAt").asString());
         if (at.isAfter(last)) last = at;
         failedHashes.add(c.path("contentHash").asString());
-        if (c.path("mode").asString().equals("INDEPENDENT") && !c.path("assisted").asBoolean())
-          independent.add(o.path("attemptId").asString());
+        if ("REVIEWED_OBJECTIVE".equals(o.path("measurement").asString())
+            && c.path("mode").asString().equals("INDEPENDENT")
+            && c.path("assisted").isBoolean()
+            && !c.path("assisted").asBoolean()) independent.add(o.path("attemptId").asString());
         if (!o.path("measurement").asString().equals("REVIEWED_OBJECTIVE")) provisional++;
         critical |= o.path("finding").path("critical").asBoolean();
       }

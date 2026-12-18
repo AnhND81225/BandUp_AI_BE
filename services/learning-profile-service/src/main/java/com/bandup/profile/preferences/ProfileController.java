@@ -30,9 +30,13 @@ class ProfileController {
   @GetMapping({"/me", "/preferences"})
   @Transactional
   Map<String, Object> get(@AuthenticationPrincipal Jwt jwt) {
-    ensure(jwt.getSubject());
+    String owner = jwt.getSubject();
+    var existing = find(owner);
     org.slf4j.LoggerFactory.getLogger(ProfileController.class).info("Profile preferences read");
-    return read(jwt.getSubject());
+    if (existing.isPresent()) return existing.get();
+    // A concurrent first visit may win the insert. Read its committed row in either case.
+    createIfMissing(owner);
+    return read(owner);
   }
 
   // PATCH accepts a complete preference revision; explicit null clears optional fields.
@@ -149,10 +153,14 @@ class ProfileController {
     return read(owner);
   }
 
-  private void ensure(String owner) {
+  private void createIfMissing(String owner) {
     db.sql("INSERT INTO learner_preference(owner_id) VALUES (:owner) ON CONFLICT DO NOTHING")
         .param("owner", owner)
         .update();
+  }
+
+  private void ensure(String owner) {
+    createIfMissing(owner);
     db.sql("SELECT owner_id FROM learner_preference WHERE owner_id=:owner FOR UPDATE")
         .param("owner", owner)
         .query(String.class)
@@ -160,7 +168,11 @@ class ProfileController {
   }
 
   private Map<String, Object> read(String owner) {
-    var p =
+    return find(owner).orElseThrow();
+  }
+
+  private java.util.Optional<Map<String, Object>> find(String owner) {
+    var rows =
         db.sql(
                 """
                 SELECT owner_id AS "ownerId", name, exam_track AS "examTrack", target_band AS "targetBand",
@@ -171,7 +183,9 @@ class ProfileController {
                 """)
             .param("owner", owner)
             .query()
-            .singleRow();
+            .listOfRows();
+    if (rows.isEmpty()) return java.util.Optional.empty();
+    var p = rows.getFirst();
     try {
       p.put("interests", mapper.readValue((String) p.get("interests"), List.class));
     } catch (tools.jackson.core.JacksonException e) {
@@ -185,7 +199,7 @@ class ProfileController {
     p.put(
         "daysUntilExam",
         date == null ? 0 : Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(today, date)));
-    return p;
+    return java.util.Optional.of(p);
   }
 
   static void validate(Preferences p, LocalDate previousDate) {

@@ -60,7 +60,7 @@ public class AdaptivePlanner {
   }
 
   @org.springframework.scheduling.annotation.Scheduled(
-      fixedDelayString = "${bandup.planner.delay-ms:5000}")
+      fixedDelayString = "${bandup.planner.delay-ms:500}")
   void tick() {
     if (enabled) refresh();
   }
@@ -69,44 +69,93 @@ public class AdaptivePlanner {
     try {
       var pending =
           s.rows(
-              "SELECT jsonb_build_object('id',p.id,'owner',p.owner_id,'duration',p.duration)::text FROM learning_plan p JOIN learner_preference u ON u.owner_id=p.owner_id WHERE p.needs_refresh AND p.refresh_after<=now() AND p.study_date=(now() AT TIME ZONE u.timezone)::date ORDER BY p.updated_at,p.id LIMIT 3",
+              """
+              SELECT jsonb_build_object('id',p.id,'owner',p.owner_id,'duration',p.duration,
+                'requested',p.refresh_after)::text
+              FROM learning_plan p JOIN learner_preference u ON u.owner_id=p.owner_id
+              WHERE p.needs_refresh AND p.refresh_after<=now()
+                AND p.study_date=(now() AT TIME ZONE u.timezone)::date
+              ORDER BY p.refresh_after,p.id LIMIT 12
+              """,
               Map.of());
-      for (var p : pending)
+      // Share scheduler time with assessment ingestion. Never interrupt a plan in progress.
+      long started = System.nanoTime();
+      for (var p : pending) {
+        if (System.nanoTime() - started >= 500_000_000L) break;
+        UUID id = UUID.fromString(p.get("id").toString());
         try {
           create(
               p.get("owner").toString(),
               UUID.randomUUID(),
-              ((Number) p.get("duration")).intValue());
+              ((Number) p.get("duration")).intValue(),
+              id);
         } catch (RuntimeException ex) {
           s.db
               .sql(
-                  "UPDATE learning_plan SET refresh_after=now()+interval '30 seconds' WHERE id=:id")
-              .param("id", UUID.fromString(p.get("id").toString()))
+                  "UPDATE learning_plan SET refresh_after=now()+interval '30 seconds' WHERE id=:id AND needs_refresh AND refresh_after=CAST(:requested AS timestamptz)")
+              .param("id", id)
+              .param("requested", p.get("requested").toString())
               .update();
           org.slf4j.LoggerFactory.getLogger(AdaptivePlanner.class)
               .warn("Future plan refresh retained: type={}", ex.getClass().getSimpleName());
         }
+      }
     } catch (org.springframework.dao.DataAccessException ex) {
       org.slf4j.LoggerFactory.getLogger(AdaptivePlanner.class)
           .warn("Future plan storage unavailable: type={}", ex.getClass().getSimpleName());
     }
   }
 
-  Map<String, Object> create(String owner, UUID key, int minutes) {
+  static void validateDuration(int minutes) {
     if (!Set.of(5, 15, 30, 60).contains(minutes))
       throw AdaptiveStore.error(422, "VALIDATION_FAILED", "Choose 5, 15, 30 or 60 minutes.");
-    var preference =
-        s.tx.execute(tx -> {
-          s.lock(owner);
-          return s.one(
-              "SELECT to_jsonb(p)::text FROM learner_preference p WHERE owner_id=:owner",
-              Map.of("owner", owner));
-        });
-    var bank =
-        http.get(
-            content
-                + "/internal/content/plan-bank?track="
-                + ServiceHttp.encode(preference.get("exam_track").toString()));
+  }
+
+  Map<String, Object> create(String owner, UUID key, int minutes) {
+    return create(owner, key, minutes, null);
+  }
+
+  private void syncSkills(Object skills) {
+    // Filter unchanged rows before ON CONFLICT, which otherwise locks even skipped updates.
+    s.db
+        .sql(
+            """
+            INSERT INTO skill_definition AS current_skill (id,parent_id,label,objective)
+            SELECT incoming.id,incoming.parent_id,incoming.label,incoming.objective
+            FROM jsonb_to_recordset(CAST(:skills AS jsonb))
+              AS incoming(id text,parent_id text,label text,objective text)
+            LEFT JOIN skill_definition old ON old.id=incoming.id
+            WHERE old.id IS NULL OR (old.parent_id,old.label,old.objective)
+              IS DISTINCT FROM (incoming.parent_id,incoming.label,incoming.objective)
+            ORDER BY incoming.id
+            ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,
+              label=excluded.label,objective=excluded.objective
+            WHERE (current_skill.parent_id,current_skill.label,current_skill.objective)
+              IS DISTINCT FROM (excluded.parent_id,excluded.label,excluded.objective)
+            """)
+        .param("skills", s.json(skills))
+        .update();
+  }
+
+  private Map<String, Object> create(String owner, UUID key, int minutes, UUID refreshId) {
+    validateDuration(minutes);
+    // Recheck the track under the command lock after the remote call.
+    String track =
+        s.db
+            .sql("SELECT exam_track FROM learner_preference WHERE owner_id=:owner")
+            .param("owner", owner)
+            .query(String.class)
+            .optional()
+            .orElseGet(() ->
+                s.tx.execute(tx -> {
+                  s.lock(owner);
+                  return s.db
+                      .sql("SELECT exam_track FROM learner_preference WHERE owner_id=:owner")
+                      .param("owner", owner)
+                      .query(String.class)
+                      .single();
+                }));
+    var bank = http.get(content + "/internal/content/plan-bank?track=" + ServiceHttp.encode(track));
     return s.command(
         owner,
         key,
@@ -117,22 +166,22 @@ public class AdaptivePlanner {
               s.one(
                   "SELECT to_jsonb(p)::text FROM learner_preference p WHERE owner_id=:owner FOR UPDATE",
                   Map.of("owner", owner));
-          if (!p.get("exam_track").equals(preference.get("exam_track")))
+          if (!p.get("exam_track").equals(track))
             throw AdaptiveStore.error(
                 409, "PROFILE_REVISION_CONFLICT", "Your track changed. Reload before planning.");
-          for (var skill : s.json.valueToTree(bank.get("skills")))
-            s.db
-                .sql(
-                    "INSERT INTO skill_definition VALUES(:id,:parent,:label,:objective) ON CONFLICT(id) DO UPDATE SET parent_id=:parent,label=:label,objective=:objective")
-                .param("id", skill.path("id").asString())
-                .param(
-                    "parent",
-                    skill.path("parent_id").isNull() ? null : skill.path("parent_id").asString())
-                .param("label", skill.path("label").asString())
-                .param("objective", skill.path("objective").asString())
-                .update();
+          syncSkills(bank.get("skills"));
           ZoneId zone = ZoneId.of(p.get("timezone").toString());
           LocalDate date = LocalDate.now(zone);
+          var existing =
+              s.rows(
+                  "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
+                  Map.of("owner", owner, "date", date, "duration", minutes));
+          // A manual refresh, a different worker or a new local day can supersede queued work.
+          if (refreshId != null
+              && (existing.isEmpty()
+                  || !refreshId.toString().equals(existing.getFirst().get("id"))
+                  || !Boolean.TRUE.equals(existing.getFirst().get("needs_refresh"))))
+            return Map.of();
           var checkpoint =
               s.rows(
                   "SELECT to_jsonb(c)::text FROM projection_checkpoint c WHERE owner_id=:owner",
@@ -182,10 +231,6 @@ public class AdaptivePlanner {
                       + focus
                       + ":"
                       + skipped);
-          var existing =
-              s.rows(
-                  "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
-                  Map.of("owner", owner, "date", date, "duration", minutes));
           UUID id =
               existing.isEmpty()
                   ? UUID.randomUUID()
@@ -331,6 +376,7 @@ public class AdaptivePlanner {
 
             candidate.remove("priority");
             candidate.put("planPosition", selected);
+            candidate.put("planTrack", p.get("exam_track"));
             candidate.put(
                 "contentHash",
                 candidate.getOrDefault("taskFingerprint", candidate.get("contentHash")));
@@ -364,7 +410,7 @@ public class AdaptivePlanner {
         """
         WITH eligible AS (
           SELECT m.id,m.skill_id,
-            count(DISTINCT e.attempt_id) FILTER (WHERE e.body->'context'->>'mode'='INDEPENDENT'
+            count(DISTINCT e.attempt_id) FILTER (WHERE e.body->>'measurement'='REVIEWED_OBJECTIVE' AND e.body->'context'->>'mode'='INDEPENDENT'
               AND e.body->'context'->'assisted'='false'::jsonb) >= (SELECT (body->>'recurringAttempts')::int FROM learning_policy WHERE id='adaptive-v1') AS repeated
           FROM mistake m JOIN grouped_mistake_evidence f ON f.mistake_id=m.id
           JOIN assessment_evidence e ON e.evaluation_id=f.evaluation_id AND e.owner_id=m.owner_id
@@ -379,40 +425,40 @@ public class AdaptivePlanner {
         Map.of("owner", owner, "track", track));
   }
 
+  // Keep plan metadata and tasks on the same snapshot without blocking a refresh.
+  @org.springframework.transaction.annotation.Transactional(
+      readOnly = true,
+      isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   Map<String, Object> today(String owner, int duration) {
-    if (!Set.of(5, 15, 30, 60).contains(duration))
-      throw AdaptiveStore.error(422, "VALIDATION_FAILED", "Choose 5, 15, 30 or 60 minutes.");
-    return s.tx.execute(tx -> {
-      s.lock(owner);
-      String zone =
-          s.db
-              .sql("SELECT timezone FROM learner_preference WHERE owner_id=:owner")
-              .param("owner", owner)
-              .query(String.class)
-              .single();
-      var plans =
-          s.db
-              .sql(
-                  "SELECT id FROM learning_plan WHERE owner_id=:owner AND study_date=:date AND duration=:duration")
-              .param("owner", owner)
-              .param("date", LocalDate.now(ZoneId.of(zone)))
-              .param("duration", duration)
-              .query(UUID.class)
-              .list();
-      return plans.isEmpty()
-          ? Map.of("availability", "NOT_GENERATED", "tasks", List.of(), "duration", duration)
-          : read(owner, plans.getFirst());
-    });
+    validateDuration(duration);
+    return snapshot(owner, duration);
+  }
+
+  Map<String, Object> snapshot(String owner, int duration) {
+    var plans =
+        s.db
+            .sql(
+                """
+                SELECT l.id FROM learning_plan l JOIN learner_preference p ON p.owner_id=l.owner_id
+                WHERE l.owner_id=:owner AND l.study_date=(now() AT TIME ZONE p.timezone)::date AND l.duration=:duration
+                """)
+            .param("owner", owner)
+            .param("duration", duration)
+            .query(UUID.class)
+            .list();
+    return plans.isEmpty()
+        ? Map.of("availability", "NOT_GENERATED", "tasks", List.of(), "duration", duration)
+        : read(owner, plans.getFirst());
   }
 
   Map<String, Object> read(String owner, UUID id) {
     var p =
         s.one(
-            "SELECT jsonb_build_object('id',id,'studyDate',study_date,'timezone',timezone,'duration',duration,'version',version,'policyVersion',policy_version,'availability',availability,'refreshPending',needs_refresh,'updatedAt',updated_at)::text FROM learning_plan WHERE id=:id AND owner_id=:owner",
+            "SELECT jsonb_build_object('id',id,'studyDate',study_date,'timezone',timezone,'duration',duration,'version',version,'policyVersion',policy_version,'availability',availability,'refreshPending',needs_refresh OR EXISTS(SELECT FROM plan_task t JOIN learner_preference pref ON pref.owner_id=:owner WHERE t.plan_id=:id AND t.state='READY' AND t.body->>'planTrack'<>pref.exam_track),'updatedAt',updated_at)::text FROM learning_plan WHERE id=:id AND owner_id=:owner",
             Map.of("id", id, "owner", owner));
     var tasks =
         s.rows(
-            "SELECT jsonb_build_object('id',id,'content',body-'planPosition','minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,(body->>'planPosition')::int,id",
+            "SELECT jsonb_build_object('id',id,'content',body-'planPosition'-'planTrack','minutes',minutes,'state',state,'attemptId',attempt_id,'evaluationId',completed_evaluation_id,'completedAt',completed_at)::text FROM plan_task WHERE plan_id=:id AND state<>'REPLACED' ORDER BY created_at,(body->>'planPosition')::int,id",
             Map.of("id", id));
     p.put("tasks", tasks);
     p.put("completedTasks", tasks.stream().filter(t -> t.get("state").equals("COMPLETED")).count());
@@ -450,7 +496,7 @@ public class AdaptivePlanner {
 
   Map<String, Object> task(String owner, UUID plan, UUID task) {
     return s.one(
-        "SELECT (to_jsonb(t)||jsonb_build_object('owner_id',p.owner_id,'plan_created_at',p.created_at))::text FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE t.id=:task AND p.id=:plan AND p.owner_id=:owner FOR UPDATE OF t",
+        "SELECT (to_jsonb(t)||jsonb_build_object('owner_id',p.owner_id,'plan_created_at',p.created_at,'track_changed',coalesce(t.body->>'planTrack'<>(SELECT exam_track FROM learner_preference WHERE owner_id=p.owner_id),false)))::text FROM plan_task t JOIN learning_plan p ON p.id=t.plan_id WHERE t.id=:task AND p.id=:plan AND p.owner_id=:owner FOR UPDATE OF t",
         Map.of("task", task, "plan", plan, "owner", owner));
   }
 
@@ -472,6 +518,7 @@ public class AdaptivePlanner {
           var t = task(owner, plan, task);
           checkVersion(owner, plan, version);
           if (!t.get("state").equals("READY")
+              || Boolean.TRUE.equals(t.get("track_changed"))
               || !t.get("content_version_id").equals(relationship.get("contentVersionId"))
               || !"INDEPENDENT".equals(relationship.get("mode"))
               || !owner.equals(relationship.get("ownerId"))

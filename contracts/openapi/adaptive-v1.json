@@ -104,7 +104,22 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "minutes",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                5,
+                15,
+                30,
+                60
+              ],
+              "default": 15
+            },
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Owned server state",
@@ -1448,7 +1463,10 @@
             "description": "Distinct task skills on active assessments for this study date. Missing legacy skills are omitted.",
             "type": "array",
             "uniqueItems": true,
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "submittedAttemptCount": {
             "type": "integer"
@@ -1543,8 +1561,14 @@
           "reasonCode": {
             "type": "string"
           },
-          "repeatedMistake": {"type":"boolean","description":"Repeated independent evidence for this skill and track at planning time."},
-          "continuedFromYesterday": {"type":"boolean","description":"Previously unstarted version selected again from the current eligible bank."},
+          "repeatedMistake": {
+            "type": "boolean",
+            "description": "Repeated independent evidence for this skill and track at planning time."
+          },
+          "continuedFromYesterday": {
+            "type": "boolean",
+            "description": "Previously unstarted version selected again from the current eligible bank."
+          },
           "evidenceIds": {
             "type": "array",
             "items": {
@@ -1935,7 +1959,8 @@
             }
           },
           "scheduledWords": {
-            "type": "integer", "minimum": 0,
+            "type": "integer",
+            "minimum": 0,
             "description": "Owner-wide due count before source revalidation in the review queue."
           },
           "coverage": {
@@ -1943,14 +1968,43 @@
             "description": "Active assessed attempts for the current track. Independent counts require answered reviewed objective evidence.",
             "items": {
               "type": "object",
-              "required": ["skill", "attempts", "independent", "lastActivity"],
+              "required": [
+                "skill",
+                "attempts",
+                "independent",
+                "lastActivity"
+              ],
               "properties": {
-                "skill": {"type": "string", "enum": ["READING", "LISTENING", "WRITING", "SPEAKING"]},
-                "attempts": {"type": "integer", "minimum": 1},
-                "independent": {"type": "integer", "minimum": 0},
-                "freshIndependent": {"type": "integer", "minimum": 0},
-                "latestMisses": {"type":"integer","minimum":0,"description":"Incorrect answered reviewed questions in the latest independent Reading or Listening attempt with known outcomes."},
-                "lastActivity": {"type": "string", "format": "date-time"}
+                "skill": {
+                  "type": "string",
+                  "enum": [
+                    "READING",
+                    "LISTENING",
+                    "WRITING",
+                    "SPEAKING"
+                  ]
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "independent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "freshIndependent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "latestMisses": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Incorrect answered reviewed questions in the latest independent Reading or Listening attempt with known outcomes."
+                },
+                "lastActivity": {
+                  "type": "string",
+                  "format": "date-time"
+                }
               }
             }
           },
@@ -2007,6 +2061,41 @@
               "recentDates"
             ],
             "additionalProperties": false
+          },
+          "nextAction": {
+            "$ref": "#/components/schemas/NextAction"
+          },
+          "relatedPatterns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "skillId",
+                "skills",
+                "attemptCount"
+              ],
+              "properties": {
+                "skillId": {
+                  "type": "string",
+                  "enum": [
+                    "grammar.agreement",
+                    "grammar.articles",
+                    "grammar.tense"
+                  ]
+                },
+                "skills": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "attemptCount": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
           }
         },
         "required": [
@@ -3146,6 +3235,227 @@
           "strategy",
           "focusSkill",
           "phases"
+        ]
+      },
+      "NextAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "START"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "BASELINE_REQUIRED",
+                  "INDEPENDENT_TRANSFER_DUE",
+                  "PREREQUISITE_MASTERY_UNLOCKED",
+                  "SUPPORTED_SKILL_GAP",
+                  "COVERAGE_PRACTICE"
+                ]
+              },
+              "planId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "taskId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "planVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode",
+              "planId",
+              "taskId",
+              "planVersion"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "RESUME"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE_TASK"
+                ]
+              },
+              "planId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "taskId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "planVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attemptId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode",
+              "planId",
+              "taskId",
+              "planVersion",
+              "attemptId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "DIAGNOSTIC"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "BASELINE_REQUIRED"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "REVIEW_WORDS"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "WORDS_DUE"
+                ]
+              },
+              "dueCount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode",
+              "dueCount"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "GRAMMAR"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "SUPPORTED_SKILL_GAP"
+                ]
+              },
+              "skillId": {
+                "type": "string",
+                "enum": [
+                  "grammar.agreement",
+                  "grammar.articles",
+                  "grammar.tense"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode",
+              "skillId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "PLAN"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "PLAN_REQUIRED"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "STUDIO"
+                ]
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "COVERAGE_PRACTICE"
+                ]
+              },
+              "skillId": {
+                "type": "string",
+                "enum": [
+                  "reading",
+                  "listening",
+                  "speaking",
+                  "writing"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "reasonCode",
+              "skillId"
+            ]
+          }
         ]
       }
     }
