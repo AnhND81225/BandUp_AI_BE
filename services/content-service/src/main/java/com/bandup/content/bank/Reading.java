@@ -17,7 +17,10 @@ record Reading(
   record Word(
       @NotBlank @Size(max = 80) String lemma,
       @NotBlank @Size(max = 200) String sense,
-      @NotBlank @Size(max = 500) String context) {}
+      @NotBlank @Size(max = 500) String context,
+      @Size(max = 80) String topic,
+      @Size(max = 100) String ipa,
+      @Size(max = 160) String collocation) {}
 
   void verify(List<BankService.Item> questions) {
     if (evidence.size() != questions.size()) throw invalid();

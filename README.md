@@ -8,7 +8,7 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. [M17 Vocabulary and Grammar](docs/engineering/M17-LANGUAGE-STUDIO.md) adds personal cards from all four skills, recall statistics and level-based grammar practice. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -152,6 +152,8 @@ All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](cont
 | --- | --- | --- |
 | `GET /admin/content/bank/templates` | `content:author` | Load editable practice templates with answer keys and suggested timings |
 | GET `/auth/csrf` | Browser session | Obtain the header name and token for a write |
+| POST `/profile/vocabulary/notes` | Learner | Save a personal card independently of reviewed Reading evidence |
+| GET `/profile/vocabulary/stats` | Learner | Read personal review and recall totals |
 | GET `/profile/dashboard` | Learner | Read evidence, roadmap and activity |
 | POST `/profile/plans` | Learner with command key | Generate or refresh a daily session |
 | PATCH `/practice/attempts/{id}/draft` | Owner | Save against the expected revision |
@@ -171,7 +173,7 @@ Local Compose runs one PostgreSQL instance with separate logical databases and c
 | [Practice](services/practice-service/src/main/resources/db/migration/) · `practice_db` | Sessions, attempts, responses, media references, exams and outbox |
 | [Assessment](services/assessment-service/src/main/resources/db/migration/) · `assessment_db` | Evaluations, findings, jobs, processed events and outbox |
 | [AI Tutor](services/ai-tutor-service/src/main/resources/db/migration/) · `ai_db` | Jobs, coach threads, reservations, usage and incidents |
-| [Learning Profile](services/learning-profile-service/src/main/resources/db/migration/) · `profile_db` | Preferences, accepted evidence, skills, mistakes, plans and vocabulary reviews |
+| [Learning Profile](services/learning-profile-service/src/main/resources/db/migration/) · `profile_db` | Preferences, accepted evidence, skills, mistakes, plans and vocabulary reviews. Apply [V11](services/learning-profile-service/src/main/resources/db/migration/V11__language_cards.sql) before enabling personal notes |
 
 [Bootstrap SQL](infra/postgres/) provisions empty volumes. Each domain service runs its own Flyway migrations. Existing volumes need additive provisioning, including the vector extension in Content. Preserve applied migrations and data. Never remove persistent volumes to fix an upgrade. See the [Content provisioning](docs/engineering/M3-HANDOFF.md) and [Practice and Kafka](docs/engineering/M4-HANDOFF.md) handoffs before upgrading older installations. The [seed importer](scripts/import-content-seeds.py) creates drafts pending review.
 
