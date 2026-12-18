@@ -1347,21 +1347,8 @@ class ContentIntegrationTest {
     clip.put("transcript", List.of(Map.of("startMs", 0, "endMs", 1001, "text", "Library")));
     String path = "/api/v1/admin/content/bank";
     postJson(path, bank, author(), 422);
-    var b = java.nio.ByteBuffer.allocate(32044).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-    b.putInt(0x46464952)
-        .putInt(32036)
-        .putInt(0x45564157)
-        .putInt(0x20746d66)
-        .putInt(16)
-        .putShort((short) 1)
-        .putShort((short) 1)
-        .putInt(16000)
-        .putInt(32000)
-        .putShort((short) 2)
-        .putShort((short) 16)
-        .putInt(0x61746164)
-        .putInt(32000);
-    clip.put("wave", Base64.getEncoder().encodeToString(b.array()));
+    var wave = silentWave(1);
+    clip.put("wave", Base64.getEncoder().encodeToString(wave));
     postJson(path, bank, author(), 422);
     clip.put("transcript", List.of(Map.of("startMs", 0, "endMs", 1000, "text", "Library")));
     var row = postJson(path, bank, author(), 200);
@@ -1412,7 +1399,7 @@ class ContentIntegrationTest {
         .andExpect(status().isPartialContent());
     mvc.perform(get(audio).with(learner()))
         .andExpect(status().isOk())
-        .andExpect(content().bytes(b.array()));
+        .andExpect(content().bytes(wave));
     mvc.perform(get(url).with(learner()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.durationMs").value(1000))
@@ -1484,6 +1471,60 @@ class ContentIntegrationTest {
     reading.put(
         "evidence", Map.of("q1", Map.of("kind", "PARAPHRASE", "quote", "The library opened.")));
     return publishVersion(postJson(path, bank, author(), 200));
+  }
+
+  private static byte[] silentWave(int seconds) {
+    int size = 32000 * seconds;
+    var b = java.nio.ByteBuffer.allocate(size + 44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    b.putInt(0x46464952)
+        .putInt(size + 36)
+        .putInt(0x45564157)
+        .putInt(0x20746d66)
+        .putInt(16)
+        .putShort((short) 1)
+        .putShort((short) 1)
+        .putInt(16000)
+        .putInt(32000)
+        .putShort((short) 2)
+        .putShort((short) 16)
+        .putInt(0x61746164)
+        .putInt(size);
+    return b.array();
+  }
+
+  @Test
+  void skillTemplatesArePrivateAndProduceOnlyDrafts() throws Exception {
+    String path = "/api/v1/admin/content/bank/templates";
+    mvc.perform(get(path).with(learner())).andExpect(status().isForbidden());
+    var templates =
+        mapper.readTree(
+            mvc.perform(get(path).with(author()))
+                .andExpect(status().isOk())
+                .andExpect(
+                    org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.length()").value(20))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    var sourceId = source(true).get("id");
+    var wave = silentWave(12);
+
+    for (var template : templates) {
+      var draft = template.get("draft");
+      boolean bank = draft.has("questions");
+      if (draft.has("listening")) {
+        ((tools.jackson.databind.node.ObjectNode) draft.get("listening"))
+            .put("wave", Base64.getEncoder().encodeToString(wave));
+      }
+      var input = parse(draft.toString());
+      input.put("sourceId", sourceId);
+      input.put("reviewerId", "reviewer");
+      if (bank) input.put("coverageReviewRef", "Synthetic test");
+      var result =
+          postJson("/api/v1/admin/content/" + (bank ? "bank" : "items"), input, author(), 200);
+      assertEquals("DRAFT", result.get("state"));
+    }
   }
 
   @Test

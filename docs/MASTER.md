@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+18 December 2026 · [M16 Four-skill practice bank](engineering/M16-SKILL-BANK.md) covers author templates and publication prerequisites.
+
 18 December 2026 · [M15 AI Coach and source checks](engineering/M15-COACH.md) covers saved replies, provider history and optional operator checks.
 
 17 December 2026 · [M14 performance engineering and reliability](engineering/M14-PERFORMANCE.md) adds isolated k6 workloads and delivery checks on the backend performance-testing branch.

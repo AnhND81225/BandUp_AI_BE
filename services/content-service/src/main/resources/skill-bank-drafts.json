@@ -1,0 +1,706 @@
+[
+  {
+    "theme": "Repair cafes",
+    "activity": "Reading",
+    "draft": {
+      "track": "Academic",
+      "title": "Repair cafes — Reading",
+      "difficulty": "uncalibrated-practice",
+      "type": "READING",
+      "skillId": "reading",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "Why did the layout change?",
+          "choices": [
+            "To fit more tools",
+            "To let visitors observe repairs",
+            "To separate electrical work"
+          ],
+          "answer": 1,
+          "explanation": "Visitors wanted to see how their devices were fixed.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "What happened after the change?",
+          "choices": [
+            "Repeat visits for identical problems fell",
+            "Daily output rose",
+            "The survey was cancelled"
+          ],
+          "answer": 0,
+          "explanation": "Visitors could handle familiar faults on their own.",
+          "critical": false
+        }
+      ],
+      "objective": "Match paraphrases to details in a short text",
+      "reading": {
+        "passage": "At the first repair cafe, volunteers fixed appliances behind a screen. A survey revealed that visitors wanted to learn the process, so the organisers replaced the screen with shared benches.\n\nThe new arrangement reduced the number of repairs per day. Yet fewer visitors returned with the same fault because they could now deal with it themselves.",
+        "evidence": {
+          "q1": {
+            "kind": "PARAPHRASE",
+            "quote": "At the first repair cafe, volunteers fixed appliances behind a screen. A survey revealed that visitors wanted to learn the process, so the organisers replaced the screen with shared benches."
+          },
+          "q2": {
+            "kind": "PARAPHRASE",
+            "quote": "The new arrangement reduced the number of repairs per day. Yet fewer visitors returned with the same fault because they could now deal with it themselves."
+          }
+        },
+        "vocabulary": [
+          {
+            "lemma": "appliances",
+            "sense": "devices used for household tasks",
+            "context": "At the first repair cafe, volunteers fixed appliances behind a screen. A survey revealed that visitors wanted to learn the process, so the organisers replaced the screen with shared benches."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "theme": "Repair cafes",
+    "activity": "Listening",
+    "draft": {
+      "track": "Academic",
+      "title": "Repair cafes — Listening",
+      "difficulty": "uncalibrated-practice",
+      "type": "LISTENING",
+      "skillId": "listening",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "Where is the event now?",
+          "choices": [
+            "The hall",
+            "The school gym",
+            "The workshop"
+          ],
+          "answer": 1,
+          "explanation": "The hall is closed.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "What should visitors supply?",
+          "choices": [
+            "Tools",
+            "A table",
+            "An extra cable"
+          ],
+          "answer": 2,
+          "explanation": "Spare means extra.",
+          "critical": false
+        }
+      ],
+      "objective": "Identify two details in a spoken announcement",
+      "listening": {
+        "transcript": [
+          {
+            "startMs": 0,
+            "endMs": 6000,
+            "text": "Our usual hall is closed, so meet us at the school gym."
+          },
+          {
+            "startMs": 6000,
+            "endMs": 12000,
+            "text": "Bring a spare cable. We will provide all the tools."
+          }
+        ],
+        "evidence": {
+          "q1": 0,
+          "q2": 1
+        }
+      }
+    }
+  },
+  {
+    "theme": "Repair cafes",
+    "activity": "Writing Task 1",
+    "draft": {
+      "track": "Academic",
+      "title": "Repair cafes — Writing Task 1",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_1",
+      "skillId": "writing.task1",
+      "language": "en",
+      "minutes": 20,
+      "minWords": 150,
+      "objective": "Summarise and compare figures",
+      "prompt": "The figures show items repaired at two cafes in 2020 and 2025. North cafe repaired 120 and 180 items respectively. South cafe repaired 160 and 140. Summarise the main features and make relevant comparisons."
+    }
+  },
+  {
+    "theme": "Repair cafes",
+    "activity": "Writing Task 2",
+    "draft": {
+      "track": "Academic",
+      "title": "Repair cafes — Writing Task 2",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Develop a position with supporting examples",
+      "prompt": "Manufacturers should be required to provide spare parts for ten years. To what extent do you agree or disagree? Give reasons and examples."
+    }
+  },
+  {
+    "theme": "Repair cafes",
+    "activity": "Discussion",
+    "draft": {
+      "track": "Academic",
+      "title": "Repair cafes — Discussion",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Consider an alternative viewpoint and justify a position",
+      "prompt": "Some people prefer to learn practical skills from neighbours while others prefer online lessons. Discuss both views and give your opinion."
+    }
+  },
+  {
+    "theme": "Night buses",
+    "activity": "Reading",
+    "draft": {
+      "track": "General Training",
+      "title": "Night buses — Reading",
+      "difficulty": "uncalibrated-practice",
+      "type": "READING",
+      "skillId": "reading",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "Why was the earliest bus underused?",
+          "choices": [
+            "It cost too much",
+            "It was full",
+            "Staff were still working"
+          ],
+          "answer": 2,
+          "explanation": "The bus left before the shift ended.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "What attracted more passengers?",
+          "choices": [
+            "A later start",
+            "A cheaper ticket",
+            "More stops"
+          ],
+          "answer": 0,
+          "explanation": "Passenger numbers doubled after the timetable change.",
+          "critical": false
+        }
+      ],
+      "objective": "Match paraphrases to details in a short text",
+      "reading": {
+        "passage": "The council tested a night route for hospital staff. Although the final departure was popular, the first bus often ran empty because it left before the evening shift ended.\n\nMoving the first departure back by twenty minutes doubled passenger numbers. The council kept the same fare throughout the trial.",
+        "evidence": {
+          "q1": {
+            "kind": "PARAPHRASE",
+            "quote": "The council tested a night route for hospital staff. Although the final departure was popular, the first bus often ran empty because it left before the evening shift ended."
+          },
+          "q2": {
+            "kind": "PARAPHRASE",
+            "quote": "Moving the first departure back by twenty minutes doubled passenger numbers. The council kept the same fare throughout the trial."
+          }
+        },
+        "vocabulary": [
+          {
+            "lemma": "shift",
+            "sense": "a scheduled period of work",
+            "context": "The council tested a night route for hospital staff. Although the final departure was popular, the first bus often ran empty because it left before the evening shift ended."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "theme": "Night buses",
+    "activity": "Listening",
+    "draft": {
+      "track": "General Training",
+      "title": "Night buses — Listening",
+      "difficulty": "uncalibrated-practice",
+      "type": "LISTENING",
+      "skillId": "listening",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "When does the last bus leave on Friday?",
+          "choices": [
+            "Ten",
+            "Eleven",
+            "Midnight"
+          ],
+          "answer": 1,
+          "explanation": "Eleven replaces ten.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "Where should passengers pay?",
+          "choices": [
+            "At the kiosk",
+            "On board",
+            "At the hospital"
+          ],
+          "answer": 0,
+          "explanation": "Passengers are directed to the kiosk.",
+          "critical": false
+        }
+      ],
+      "objective": "Identify two details in a spoken announcement",
+      "listening": {
+        "transcript": [
+          {
+            "startMs": 0,
+            "endMs": 6000,
+            "text": "From Friday, the last bus will leave at eleven instead of ten."
+          },
+          {
+            "startMs": 6000,
+            "endMs": 12000,
+            "text": "Buy your ticket at the kiosk because the driver cannot take cash."
+          }
+        ],
+        "evidence": {
+          "q1": 0,
+          "q2": 1
+        }
+      }
+    }
+  },
+  {
+    "theme": "Night buses",
+    "activity": "Writing Task 1",
+    "draft": {
+      "track": "General Training",
+      "title": "Night buses — Writing Task 1",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_1",
+      "skillId": "writing.task1",
+      "language": "en",
+      "minutes": 20,
+      "minWords": 150,
+      "objective": "Write a letter with a clear request",
+      "prompt": "You work late and the new bus timetable makes it difficult to return home. Write to the bus company. Describe the change, explain its effect on you and suggest an adjustment."
+    }
+  },
+  {
+    "theme": "Night buses",
+    "activity": "Writing Task 2",
+    "draft": {
+      "track": "General Training",
+      "title": "Night buses — Writing Task 2",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Develop a position with supporting examples",
+      "prompt": "Should local authorities subsidise public transport at night even if few people use it? Give reasons and examples."
+    }
+  },
+  {
+    "theme": "Night buses",
+    "activity": "Discussion",
+    "draft": {
+      "track": "General Training",
+      "title": "Night buses — Discussion",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Consider an alternative viewpoint and justify a position",
+      "prompt": "Some employers offer flexible hours while others require a fixed schedule. Discuss both approaches and give your opinion."
+    }
+  },
+  {
+    "theme": "Rooftop gardens",
+    "activity": "Reading",
+    "draft": {
+      "track": "Academic",
+      "title": "Rooftop gardens — Reading",
+      "difficulty": "uncalibrated-practice",
+      "type": "READING",
+      "skillId": "reading",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "What limited the use of deeper soil?",
+          "choices": [
+            "Its weight",
+            "Its cost",
+            "Its colour"
+          ],
+          "answer": 0,
+          "explanation": "Older buildings could not carry the heavier soil.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "How did fibre help?",
+          "choices": [
+            "It made the roof deeper",
+            "It slowed moisture loss",
+            "It removed all water"
+          ],
+          "answer": 1,
+          "explanation": "The modified roof dried more slowly.",
+          "critical": false
+        }
+      ],
+      "objective": "Match paraphrases to details in a short text",
+      "reading": {
+        "passage": "Researchers compared two planted roofs. The deeper soil retained more water after rain, but its weight made it unsuitable for older buildings.\n\nThe team added a thin layer of fibre to the shallow roof. It dried out more slowly than before without a substantial increase in weight.",
+        "evidence": {
+          "q1": {
+            "kind": "PARAPHRASE",
+            "quote": "Researchers compared two planted roofs. The deeper soil retained more water after rain, but its weight made it unsuitable for older buildings."
+          },
+          "q2": {
+            "kind": "PARAPHRASE",
+            "quote": "The team added a thin layer of fibre to the shallow roof. It dried out more slowly than before without a substantial increase in weight."
+          }
+        },
+        "vocabulary": [
+          {
+            "lemma": "retained",
+            "sense": "kept rather than lost",
+            "context": "Researchers compared two planted roofs. The deeper soil retained more water after rain, but its weight made it unsuitable for older buildings."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "theme": "Rooftop gardens",
+    "activity": "Listening",
+    "draft": {
+      "track": "Academic",
+      "title": "Rooftop gardens — Listening",
+      "difficulty": "uncalibrated-practice",
+      "type": "LISTENING",
+      "skillId": "listening",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "Where does the group meet?",
+          "choices": [
+            "Reception",
+            "The stairs",
+            "The lift"
+          ],
+          "answer": 2,
+          "explanation": "The guide specifies the lift.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "What should visitors wear?",
+          "choices": [
+            "Flat shoes",
+            "Gloves",
+            "A hat"
+          ],
+          "answer": 0,
+          "explanation": "The guide requests flat shoes.",
+          "critical": false
+        }
+      ],
+      "objective": "Identify two details in a spoken announcement",
+      "listening": {
+        "transcript": [
+          {
+            "startMs": 0,
+            "endMs": 6000,
+            "text": "The garden tour starts by the lift, not at reception."
+          },
+          {
+            "startMs": 6000,
+            "endMs": 12000,
+            "text": "Please wear flat shoes. Hats are available upstairs."
+          }
+        ],
+        "evidence": {
+          "q1": 0,
+          "q2": 1
+        }
+      }
+    }
+  },
+  {
+    "theme": "Rooftop gardens",
+    "activity": "Writing Task 1",
+    "draft": {
+      "track": "Academic",
+      "title": "Rooftop gardens — Writing Task 1",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_1",
+      "skillId": "writing.task1",
+      "language": "en",
+      "minutes": 20,
+      "minWords": 150,
+      "objective": "Summarise and compare figures",
+      "prompt": "The data show rooftop garden area in square metres in 2015 and 2025. Schools had 200 and 500 respectively, offices 400 and 450, and housing blocks 100 and 600. Summarise the main features and compare the changes."
+    }
+  },
+  {
+    "theme": "Rooftop gardens",
+    "activity": "Writing Task 2",
+    "draft": {
+      "track": "Academic",
+      "title": "Rooftop gardens — Writing Task 2",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Develop a position with supporting examples",
+      "prompt": "Cities should prioritise green spaces over additional parking. To what extent do you agree or disagree? Support your view with examples."
+    }
+  },
+  {
+    "theme": "Rooftop gardens",
+    "activity": "Discussion",
+    "draft": {
+      "track": "Academic",
+      "title": "Rooftop gardens — Discussion",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Consider an alternative viewpoint and justify a position",
+      "prompt": "Should schools devote more time to outdoor learning? Discuss the benefits and drawbacks and give your opinion."
+    }
+  },
+  {
+    "theme": "Library of things",
+    "activity": "Reading",
+    "draft": {
+      "track": "General Training",
+      "title": "Library of things — Reading",
+      "difficulty": "uncalibrated-practice",
+      "type": "READING",
+      "skillId": "reading",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "Which items need a payment in advance?",
+          "choices": [
+            "All books",
+            "All tools",
+            "Powered tools"
+          ],
+          "answer": 2,
+          "explanation": "Only powered tools require a deposit.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "reading",
+          "patternKey": "paraphrase",
+          "prompt": "Why must borrowers return tools in person?",
+          "choices": [
+            "To renew membership",
+            "To allow a condition check",
+            "To collect books"
+          ],
+          "answer": 1,
+          "explanation": "Staff inspect equipment at the desk.",
+          "critical": false
+        }
+      ],
+      "objective": "Match paraphrases to details in a short text",
+      "reading": {
+        "passage": "Residents can borrow equipment with a standard library card. A refundable deposit is required only for powered tools, as these are expensive to replace.\n\nTools must be returned to the main desk so staff can inspect them. Books can still be placed in the outdoor box after closing.",
+        "evidence": {
+          "q1": {
+            "kind": "PARAPHRASE",
+            "quote": "Residents can borrow equipment with a standard library card. A refundable deposit is required only for powered tools, as these are expensive to replace."
+          },
+          "q2": {
+            "kind": "PARAPHRASE",
+            "quote": "Tools must be returned to the main desk so staff can inspect them. Books can still be placed in the outdoor box after closing."
+          }
+        },
+        "vocabulary": [
+          {
+            "lemma": "deposit",
+            "sense": "money held temporarily as security",
+            "context": "Residents can borrow equipment with a standard library card. A refundable deposit is required only for powered tools, as these are expensive to replace."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "theme": "Library of things",
+    "activity": "Listening",
+    "draft": {
+      "track": "General Training",
+      "title": "Library of things — Listening",
+      "difficulty": "uncalibrated-practice",
+      "type": "LISTENING",
+      "skillId": "listening",
+      "minutes": 5,
+      "reviewAfterDays": 30,
+      "prerequisites": [],
+      "questions": [
+        {
+          "id": "q1",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "What can be collected today?",
+          "choices": [
+            "The ladder",
+            "The drill",
+            "Both items"
+          ],
+          "answer": 0,
+          "explanation": "The drill is already reserved.",
+          "critical": false
+        },
+        {
+          "id": "q2",
+          "skillId": "listening",
+          "patternKey": "detail",
+          "prompt": "When is the return deadline?",
+          "choices": [
+            "Monday",
+            "Tuesday",
+            "Wednesday"
+          ],
+          "answer": 1,
+          "explanation": "Tuesday is the deadline before maintenance.",
+          "critical": false
+        }
+      ],
+      "objective": "Identify two details in a spoken announcement",
+      "listening": {
+        "transcript": [
+          {
+            "startMs": 0,
+            "endMs": 6000,
+            "text": "The drill is booked, but you can collect the ladder today."
+          },
+          {
+            "startMs": 6000,
+            "endMs": 12000,
+            "text": "Return it by Tuesday. Wednesday is our maintenance day."
+          }
+        ],
+        "evidence": {
+          "q1": 0,
+          "q2": 1
+        }
+      }
+    }
+  },
+  {
+    "theme": "Library of things",
+    "activity": "Writing Task 1",
+    "draft": {
+      "track": "General Training",
+      "title": "Library of things — Writing Task 1",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_1",
+      "skillId": "writing.task1",
+      "language": "en",
+      "minutes": 20,
+      "minWords": 150,
+      "objective": "Write a letter with a clear request",
+      "prompt": "You borrowed a tool from a library and noticed a fault. Write to the librarian. Describe the item, explain the fault and ask for a replacement."
+    }
+  },
+  {
+    "theme": "Library of things",
+    "activity": "Writing Task 2",
+    "draft": {
+      "track": "General Training",
+      "title": "Library of things — Writing Task 2",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Develop a position with supporting examples",
+      "prompt": "Sharing rarely used items is better than buying them. To what extent do you agree or disagree? Give reasons and examples."
+    }
+  },
+  {
+    "theme": "Library of things",
+    "activity": "Discussion",
+    "draft": {
+      "track": "General Training",
+      "title": "Library of things — Discussion",
+      "difficulty": "uncalibrated-practice",
+      "type": "WRITING_TASK_2",
+      "skillId": "writing.task2",
+      "language": "en",
+      "minutes": 40,
+      "minWords": 250,
+      "objective": "Consider an alternative viewpoint and justify a position",
+      "prompt": "Some people believe libraries should lend equipment while others want them to focus on books. Discuss both views and give your opinion."
+    }
+  }
+]

@@ -1003,6 +1003,52 @@
         ]
       }
     },
+    "/admin/content/bank/templates": {
+      "get": {
+        "summary": "Author-only unpublished skill templates including answer keys",
+        "operationId": "skillBankDrafts",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable drafts without rights, reviewer or recordings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "theme",
+                      "activity",
+                      "draft"
+                    ],
+                    "properties": {
+                      "theme": {
+                        "type": "string"
+                      },
+                      "activity": {
+                        "type": "string"
+                      },
+                      "draft": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Author permission required"
+          }
+        }
+      }
+    },
     "/admin/content/grammar/templates": {
       "get": {
         "summary": "List unpublished author templates with check keys",
