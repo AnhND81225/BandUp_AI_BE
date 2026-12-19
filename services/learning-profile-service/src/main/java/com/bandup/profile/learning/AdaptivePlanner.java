@@ -88,7 +88,8 @@ public class AdaptivePlanner {
               p.get("owner").toString(),
               UUID.randomUUID(),
               ((Number) p.get("duration")).intValue(),
-              id);
+              id,
+              null);
         } catch (RuntimeException ex) {
           s.db
               .sql(
@@ -112,7 +113,11 @@ public class AdaptivePlanner {
   }
 
   Map<String, Object> create(String owner, UUID key, int minutes) {
-    return create(owner, key, minutes, null);
+    return create(owner, key, minutes, null, null);
+  }
+
+  Map<String, Object> create(String owner, UUID key, int minutes, Long setupRevision) {
+    return create(owner, key, minutes, null, setupRevision);
   }
 
   private void syncSkills(Object skills) {
@@ -137,7 +142,8 @@ public class AdaptivePlanner {
         .update();
   }
 
-  private Map<String, Object> create(String owner, UUID key, int minutes, UUID refreshId) {
+  private Map<String, Object> create(
+      String owner, UUID key, int minutes, UUID refreshId, Long setupRevision) {
     validateDuration(minutes);
     // Recheck the track under the command lock after the remote call.
     String track =
@@ -160,7 +166,9 @@ public class AdaptivePlanner {
         owner,
         key,
         "plan",
-        Map.of("minutes", minutes),
+        setupRevision == null
+            ? Map.of("minutes", minutes)
+            : Map.of("minutes", minutes, "setupRevision", setupRevision),
         () -> {
           var p =
               s.one(
@@ -169,13 +177,24 @@ public class AdaptivePlanner {
           if (!p.get("exam_track").equals(track))
             throw AdaptiveStore.error(
                 409, "PROFILE_REVISION_CONFLICT", "Your track changed. Reload before planning.");
-          syncSkills(bank.get("skills"));
+          if (setupRevision != null
+              && (p.get("onboarding_completed_at") == null
+                  || ((Number) p.get("revision")).longValue() != setupRevision
+                  || ((Number) p.get("daily_minutes")).intValue() != minutes))
+            throw AdaptiveStore.error(
+                409,
+                "PROFILE_REVISION_CONFLICT",
+                "Reload your saved study preferences before planning.");
           ZoneId zone = ZoneId.of(p.get("timezone").toString());
           LocalDate date = LocalDate.now(zone);
           var existing =
               s.rows(
                   "SELECT to_jsonb(p)::text FROM learning_plan p WHERE owner_id=:owner AND study_date=:date AND duration=:duration FOR UPDATE",
                   Map.of("owner", owner, "date", date, "duration", minutes));
+          // Finishing setup in another tab must never replace existing assignments.
+          if (setupRevision != null && !existing.isEmpty())
+            return read(owner, UUID.fromString(existing.getFirst().get("id").toString()));
+          syncSkills(bank.get("skills"));
           // A manual refresh, a different worker or a new local day can supersede queued work.
           if (refreshId != null
               && (existing.isEmpty()

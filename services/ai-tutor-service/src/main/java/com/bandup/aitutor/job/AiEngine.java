@@ -414,6 +414,12 @@ public class AiEngine {
             + " Return exactly "
             + rubric.size()
             + " supplied criteria. Quotes in findings must match UTF-16 offsets in essay. Cite only selected chunk/version IDs with exact source excerpts. A correction check is assisted, never mastery. For text-only speaking do not claim WPM or audio analysis. Scores remain null until a qualified benchmark is accepted.";
+    if (feature.equals("COACH") || feature.equals("REVISION")) {
+      instructions +=
+          " Explain feedback and hints in "
+              + ("vi".equals(learnerContext.get("preferredLanguage")) ? "Vietnamese" : "English")
+              + ". Keep IELTS examples and corrected sentences in English. Preserve verbatim quotations, citations and identifiers.";
+    }
     if (feature.equals("ASSESSMENT"))
       instructions +=
           " For each finding copy skillId exactly from the input and criterion exactly from rubric."

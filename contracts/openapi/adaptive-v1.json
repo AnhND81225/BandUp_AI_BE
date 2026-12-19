@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -92,6 +92,45 @@
           "503": {
             "description": "Dependency unavailable; saved state retained"
           }
+        }
+      }
+    },
+    "/profile/study-time": {
+      "post": {
+        "operationId": "recordStudyPulse",
+        "summary": "Start or continue the learner's active study interval",
+        "description": "Requires learner access and CSRF. An empty object starts a new chain without credit. Only a matching single-use cursor can credit server elapsed time up to 20 seconds. Longer gaps are discarded.",
+        "security": [{"sessionCookie": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "previous": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New cursor bound to this learner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["pulseId"],
+                  "properties": {"pulseId": {"type": "string", "format": "uuid"}}
+                }
+              }
+            }
+          },
+          "409": {"description": "Stale or foreign cursor"},
+          "422": {"description": "Unexpected field or invalid cursor"},
+          "4XX": {"description": "Invalid request or access denied"}
         }
       }
     },
@@ -1998,6 +2037,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "setupRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "After onboarding, require this completed preference revision and its daily duration. Preserve an existing plan for the same local day and duration. A mismatch returns 409."
+          },
           "minutes": {
             "enum": [
               5,
@@ -2264,6 +2309,20 @@
           },
           "roadmap": {
             "$ref": "#/components/schemas/Roadmap"
+          },
+          "studyTime": {
+            "type": "array",
+            "description": "Seven consecutive local days through activity.today, oldest first. Zero means no recorded whole seconds. Omitted when the learner calendar is unavailable.",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "required": ["studyDate", "seconds"],
+              "properties": {
+                "studyDate": {"type": "string", "format": "date"},
+                "seconds": {"type": "integer", "minimum": 0}
+              }
+            }
           },
           "activity": {
             "type": "object",

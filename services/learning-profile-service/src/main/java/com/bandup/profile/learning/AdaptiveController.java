@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 class AdaptiveController {
   private final AdaptiveStore s;
   private final JourneyService journey;
+  private final StudyTime studyTime;
   private final AdaptivePlanner planner;
   private final ServiceHttp http;
   private final String assessment, practice, ai;
@@ -26,6 +27,7 @@ class AdaptiveController {
       AdaptiveStore s,
       AdaptivePlanner planner,
       JourneyService journey,
+      StudyTime studyTime,
       ServiceHttp http,
       @Value("${ASSESSMENT_URL:http://assessment-service:8084}") String assessment,
       @Value("${PRACTICE_URL:http://practice-service:8083}") String practice,
@@ -33,6 +35,7 @@ class AdaptiveController {
     this.ai = ai;
     this.s = s;
     this.journey = journey;
+    this.studyTime = studyTime;
     this.planner = planner;
     this.http = http;
     this.assessment = assessment;
@@ -156,7 +159,7 @@ class AdaptiveController {
         "Only verified fresh independent results can resolve a mistake or establish mastery.");
   }
 
-  record PlanInput(@NotNull Integer minutes) {}
+  record PlanInput(@NotNull Integer minutes, @PositiveOrZero Long setupRevision) {}
 
   @PostMapping("/api/v1/profile/plans")
   @PreAuthorize("hasRole('LEARNER')")
@@ -164,7 +167,7 @@ class AdaptiveController {
       @AuthenticationPrincipal Jwt jwt,
       @RequestHeader("Idempotency-Key") UUID key,
       @Valid @RequestBody PlanInput input) {
-    return planner.create(jwt.getSubject(), key, input.minutes());
+    return planner.create(jwt.getSubject(), key, input.minutes(), input.setupRevision());
   }
 
   @GetMapping("/api/v1/profile/plans/today")
@@ -226,6 +229,13 @@ class AdaptiveController {
         Map.of("id", id, "owner", jwt.getSubject()));
   }
 
+  @PostMapping("/api/v1/profile/study-time")
+  @PreAuthorize("hasRole('LEARNER')")
+  Map<String, UUID> pulse(
+      @AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> input) {
+    return Map.of("pulseId", studyTime.pulse(jwt.getSubject(), input));
+  }
+
   @GetMapping("/api/v1/profile/dashboard")
   @PreAuthorize("hasRole('LEARNER')")
   @Transactional(
@@ -274,7 +284,12 @@ class AdaptiveController {
                 counts.get("due"),
                 "estimatedBandAvailable",
                 false));
-    journey.activity(owner).ifPresent(activity -> result.put("activity", activity));
+    journey
+        .activity(owner)
+        .ifPresent(activity -> {
+          result.put("activity", activity);
+          result.put("studyTime", studyTime.week(owner, activity.today()));
+        });
     var coverage = journey.coverage(owner);
     result.put("coverage", coverage);
     result.put("practiceSamples", samples.get(false));
@@ -395,6 +410,14 @@ class AdaptiveController {
         jobId,
         "attemptId",
         attemptId,
+        "preferredLanguage",
+        s.db
+            .sql(
+                "SELECT preferred_language FROM learner_preference WHERE owner_id=:owner AND preferred_language IS NOT NULL")
+            .param("owner", ownerId)
+            .query(String.class)
+            .optional()
+            .orElse("en"),
         "selectedSkillId",
         relation.get("skillId"),
         "mistakes",

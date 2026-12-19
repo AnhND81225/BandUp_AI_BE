@@ -39,6 +39,21 @@ class ProfileController {
     return read(owner);
   }
 
+  record Language(@NotNull @Pattern(regexp = "en|vi") String preferredLanguage) {}
+
+  // Language is independent of study preferences and never invalidates an assigned lesson.
+  @PatchMapping("/language")
+  @Transactional
+  Language language(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Language choice) {
+    ensure(jwt.getSubject());
+    db.sql(
+            "UPDATE learner_preference SET preferred_language=:language, updated_at=now() WHERE owner_id=:owner")
+        .param("language", choice.preferredLanguage())
+        .param("owner", jwt.getSubject())
+        .update();
+    return choice;
+  }
+
   // PATCH accepts a complete preference revision; explicit null clears optional fields.
   record Preferences(
       @NotBlank @Size(max = 80) String name,
@@ -175,7 +190,7 @@ class ProfileController {
     var rows =
         db.sql(
                 """
-                SELECT owner_id AS "ownerId", name, exam_track AS "examTrack", target_band AS "targetBand",
+                SELECT owner_id AS "ownerId", preferred_language AS "preferredLanguage", name, exam_track AS "examTrack", target_band AS "targetBand",
                 official_score AS "officialScore", exam_date::text AS "examDate", timezone, daily_minutes AS "dailyMinutes",
                 interests::text AS interests, current_level AS "currentLevel", revision, onboarding_completed_at AS "onboardingCompletedAt", onboarding_skipped_at AS "onboardingSkippedAt",
                 CASE WHEN onboarding_completed_at IS NULL THEN 'INCOMPLETE' ELSE 'COMPLETED' END AS "onboardingStatus"

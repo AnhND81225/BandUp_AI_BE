@@ -40,6 +40,30 @@ class ProfileIntegrationTest {
   }
 
   @Test
+  void languageIsOwnedAndIndependentOfStudyRevision() throws Exception {
+    String url = "/api/v1/profile/language";
+    mvc.perform(
+            patch(url)
+                .with(learner("language-a"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"preferredLanguage\":\"fr\"}"))
+        .andExpect(status().is4xxClientError());
+    for (String value : List.of("vi", "en")) {
+      mvc.perform(
+              patch(url)
+                  .with(learner("language-a"))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"preferredLanguage\":\"" + value + "\"}"))
+          .andExpect(status().isOk());
+      mvc.perform(get("/api/v1/profile/me").with(learner("language-a")))
+          .andExpect(jsonPath("$.preferredLanguage").value(value))
+          .andExpect(jsonPath("$.revision").value(0));
+    }
+    mvc.perform(get("/api/v1/profile/me").with(learner("language-b")))
+        .andExpect(jsonPath("$.preferredLanguage").doesNotExist());
+  }
+
+  @Test
   void anonymousAndWrongRoleAreDenied() throws Exception {
     mvc.perform(get("/api/v1/profile/me"))
         .andExpect(status().isUnauthorized())

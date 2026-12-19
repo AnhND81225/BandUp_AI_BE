@@ -22,6 +22,9 @@ Public base /api/v1; Bearer JWT; owner from token, not client input. Use DTOs, c
 | GET | /assessments/by-attempt/{id} | Pending/status/feedback |
 | POST | /ai/hints | Guided practice only, scoped attempt |
 | GET/POST | /profile/vocabulary | Review/save vocabulary |
+| POST | /profile/vocabulary/{id}/review | Expected revision and idempotency key. AGAIN, HARD, GOOD or EASY |
+| POST | /profile/study-time | Empty object starts a chain. A single-use previous cursor advances it using server time |
+| GET | /profile/dashboard | Includes optional studyTime for seven local days in whole seconds |
 | POST | /admin/content/generate | Generate draft, not publish |
 | POST | /admin/content/{id}/review | Role-gated review decision |
 | POST | /admin/content/{id}/publish | Separate authorized publish |

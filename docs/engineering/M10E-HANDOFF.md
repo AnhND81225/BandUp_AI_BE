@@ -12,7 +12,7 @@ Profile V10 makes existing M10b cards due immediately. One active card per owner
 
 GET /api/v1/profile/vocabulary/due returns at most 20 owned cards ordered by due time and ID. POST /api/v1/profile/vocabulary/{id}/review requires Idempotency-Key, expectedRevision and rating. The existing owner command lock, fingerprint and transaction protect scheduling and the review log. Replaying the same intent returns its receipt. An old revision or an early rating fails. Free practice never changes the schedule. Account export includes vocabulary-reviews and erasure cascades with the card.
 
-The sm2-v1 scheduler maps Again, Good and Easy to qualities 1, 4 and 5. Ease starts at 2.50, changes by −0.54, 0 or +0.10 and has a 1.30 floor. Again resets repetitions and retries in one day. Success intervals are one day, six days, then the previous interval times prior ease rounded up. Intervals are capped at 36,500 days and measured in 24-hour periods. Ratings do not create mastery evidence.
+For current Hard support see [M17](M17-LANGUAGE-STUDIO.md). The original sm2-v1 scheduler maps Again, Good and Easy to qualities 1, 4 and 5. Ease starts at 2.50, changes by −0.54, 0 or +0.10 and has a 1.30 floor. Again resets repetitions and retries in one day. Success intervals are one day, six days, then the previous interval times prior ease rounded up. Intervals are capped at 36,500 days and measured in 24-hour periods. Ratings do not create mastery evidence.
 
 ## Grammar
 

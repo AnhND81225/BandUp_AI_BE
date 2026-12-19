@@ -1,5 +1,5 @@
 # BandUp AI — Business Rules Specification
-Version 1.3 | 02/12/2026 | Proposed implementation baseline for Modular Docs v4.0
+Version 1.4 | 19/12/2026 | Proposed implementation baseline for Modular Docs v4.0
 
 **Purpose:** BandUp AI is an autonomous adaptive IELTS tutor, not a question-bank CRUD app. AI teaches, generates personalized drills and explains feedback; backend owns all authoritative state and rules. Admin supervises quality, rights, access, AI spend and incidents; admin need not manually create every lesson.
 
@@ -255,10 +255,21 @@ Exam: CREATED → IN_PROGRESS → SUBMITTED/EXPIRED → GRADING → COMPLETED/PA
 |---|---|---|
 | BR-SRS-01 | Save valid word/sense | Idempotent create or return existing card; no duplicate due count. |
 | BR-SRS-02 | Due queue fetched | Only owned active cards with nextReviewAt <= now; stable ordering, no infinite modulo loop. |
-| BR-SRS-03 | Rate card AGAIN/GOOD/EASY | Server applies versioned scheduler (SM-2/other approved variant), persist review log, nextReviewAt, interval; FE does not compute authoritative schedule. |
+| BR-SRS-03 | Rate card AGAIN/HARD/GOOD/EASY | Server applies versioned scheduler (SM-2/other approved variant), persist review log, nextReviewAt, interval; FE does not compute authoritative schedule. |
 | BR-SRS-04 | Replay review request | Idempotency and card revision prevent duplicate interval updates. |
 | BR-SRS-05 | Queue exhausted | Show complete or no due cards; allow optional extra practice separately without corrupting due schedule. |
 | BR-SRS-06 | Change word/source version | Preserve sense/context and review history, retire invalid source references. |
+| BR-SRS-07 | Hard recall | sm2-v2 increments repetitions and reduces ease by 0.14 with a 1.30 floor. Schedule 1 day for the first recall, 3 for the second, then ceiling of 1.20 times the prior interval capped at 36,500 days. Other ratings retain their formulas. Preserve historical schedules and receipts. |
+| BR-SRS-08 | Recall statistics | Hard counts toward consecutive recalls and total reviews. The Good or Easy percentage retains its original numerator. Again resets repetitions. Neither measure changes assessed mastery. |
+
+### Active study time
+
+| ID | Condition | Required behavior / exception |
+|---|---|---|
+| BR-TIME-01 | Learner interaction | Only a visible focused study workspace sends activity after user input. Send every 15 seconds and pause on blur, hide, exit or 60 seconds without input. |
+| BR-TIME-02 | Interval received | Learning Profile serializes by authenticated owner. Start at zero, rotate the cursor on each accepted signal, reject stale or foreign cursors with 409. Never take client durations. Discard gaps above 20 seconds and nonpositive elapsed time. |
+| BR-TIME-03 | Progress | Split intervals at profile-local midnight. Show seven days of recorded seconds independently of planned duration, streaks, assessment evidence, grades and exam timers. Activity is a personal estimate and cannot prove attention. |
+| BR-TIME-04 | Data minimization | Keep one cursor and daily aggregates. Export daily totals and erase both records through the controlled owner process. No backfill from plans or attempts. |
 
 ## 12. AI quota, cost and operational rules (M5/M9)
 

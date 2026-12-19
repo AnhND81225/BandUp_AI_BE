@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp Profile and BFF API",
-    "version": "1.6.0",
+    "version": "1.8.0",
     "description": "Implemented Profile/BFF contract. M2 adds persisted incomplete onboarding/explicit skip, expired exam-date status and consented idempotent legacy preference import. Identity uses hosted Keycloak flows and live token introspection at BFF; no password or token is returned to browser JavaScript."
   },
   "servers": [
@@ -819,6 +819,7 @@
     "/profile/vocabulary/{id}/review": {
       "post": {
         "summary": "Rate an owned due card once per revision",
+        "description": "New reviews use sm2-v2. Hard advances recall with shorter spacing and reduced ease. Replayed receipts preserve their original scheduler.",
         "operationId": "reviewVocabulary",
         "responses": {
           "200": {
@@ -856,12 +857,13 @@
                       "type": "string",
                       "enum": [
                         "AGAIN",
+                        "HARD",
                         "GOOD",
                         "EASY"
                       ]
                     },
                     "scheduler": {
-                      "const": "sm2-v1"
+                      "enum": ["sm2-v1", "sm2-v2"]
                     }
                   }
                 }
@@ -903,6 +905,7 @@
                     "type": "string",
                     "enum": [
                       "AGAIN",
+                      "HARD",
                       "GOOD",
                       "EASY"
                     ]
@@ -1154,6 +1157,90 @@
           }
         ]
       }
+    },
+    "/profile/language": {
+      "patch": {
+        "summary": "Choose the language for this account without changing study revision",
+        "operationId": "patch_profile_language",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "preferredLanguage"
+                ],
+                "properties": {
+                  "preferredLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "vi"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved language",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "preferredLanguage"
+                  ],
+                  "properties": {
+                    "preferredLanguage": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "vi"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "description": "App abuse cap reached before domain dispatch; no automatic mutation retry",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1371,6 +1458,17 @@
             "minimum": 0,
             "readOnly": true,
             "description": "Calendar days in the saved timezone, computed by the server; zero for no booking or expired dates."
+          },
+          "preferredLanguage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "en",
+              "vi",
+              null
+            ]
           }
         }
       },
@@ -1516,6 +1614,11 @@
           "revision": {
             "type": "integer",
             "minimum": 0
+          },
+          "lastRating": {
+            "description": "Self-rating at the current card revision, null when no matching review exists.",
+            "type": ["string", "null"],
+            "enum": ["AGAIN", "HARD", "GOOD", "EASY", null]
           },
           "nextReviewAt": {
             "type": "string",

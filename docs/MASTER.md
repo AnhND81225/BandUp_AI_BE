@@ -1,5 +1,7 @@
 # BandUp AI — Master Navigation
 
+19 December 2026 · [M20 guided learning](engineering/M20-GUIDED-LEARNING.md) covers first use, plan recovery, English and Vietnamese account preferences and navigation by activity, including the separate Admin entry.
+
 19 December 2026 · [M19 Diagnostic Studio](engineering/M19-CONTENT-DIAGNOSTIC.md) covers diagnostic authoring, eligibility, review and independent evidence.
 
 19 December 2026 · [M18 Personalized Learning Intelligence](engineering/M18-PERSONALIZED-LEARNING.md) connects the saved plan, independent evidence and scheduled review to one next action.

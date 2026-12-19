@@ -8,7 +8,11 @@ An IELTS learner can copy a suggested correction without knowing how to solve th
 
 **Java 21 · Spring Boot 4.1.3 · Spring Cloud Gateway · PostgreSQL · Kafka · Keycloak**
 
-This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. [M17 Vocabulary and Grammar](docs/engineering/M17-LANGUAGE-STUDIO.md) adds personal cards from all four skills, recall statistics and level-based grammar practice. [M18 Personalized Learning Intelligence](docs/engineering/M18-PERSONALIZED-LEARNING.md) shows one next step for the selected session length. Active lessons come first, followed by assigned work. Without an assignment, the learner can start a diagnostic, review due words or practise a repeated grammar pattern. [M19 Diagnostic Studio](docs/engineering/M19-CONTENT-DIAGNOSTIC.md) lets authors check coverage and prepare diagnostic drafts for independent review. Learners can filter published checks and see correct, incorrect and skipped answers by skill. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md), [M13 Adaptive Journey](docs/engineering/M13-JOURNEY.md), [M14 performance testing](docs/engineering/M14-PERFORMANCE.md) and [M15 Coach evidence](docs/engineering/M15-COACH.md). [M16 practice templates](docs/engineering/M16-SKILL-BANK.md) offer 20 starting points across four topics. Saving a template creates a draft. Authors supply rights evidence, independent reviewers and matching Listening audio. [M17 Vocabulary and Grammar](docs/engineering/M17-LANGUAGE-STUDIO.md) adds personal cards from all four skills, recall statistics and level-based grammar practice.
+
+[M18 Personalized Learning Intelligence](docs/engineering/M18-PERSONALIZED-LEARNING.md) shows one next step for the selected session length. Active lessons come first, followed by assigned work. Without an assignment, the learner can start a diagnostic, review due words or practise a repeated grammar pattern. [M19 Diagnostic Studio](docs/engineering/M19-CONTENT-DIAGNOSTIC.md) lets authors check coverage and prepare diagnostic drafts for independent review. Learners can filter published checks and see correct, incorrect and skipped answers by skill.
+
+[M20 guided learning](docs/engineering/M20-GUIDED-LEARNING.md) prepares a daily plan from saved preferences and lets learners choose English or Vietnamese at first use, in navigation or in Settings. The account preference applies on the next load on other devices. AI Coach and revision prompts request explanations in that language. IELTS tasks, examples and source quotations stay in English. The paired [Admin workspace](docs/engineering/M20-GUIDED-LEARNING.md) shares the frontend navigation style while resolving operator access independently of learner onboarding. The Admin layout uses existing permissions. Learning Profile adds the Hard rating and seven days of active study time. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -28,6 +32,8 @@ This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md
 | Award mastery | Require three fresh successful tasks, the same spacing, at least 80% accuracy, a correct latest result, current evidence and no unresolved critical pattern | A skill can return to review as evidence ages |
 | Plan today | Fit eligible lessons into 5, 15, 30 or 60 minutes. Prefer baseline checks and due transfers. Prioritize repeated errors on the current track and break ties with eligible lessons left unstarted yesterday. Replan after new evidence, preferences or skips while preserving active and completed work | Learners can resume without losing work. An empty bank remains empty |
 | Separate activity from ability | Count assessed days once in the learner calendar. The streak can end yesterday. Assisted activity earns no independent mastery credit | A habit is distinct from a skill result |
+| Review vocabulary | [Hard](docs/engineering/M17-LANGUAGE-STUDIO.md) keeps the recall streak and reduces ease by 0.14. The first two Hard intervals are 1 and 3 days. Later intervals grow by 20% rounded up | Good and Easy still determine the recall percentage. Saved reviews retain their original schedule |
+| Measure active study | [Learning Profile](services/learning-profile-service/src/main/java/com/bandup/profile/learning/StudyTime.java) counts server time between matching signals up to 20 seconds apart. A new tab starts a new chain for the owner | Daily totals follow the learner’s timezone. Study time cannot earn mastery, extend an exam or change the streak |
 | Govern knowledge and spend | Separate direct uploads, owner-approved Writing practice and independently reviewed banks. Check usage policy before paid work | Upload access cannot grant grading authority or bypass a budget |
 
 These are experimental [adaptive-v1 rules](services/learning-profile-service/src/main/java/com/bandup/profile/learning/AdaptiveRules.java). They do not convert accuracy to an IELTS band. [Journey scheduling](docs/engineering/M11-JOURNEY.md) uses the profile goal, local exam date and daily time budget. The calendar is advisory. Learners initiate each new day’s plan.
@@ -157,9 +163,13 @@ All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](cont
 | `GET /admin/content/bank/templates` | `content:author` | Load editable practice templates with answer keys and suggested timings |
 | GET `/auth/csrf` | Browser session | Obtain the header name and token for a write |
 | POST `/profile/vocabulary/notes` | Learner | Save a personal card independently of reviewed Reading evidence |
+| GET `/profile/vocabulary` and `/profile/vocabulary/due` | Learner | List owned cards with optional `lastRating` from the current revision. The due list applies the existing schedule filter. |
+| POST `/profile/vocabulary/{id}/review` | Learner | Rate a due revision Again, Hard, Good or Easy with an idempotency key. The server chooses the next date |
+| POST `/profile/study-time` | Learner | Start or continue an active interval using a single-use cursor and server time |
 | GET `/profile/vocabulary/stats` | Learner | Read personal review and recall totals |
-| GET `/profile/dashboard` | Learner | Read evidence, roadmap and activity |
-| POST `/profile/plans` | Learner with command key | Generate or refresh a daily session |
+| GET `/profile/dashboard` | Learner | Read evidence, roadmap, assessed attempts and seven days of recorded study seconds where available |
+| PATCH `/profile/language` | Learner | Save `preferredLanguage` as `en` or `vi` without changing the study plan revision |
+| POST `/profile/plans` | Learner with command key | Generate or refresh a daily session. Optional `setupRevision` checks saved preferences and reuses an existing plan for that duration today |
 | PATCH `/practice/attempts/{id}/draft` | Owner | Save against the expected revision |
 | POST `/practice/attempts/{id}/submit` | Owner with command key | Freeze the attempt |
 | GET `/assessments/by-attempt/{id}` | Owner | Recover grading status |
@@ -177,7 +187,7 @@ Local Compose runs one PostgreSQL instance with separate logical databases and c
 | [Practice](services/practice-service/src/main/resources/db/migration/) · `practice_db` | Sessions, attempts, responses, media references, exams and outbox |
 | [Assessment](services/assessment-service/src/main/resources/db/migration/) · `assessment_db` | Evaluations, findings, jobs, processed events and outbox |
 | [AI Tutor](services/ai-tutor-service/src/main/resources/db/migration/) · `ai_db` | Jobs, coach threads, reservations, usage and incidents |
-| [Learning Profile](services/learning-profile-service/src/main/resources/db/migration/) · `profile_db` | Preferences, accepted evidence, skills, mistakes, plans and vocabulary reviews. Apply [V11](services/learning-profile-service/src/main/resources/db/migration/V11__language_cards.sql) before enabling personal notes |
+| [Learning Profile](services/learning-profile-service/src/main/resources/db/migration/) · `profile_db` | Preferences, accepted evidence, skills, mistakes, plans and vocabulary reviews. Apply [V11](services/learning-profile-service/src/main/resources/db/migration/V11__language_cards.sql) before enabling personal notes. Apply [V13](services/learning-profile-service/src/main/resources/db/migration/V13__hard_and_study_time.sql) for Hard, the study clock and daily totals before updating the frontend |
 
 [Bootstrap SQL](infra/postgres/) provisions empty volumes. Each domain service runs its own Flyway migrations. Existing volumes need additive provisioning, including the vector extension in Content. Preserve applied migrations and data. Never remove persistent volumes to fix an upgrade. See the [Content provisioning](docs/engineering/M3-HANDOFF.md) and [Practice and Kafka](docs/engineering/M4-HANDOFF.md) handoffs before upgrading older installations. The [seed importer](scripts/import-content-seeds.py) creates drafts pending review.
 
@@ -196,6 +206,8 @@ Open [the app](http://localhost:3000), [Keycloak](http://localhost:8081) or [Mai
 **Troubleshooting.** Free conflicting ports before starting. For login loops check `PUBLIC_ORIGIN`, `IDENTITY_ORIGIN`, `OIDC_ISSUER`, registered redirects and `SESSION_COOKIE_SECURE=false` for local HTTP only. Email verification and password reset require working Keycloak SMTP settings. An empty catalog requires eligible published material. For pending assessments check Kafka, the outbox and job status before retrying. See [local setup](docs/engineering/LOCAL-SETUP.md) and [existing-volume guidance](docs/engineering/M5-HANDOFF.md).
 
 ## 12. Testing and engineering quality
+
+For focused [guided learning](docs/engineering/M20-GUIDED-LEARNING.md) checks, run `./mvnw -B -pl services/learning-profile-service -am test` with JDK 21 and Docker. The suite checks review replay, account isolation, duplicate signals, local midnight and controlled erasure. Validate both [Profile](contracts/openapi/profile-v1.json) and [Adaptive](contracts/openapi/adaptive-v1.json) contracts with the browser tooling below.
 
 For host verification use JDK 21, Python 3, Node.js 24 with npm, Docker and a free local test stack on ports 8080 and 8081.
 
@@ -218,6 +230,8 @@ Run `python3 scripts/local-check.py --k6=diagnostic100` to test 100 synthetic le
 Run `python3 scripts/local-check.py --k6=smoke` for the [M14 performance check](docs/engineering/M14-PERFORMANCE.md). Five synthetic learners sign in through Keycloak, practise through the Gateway and revisit their progress after token expiry. CI checks latency, unexpected errors, Prometheus remote write, Grafana provisioning and delivery from submitted attempts to profile evidence. Find the local summary in `artifacts/k6/smoke.json`. Load, stress, spike and soak runs are opt-in. To compare short bursts, run the same command with `--k6=spike50`, `--k6=spike100`, `--k6=spike200` and `--k6=spike` in order. The last profile peaks at 300 learners. Each report includes Keycloak restarts and delivery counts even when a latency threshold fails. Practice checks Content availability before opening write transactions. The [100-learner comparison](docs/engineering/M14-PERFORMANCE.md#practice-connection-usage) tracks connection wait and hold times with the same five-connection pool.
 
 ## 13. Deployment
+
+Upgrade Learning Profile first. Flyway applies [V12](services/learning-profile-service/src/main/resources/db/migration/V12__preferred_language.sql) for the account language and [V13](services/learning-profile-service/src/main/resources/db/migration/V13__hard_and_study_time.sql) for Hard and active time. Update AI Tutor for localized explanations, then publish the paired frontend. Verify a language change, a due review and the seven-day dashboard with a test account. Preserve existing volumes and review history.
 
 The [manual release workflow](.github/workflows/release-staging.yml) builds, scans and publishes images to GHCR. [Staging tooling](scripts/deploy-staging.sh) uses prebuilt images, injected configuration and [Compose overlays](infra/compose.staging.yaml). [Nginx](infra/nginx.conf.example) is an edge template. DNS, TLS, SMTP, registry access, backups, restore rehearsal and monitoring require operator verification. Follow the [operations runbook](docs/engineering/M9-OPERATIONS.md) before a pilot. No live deployment is asserted.
 

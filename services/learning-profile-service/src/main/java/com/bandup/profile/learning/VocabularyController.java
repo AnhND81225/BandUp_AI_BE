@@ -140,7 +140,8 @@ class VocabularyController {
   }
 
   record Review(
-      @NotNull @PositiveOrZero Long expectedRevision, @NotNull VocabularyReviews.Rating rating) {}
+      @NotNull @PositiveOrZero Long expectedRevision,
+      @NotNull @Pattern(regexp = "AGAIN|HARD|GOOD|EASY") String rating) {}
 
   @GetMapping("/due")
   Map<String, Object> due(@AuthenticationPrincipal Jwt jwt) {
