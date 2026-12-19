@@ -2,6 +2,10 @@
 
 The learner chooses a goal, an optional exam date and daily minutes. Skipping leaves onboarding incomplete. Preparing a lesson completes preferences first. Only a successful receipt supplies the revision and duration for planning. A planning failure leaves preferences intact. The learner can retry in the same view with the original key or open Learning Journey to inspect saved work.
 
+## Writing feedback
+
+The existing evaluation response may include `feedback.findings[].suggestion` for an exact quote. AI Tutor and Assessment reject blank or unchanged replacements, control characters, unpaired surrogates and values longer than 2,000 UTF-16 code units. Absence is valid for historical feedback and providers without a replacement. The value travels in the existing feedback JSON. No migration or new command is needed. The browser can preview and undo edits locally. Only a separate correction request enters guided repair. Independent evidence, scoring and consent rules are unchanged.
+
 ## Plan command
 
 [Adaptive v1](../../contracts/openapi/adaptive-v1.json) extends POST `/api/v1/profile/plans` with optional nonnegative `setupRevision`. The profile service includes it in the command identity when present. Under the existing lock, incomplete setup, a changed revision or a different duration returns 409. A matching existing plan for this owner, local date and duration is reused. Omitting the field preserves manual planning and background refresh. Existing ownership, CSRF, evidence and publication rules apply.
