@@ -1,5 +1,17 @@
 # BandUp implementation status
 
+## 19 December 2026 · M19 Diagnostic Studio
+
+[Implementation and verification](M19-CONTENT-DIAGNOSTIC.md) on paired `m19-content-diagnostic` branches. Content reports diagnostic and transfer coverage by track and eligible skill. Authors can build manual drafts or request a private suggestion using eligible RAG evidence. Independent review remains required. Learners can filter checks and compare correct, incorrect and skipped answers. The existing M18 planner consumes assessed evidence. No new service or migration.
+
+Java 21 `./mvnw -B verify` passed 230 tests. The Python suite passed 28 tests. OpenAPI lint passed with 25 warnings. The secret boundary check passed. Frontend format, type and production build checks passed with 52 service, 7 admin and 4 legacy tests. Chrome exercised Journey and 18 routes at six widths. Diagnostic fixtures at 390 and 1440 px checked source eligibility, duplicate choices, retained input after a failed coverage refresh, draft submission, pagination and filtering.
+
+The first diagnostic100 run overlapped other checks. It completed 99 of 100 workflows with one HTTP failure and no unexpected 401s. Aggregate p95 was 361 ms and p99 was 1,042 ms. The four delivery counts agreed at 100 including warm-up, one below the expected 101. Per-route latency gates also failed.
+
+The isolated operations and speaking suite passed using temporary loopback port overrides because the default ports were occupied. Coverage included Kafka recovery, private media, role boundaries, alerts, encrypted backup and restore of six databases and controlled erasure. The browser regression suite also passed on rerun after a teardown hang.
+
+The separate `python3 scripts/local-check.py --k6=diagnostic100` rerun passed unchanged thresholds. All 100 learners completed the workflow and retained their sessions after token expiry. There were 10,994 HTTP requests, zero failures, zero unexpected 401s and no Gateway or Keycloak restarts. The 10,566 measured API calls averaged 15.2 ms with p95 43.0 ms and p99 81.2 ms. Submission to observed assessment projection took 2.17 s at p95 including polling. All 101 distinct IDs including warm-up matched across attempts, delivered events, evaluations and active evidence. The first HTTP failure was not reproduced and its cause remains unknown. These are local synthetic results with simulated providers. They do not establish live AI quality or production capacity.
+
 ## 19 December 2026 · M18 Personalized Learning Intelligence
 
 [Implementation and rollout](M18-PERSONALIZED-LEARNING.md) on paired `m18-personalized-learning` branches. Learning Profile recommends one action for the selected duration. The frontend checks plan and attempt identity and keeps independent checks separate from guided practice. No new schema, service or provider access.

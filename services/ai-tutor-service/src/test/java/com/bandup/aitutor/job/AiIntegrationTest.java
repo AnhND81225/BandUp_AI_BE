@@ -718,6 +718,29 @@ class AiIntegrationTest {
   }
 
   @Test
+  void diagnosticSuggestionsUseExistingQuotaWithTheirOwnPromptAndCannotReplayAsKnowledge() {
+    var r = knowledgeRequest(UUID.randomUUID());
+    var input =
+        new KnowledgeGenerationService.Request(
+            r.id(), r.skillId(), r.track(), r.objective(), r.sources(), true);
+    var result = knowledge.generate(input);
+    assertEquals("diagnostic-draft-v1", result.get("promptVersion"));
+    assertEquals("SIMULATED", result.get("providerMode"));
+    assertTrue(
+        s.json.valueToTree(result).path("draft").path("question").asString().contains("___"));
+    assertEquals(s.json.valueToTree(result), s.json.valueToTree(knowledge.generate(input)));
+    assertThrows(RuntimeException.class, () -> knowledge.generate(r));
+    assertEquals(
+        "diagnostic-draft-v1",
+        s.db
+            .sql(
+                "SELECT prompt_version FROM ai_call_usage WHERE logical_job_id=:id AND feature='CONTENT_GENERATION'")
+            .param("id", r.id())
+            .query(String.class)
+            .single());
+  }
+
+  @Test
   void reusableGenerationIsMeteredIdempotentStructuredDraftOnly() throws Exception {
     UUID id = UUID.randomUUID();
     var request = knowledgeRequest(id);

@@ -1,6 +1,8 @@
 package com.bandup.content.bank;
 
 import com.bandup.content.curation.PublishedCatalog;
+import com.bandup.content.knowledge.KnowledgeDrafts;
+import com.bandup.content.knowledge.KnowledgeGeneration;
 import com.bandup.content.persistence.ContentStore;
 import com.bandup.content.security.ContentPermissions;
 import jakarta.validation.Valid;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @org.springframework.stereotype.Service
 public class BankService {
+  private final KnowledgeGeneration generation;
   private final ContentStore c;
   private final PublishedCatalog catalog;
   private final JdbcClient db;
@@ -20,10 +23,12 @@ public class BankService {
 
   BankService(
       ContentStore c,
+      KnowledgeGeneration generation,
       PublishedCatalog catalog,
       JdbcClient db,
       tools.jackson.databind.ObjectMapper json) {
     this.c = c;
+    this.generation = generation;
     this.catalog = catalog;
     this.db = db;
     this.json = json;
@@ -86,7 +91,88 @@ public class BankService {
       @Valid
           @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          Grammar grammar) {}
+          Grammar grammar,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID generationId) {}
+
+  List<Map<String, Object>> evidence(UUID source, String track, String skill) {
+    return c.rows(
+        """
+        SELECT jsonb_build_object('id',k.id,'title',v.title,'section',k.section,'text',k.text)::text
+        FROM knowledge_chunk k JOIN knowledge_document_version v ON v.id=k.version_id
+        JOIN knowledge_document d ON d.id=v.document_id JOIN index_revision r ON r.id=d.active_index_id
+        JOIN source s ON s.id=d.source_id JOIN skill t ON t.id=v.skill_id
+        WHERE %s AND %s AND s.allowed_uses @> '["GENERATE"]'::jsonb AND t.objective_measurement_eligible
+          AND s.id=:source AND v.track=:track AND v.skill_id=:skill AND v.language='en' AND length(k.text)<=4000
+        ORDER BY v.id,k.ordinal LIMIT 50
+        """
+            .formatted(ContentStore.ELIGIBLE, ContentStore.RIGHTS),
+        Map.of("source", source, "track", track, "skill", skill));
+  }
+
+  @Transactional
+  Map<String, Object> proposal(Jwt actor, UUID id) {
+    return generation.proposal(actor.getSubject(), id);
+  }
+
+  List<Map<String, Object>> coverage(String track) {
+    return c.rows(
+        """
+        WITH active AS (
+          SELECT DISTINCT v.id,v.type,v.difficulty,(v.body->>'minutes')::int minutes,q->>'skillId' AS skill
+          FROM content_item i JOIN content_version v ON v.id=i.active_version_id
+          JOIN source s ON s.id=v.source_id
+          CROSS JOIN LATERAL jsonb_array_elements(v.body->'questions') q
+          WHERE v.track=:track AND v.state='PUBLISHED' AND v.type IN ('DIAGNOSTIC','TRANSFER')
+            AND v.approval_policy='INDEPENDENT_REVIEW' AND %s AND s.allowed_uses @> '["DISPLAY"]'::jsonb
+        )
+        SELECT jsonb_build_object('skillId',k.id,'label',k.label,
+          'diagnostics',count(a.id) FILTER (WHERE a.type='DIAGNOSTIC'),
+          'transfers',count(a.id) FILTER (WHERE a.type='TRANSFER'),
+          'shortest',min(a.minutes) FILTER (WHERE a.type='DIAGNOSTIC'),
+          'levels',coalesce(jsonb_agg(DISTINCT a.difficulty ORDER BY a.difficulty) FILTER (WHERE a.id IS NOT NULL),'[]'::jsonb))::text
+        FROM skill k LEFT JOIN active a ON a.skill=k.id
+        WHERE k.objective_measurement_eligible GROUP BY k.id,k.label ORDER BY k.id
+        """
+            .formatted(ContentStore.RIGHTS),
+        Map.of("track", track));
+  }
+
+  private static String normalized(String text) {
+    return text.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+  }
+
+  private void verifyDiagnostic(Jwt actor, Bank input) {
+    if (!input.type().equals("DIAGNOSTIC")) {
+      if (input.generationId() != null)
+        throw ContentStore.problem(422, "VALIDATION_FAILED", "Proposals are for diagnostics only.");
+      return;
+    }
+    c.rights(input.sourceId(), "DISPLAY");
+    if (input.generationId() != null) {
+      var suggestion = proposal(actor, input.generationId());
+      var meta = (KnowledgeDrafts.Metadata) suggestion.get("metadata");
+      if (!meta.track().equals(input.track())
+          || !meta.sourceId().equals(input.sourceId())
+          || !meta.skillId().equals(input.skillId())
+          || !meta.reviewerId().equals(input.reviewerId())
+          || input.questions().stream().noneMatch(q -> q.skillId().equals(meta.skillId()))
+          || !"OPENAI".equals(suggestion.get("mode")))
+        throw ContentStore.problem(
+            422,
+            "VALIDATION_FAILED",
+            "Use a live proposal with its original source, track, reviewer and skill.");
+    }
+    var prompts = new HashSet<String>();
+    for (var q : input.questions()) {
+      if (!prompts.add(normalized(q.prompt()))
+          || q.choices().stream().map(BankService::normalized).distinct().count()
+              != q.choices().size())
+        throw ContentStore.problem(
+            422, "VALIDATION_FAILED", "Use distinct prompts and answer choices.");
+    }
+  }
 
   @PreAuthorize(ContentPermissions.AUTHOR)
   @Transactional
@@ -103,6 +189,7 @@ public class BankService {
           c.one(
               "SELECT to_jsonb(s)::text FROM source s WHERE id=:id",
               Map.of("id", input.sourceId()));
+          verifyDiagnostic(jwt, input);
           boolean listening = "LISTENING".equals(input.type());
           if (listening != (input.listening() != null)
               || listening && (!"listening".equals(input.skillId()) || input.writingTask() != null))
@@ -149,6 +236,7 @@ public class BankService {
                   422, "VALIDATION_FAILED", "Select an eligible writing task in the same track.");
           }
           var body = new LinkedHashMap<String, Object>();
+          if (input.generationId() != null) body.put("generationId", input.generationId());
           body.put("prompt", reading ? input.reading().passage() : input.objective());
           if (reading) {
             body.put("evidence", input.reading().evidence());

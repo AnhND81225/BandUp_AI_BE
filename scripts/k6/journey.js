@@ -12,32 +12,56 @@ const cold = new Trend("warmup_latency", true);
 const assessment = new Trend("assessment_latency", true);
 const renewed = new Counter("sessions_after_ttl");
 const completed = new Counter("completed_workflows");
-const routes = [
-  "csrf",
-  "session",
-  "profile",
-  "dashboard",
-  "skills",
-  "mistakes",
-  "today",
-  "planner",
-  "reading",
-  "start",
-  "attempt",
-  "save",
-  "submit",
-  "snapshot",
-  "evaluation",
-  "savedFeedback",
-  "word",
-  "due",
-  "review",
-  "blueprints",
-  "exam",
-  "section",
-  "knowledge",
-  "history",
-];
+const diagnostic = fixture.profile === "diagnostic100";
+const routes = diagnostic
+  ? [
+      "csrf",
+      "session",
+      "profile",
+      "dashboard",
+      "skills",
+      "mistakes",
+      "today",
+      "planner",
+      "history",
+      "due",
+      "start",
+      "attempt",
+      "link",
+      "save",
+      "submit",
+      "snapshot",
+      "evaluation",
+      "savedFeedback",
+      "complete",
+      "diagnostics",
+    ]
+  : [
+      "csrf",
+      "session",
+      "profile",
+      "dashboard",
+      "skills",
+      "mistakes",
+      "today",
+      "planner",
+      "reading",
+      "start",
+      "attempt",
+      "save",
+      "submit",
+      "snapshot",
+      "evaluation",
+      "savedFeedback",
+      "word",
+      "due",
+      "review",
+      "blueprints",
+      "exam",
+      "section",
+      "knowledge",
+      "history",
+    ];
 const budgets = {};
 for (const route of routes) {
   budgets["api_latency{name:" + route + "}"] = ["p(95)<500", "p(99)<1000"];
@@ -67,7 +91,7 @@ const profiles = {
     ],
   },
 };
-const isSpike = fixture.profile.startsWith("spike");
+const isSpike = diagnostic || fixture.profile.startsWith("spike");
 export const options = {
   scenarios: { learners: isSpike ? profiles.spike : profiles[fixture.profile] },
   noCookiesReset: true,
@@ -80,10 +104,7 @@ export const options = {
     unexpected_401: ["count==0"],
     journey_failed: ["rate==0"],
     http_req_failed: ["rate<0.01"],
-    sessions_after_ttl: [
-      "count>=" +
-        (isSpike ? 10 : fixture.users),
-    ],
+    sessions_after_ttl: ["count>=" + (isSpike ? 10 : fixture.users)],
     api_latency: ["p(95)<500", "p(99)<1000"],
   },
 };
@@ -100,6 +121,10 @@ function send(name, method, url, body, codes, headers = {}) {
     responseCallback: http.expectedStatuses(...codes),
   });
   unauthorized.add(r.status === 401 ? 1 : 0);
+  if (diagnostic && !codes.includes(r.status)) {
+    // Route labels are fixed in the script. Never log request URLs or bodies.
+    console.error("M19_HTTP " + name + " " + r.status);
+  }
   ensure(codes.includes(r.status), name + " HTTP " + r.status);
   return r;
 }
@@ -190,7 +215,8 @@ export function setup() {
   warming = true;
   login(0);
   api("profile", "/profile/me");
-  for (let role = 0; role < 5; role++) workflow(role);
+  if (diagnostic) diagnosticFlow();
+  else for (let role = 0; role < 5; role++) workflow(role);
   browse();
 }
 function browse() {
@@ -215,7 +241,8 @@ export default function () {
     if (__ITER === 0) {
       login();
       api("profile", "/profile/me");
-      workflow();
+      if (diagnostic) diagnosticFlow();
+      else workflow();
       completed.add(1);
     }
     if (!subject) {
@@ -251,10 +278,51 @@ export default function () {
   sleep(5);
 }
 
-function practice(reading) {
-  const item = reading
-    ? api("reading", "/content/items?type=READING&track=Academic").items[0]
-    : fixture.writing;
+function diagnosticFlow() {
+  const before = api("dashboard", "/profile/dashboard?minutes=5");
+  ensure(before.nextAction?.kind === "DIAGNOSTIC", "Missing baseline request");
+  const plan = api("planner", "/profile/plans", { minutes: 5 });
+  const task = plan.tasks[0];
+  const bank = api(
+    "diagnostics",
+    "/content/items?type=DIAGNOSTIC&track=Academic",
+  );
+  ensure(
+    task.content.type === "DIAGNOSTIC" &&
+      bank.items.some((b) => b.versionId === task.content.versionId) &&
+      bank.items.every((b) =>
+        b.questions.every((q) => !("answer" in q) && !("explanation" in q)),
+      ),
+    "Missing or unsafe diagnostic",
+  );
+  practice(true, plan);
+  const saved = api("today", "/profile/plans/today?minutes=5");
+  api(
+    "complete",
+    "/profile/plans/" + plan.id + "/tasks/" + task.id + "/complete",
+    {
+      expectedVersion: saved.version,
+    },
+  );
+  const next = api("planner", "/profile/plans", { minutes: 15 });
+  const dashboard = api("dashboard", "/profile/dashboard?minutes=15");
+  ensure(
+    next.tasks.some(
+      (t) =>
+        t.content.type === "TRANSFER" && t.id === dashboard.nextAction?.taskId,
+    ) &&
+      dashboard.nextAction?.kind === "START" &&
+      dashboard.nextAction.planId === next.id,
+    "Missing follow-up action",
+  );
+}
+
+function practice(reading, plan) {
+  const item = plan
+    ? plan.tasks[0].content
+    : reading
+      ? api("reading", "/content/items?type=READING&track=Academic").items[0]
+      : fixture.writing;
   ensure(item && item.versionId, "Missing content");
   const session = api("start", "/practice/sessions", {
     mode: reading ? "INDEPENDENT" : "GUIDED",
@@ -265,9 +333,16 @@ function practice(reading) {
     contentId: item.id,
     contentVersionId: item.versionId,
   });
+  if (plan) {
+    api(
+      "link",
+      "/profile/plans/" + plan.id + "/tasks/" + plan.tasks[0].id + "/start",
+      { attemptId: attempt.id, expectedVersion: plan.version },
+    );
+  }
   const path = "/practice/attempts/" + attempt.id;
   const draft = reading
-    ? { answers: { q1: 0 }, assisted: false, writing: "" }
+    ? { answers: { q1: plan ? __VU % 2 : 0 }, assisted: false, writing: "" }
     : { text: "Private synthetic practice response" };
   api(
     "save",
@@ -307,9 +382,18 @@ function practice(reading) {
       [200, 404],
     );
     if (!result || result.status !== "COMPLETED") continue;
+    if (plan && result.projectionStatus !== "APPLIED") continue;
     ensure(result.attemptId === attempt.id, "Assessment ownership mismatch");
     completedAttempt = { id: result.id, attemptId: attempt.id };
     if (!warming) assessment.add(Date.now() - before);
+    if (plan) {
+      ensure(
+        result.feedback.providerMode === "DETERMINISTIC" &&
+          result.feedback.scoreEstimate == null,
+        "Invalid objective evidence",
+      );
+      return;
+    }
     if (reading) {
       const card = api("word", "/profile/vocabulary", {
         evaluationId: result.id,

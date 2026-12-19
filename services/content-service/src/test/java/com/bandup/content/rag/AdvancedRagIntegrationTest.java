@@ -586,6 +586,118 @@ class AdvancedRagIntegrationTest {
   }
 
   @Test
+  void diagnosticProposalIsPrivateAndRequiresCurrentRightsAndIndependentReview() throws Exception {
+    var d =
+        document(
+            "Plural subjects take plural verbs.",
+            "grammar.agreement",
+            "Academic",
+            "VERIFIED",
+            UUID.randomUUID());
+    String evidence =
+        base + "/bank/evidence?sourceId=" + d.source() + "&track=Academic&skill=grammar.agreement";
+    mvc.perform(get(evidence).with(author()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(d.chunk().toString()));
+    mvc.perform(get(evidence).with(learner())).andExpect(status().isForbidden());
+    mvc.perform(get(base + "/bank/coverage?track=Academic").with(author()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].diagnostics").value(0));
+    var r = new KnowledgeGeneration.Request(metadata(d), List.of(d.chunk()), true);
+    var job = post(base + "/knowledge/generations", r, author(), 202);
+    var id = job.get("id");
+    var section =
+        Map.of(
+            "section",
+            "Rule",
+            "text",
+            "Use plural verbs.",
+            "quote",
+            "plural verbs",
+            "chunkId",
+            d.chunk(),
+            "documentVersionId",
+            d.version());
+    var draft =
+        Map.of(
+            "sections",
+            List.of(section),
+            "question",
+            "They ___ trains.",
+            "choices",
+            List.of("take", "takes"),
+            "answer",
+            0,
+            "explanation",
+            "Plural subject");
+    when(http.call(eq("POST"), contains("/internal/ai/knowledge-generations"), any()))
+        .thenReturn(
+            Map.of(
+                "draft",
+                draft,
+                "model",
+                "fixture",
+                "providerMode",
+                "OPENAI",
+                "callId",
+                UUID.randomUUID(),
+                "promptVersion",
+                "diagnostic-draft-v1"));
+    assertTrue(generation.runOne());
+    String url = base + "/bank/proposals/" + id;
+    mvc.perform(get(url).with(author()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.proposal.answer").value(0));
+    mvc.perform(get(url).with(actor("other", "ROLE_CONTENT_AUTHOR", "PERM_KNOWLEDGE_AUTHOR")))
+        .andExpect(status().isNotFound());
+    mvc.perform(get(base + "/knowledge/generations").with(reviewer()))
+        .andExpect(jsonPath("$[0].provenance").doesNotExist());
+    var input = new LinkedHashMap<String, Object>();
+    input.put("type", "DIAGNOSTIC");
+    input.put("skillId", "grammar.agreement");
+    input.put("sourceId", d.source());
+    input.put("title", "Agreement");
+    input.put("track", "Academic");
+    input.put("objective", "Choose a verb");
+    input.put("difficulty", "B1");
+    input.put("minutes", 5);
+    input.put("reviewAfterDays", 30);
+    input.put("prerequisites", List.of());
+    input.put("coverageReviewRef", "Synthetic reference");
+    input.put("generationId", id);
+    input.put("reviewerId", "reviewer");
+    var q =
+        new LinkedHashMap<String, Object>(
+            Map.of(
+                "id",
+                "q1",
+                "skillId",
+                "grammar.agreement",
+                "patternKey",
+                "agreement",
+                "prompt",
+                "They ___ trains.",
+                "choices",
+                List.of("take", " TAKe "),
+                "answer",
+                0,
+                "critical",
+                false,
+                "explanation",
+                "Plural subject"));
+    input.put("questions", List.of(q));
+    post(base + "/bank", input, author(), 422);
+    q.put("choices", List.of("take", "takes"));
+    var saved = post(base + "/bank", input, author(), 200);
+    assertEquals("DRAFT", saved.get("state"));
+    db.sql("UPDATE source SET rights_status='REVOKED' WHERE id=:id")
+        .param("id", d.source())
+        .update();
+    mvc.perform(get(url).with(author())).andExpect(status().is(422));
+    post(base + "/bank", input, author(), 422);
+  }
+
+  @Test
   void generationCreatesDraftOnlyAndRejectsUnlicensedOrMalformedEvidence() throws Exception {
     var d =
         document(
