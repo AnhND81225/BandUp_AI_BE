@@ -36,11 +36,34 @@ public class UsageLedger {
       int inputBound,
       int desiredOutput,
       String kind) {
-    return reserveUnit(job, owner, feature, model, inputBound, desiredOutput, kind, 0);
+    return reserveUnit(
+        job, owner, feature, model, inputBound, desiredOutput, kind, 0, promptVersion(feature));
+  }
+
+  public Reservation reserveDiagnostic(UUID job, String model, int inputBound) {
+    return reserveUnit(
+        job,
+        "system:content",
+        "CONTENT_GENERATION",
+        model,
+        inputBound,
+        2048,
+        "TEXT",
+        0,
+        "diagnostic-draft-v1");
   }
 
   public Reservation reserveAudio(UUID job, String owner, String model, double seconds) {
-    return reserveUnit(job, owner, "SPEECH_TRANSCRIPTION", model, 0, 0, "SPEECH", seconds);
+    return reserveUnit(
+        job,
+        owner,
+        "SPEECH_TRANSCRIPTION",
+        model,
+        0,
+        0,
+        "SPEECH",
+        seconds,
+        promptVersion("SPEECH_TRANSCRIPTION"));
   }
 
   private Reservation reserveUnit(
@@ -51,7 +74,8 @@ public class UsageLedger {
       int inputBound,
       int desiredOutput,
       String kind,
-      double audioSeconds) {
+      double audioSeconds,
+      String prompt) {
     return s.tx.execute(status -> {
       s.db.sql("SELECT pg_advisory_xact_lock(51005001)").query(Object.class).single();
       String plan = owner.equals("system:content") ? "SYSTEM_INGEST" : "DEFAULT";
@@ -163,7 +187,7 @@ public class UsageLedger {
           .param("feature", feature)
           .param("model", model)
           .param("provider", provider)
-          .param("prompt", kind.equals("EMBEDDING") ? "embedding-v1" : promptVersion(feature))
+          .param("prompt", kind.equals("EMBEDDING") ? "embedding-v1" : prompt)
           .param("rate", rateId)
           .update();
       return new Reservation(id, maxOutput);

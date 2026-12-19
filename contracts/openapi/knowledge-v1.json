@@ -3259,6 +3259,10 @@
             },
             "minItems": 1,
             "maxItems": 3
+          },
+          "diagnostic": {
+            "type": "boolean",
+            "description": "When true request a private diagnostic question with an exact source-supported choice. The job creates no published content or knowledge version."
           }
         },
         "required": [

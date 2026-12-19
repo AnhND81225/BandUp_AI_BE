@@ -1,5 +1,7 @@
 """Performance tests run only on a fresh, synthetic local-check stack."""
 import json
+import re
+from collections import Counter
 import secrets
 import socket
 import subprocess
@@ -8,12 +10,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROFILES = {'smoke': 5, 'load': 50, 'stress': 300, 'soak': 50,
-            'spike50': 50, 'spike100': 100, 'spike200': 200, 'spike': 300}
+            'spike50': 50, 'spike100': 100, 'diagnostic100': 100, 'spike200': 200, 'spike': 300}
 
 
 def configure(profile, env, command, project, root):
     if profile not in PROFILES or sys.argv[1:] != ['--k6=' + profile]:
-        raise SystemExit('Use --k6=smoke|load|stress|spike50|spike100|spike200|spike|soak alone')
+        raise SystemExit('Use --k6=smoke|load|stress|spike50|spike100|diagnostic100|spike200|spike|soak alone')
     with socket.socket() as gateway, socket.socket() as identity:
         gateway.bind(('127.0.0.1', 0))
         identity.bind(('127.0.0.1', 0))
@@ -115,6 +117,8 @@ def run(profile, env, command, request, expect, compose):
 def verify_delivery(compose, users, report=None):
     # Each group submits Reading, Writing and two exam sections.
     expected = users // 5 * 4 + 4  # Include the separate warm-up learner.
+    if report is not None and report.get("profile") == "diagnostic100":
+        expected = users + 1
     observations = {}
     ids = None
     consistent = True
@@ -165,6 +169,10 @@ def execute(fixture, command, env, compose):
     except ValueError:
         raise RuntimeError(f'No k6 summary (exit {result.returncode}). Raw logs withheld.') from None
     profile = fixture['profile']
+    if profile == 'diagnostic100':
+        report['unexpectedHttp'] = dict(Counter(re.findall(
+            r'M19_HTTP ([a-zA-Z]+ [0-9]{1,3})\b', result.stderr or '')))
+    report['profile'] = profile
     report['exitCode'] = result.returncode
     report['verified'] = False
     folder = HERE.parents[1] / 'artifacts' / 'k6'

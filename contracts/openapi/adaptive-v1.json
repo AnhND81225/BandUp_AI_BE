@@ -1127,6 +1127,254 @@
           }
         ]
       }
+    },
+    "/admin/content/bank/coverage": {
+      "get": {
+        "summary": "Editor counts of active independently reviewed checks by supported skill",
+        "operationId": "diagnosticCoverage",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editor counts of active independently reviewed checks by supported skill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "skillId": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "diagnostics": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "transfers": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "shortest": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "levels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "skillId",
+                      "label",
+                      "diagnostics",
+                      "transfers",
+                      "shortest",
+                      "levels"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Author permission required"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "track",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Academic",
+                "General Training"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/admin/content/bank/evidence": {
+      "get": {
+        "summary": "Author-only eligible indexed passages for generation",
+        "operationId": "diagnosticEvidence",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Author-only eligible indexed passages for generation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "section": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "section",
+                      "text"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Author permission required"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "track",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Academic",
+                "General Training"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/content/bank/proposals/{id}": {
+      "get": {
+        "summary": "Retrieve own private suggestion after checking evidence rights",
+        "operationId": "diagnosticProposal",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve own private suggestion after checking evidence rights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "metadata": {
+                      "type": "object"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "SIMULATED",
+                        "OPENAI"
+                      ]
+                    },
+                    "proposal": {
+                      "type": "object",
+                      "properties": {
+                        "question": {
+                          "type": "string"
+                        },
+                        "choices": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "answer": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "explanation": {
+                          "type": "string"
+                        },
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "choices",
+                        "answer",
+                        "explanation",
+                        "sections"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "metadata",
+                    "mode",
+                    "proposal"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Author permission required"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2640,6 +2888,11 @@
           },
           "grammar": {
             "$ref": "#/components/schemas/GrammarLesson"
+          },
+          "generationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional original diagnostic suggestion. Requires author ownership, live output and matching source, track, skill and reviewer."
           }
         },
         "required": [

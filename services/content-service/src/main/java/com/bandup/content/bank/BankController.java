@@ -20,6 +20,31 @@ public class BankController {
     this.service = service;
   }
 
+  @GetMapping("/api/v1/admin/content/bank/coverage")
+  @PreAuthorize(ContentPermissions.EDITORS)
+  List<Map<String, Object>> coverage(
+      @RequestParam @Pattern(regexp = "Academic|General Training") String track) {
+    return service.coverage(track);
+  }
+
+  @GetMapping("/api/v1/admin/content/bank/evidence")
+  @PreAuthorize(ContentPermissions.AUTHOR)
+  org.springframework.http.ResponseEntity<List<Map<String, Object>>> evidence(
+      @RequestParam UUID sourceId, @RequestParam String track, @RequestParam String skill) {
+    return org.springframework.http.ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(service.evidence(sourceId, track, skill));
+  }
+
+  @GetMapping("/api/v1/admin/content/bank/proposals/{id}")
+  @PreAuthorize(ContentPermissions.AUTHOR)
+  org.springframework.http.ResponseEntity<Map<String, Object>> proposal(
+      @AuthenticationPrincipal Jwt actor, @PathVariable UUID id) {
+    return org.springframework.http.ResponseEntity.ok()
+        .cacheControl(org.springframework.http.CacheControl.noStore())
+        .body(service.proposal(actor, id));
+  }
+
   @PostMapping("/api/v1/admin/content/bank")
   @PreAuthorize(ContentPermissions.AUTHOR)
   @Transactional

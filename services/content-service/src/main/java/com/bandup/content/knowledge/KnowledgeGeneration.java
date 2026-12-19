@@ -19,7 +19,14 @@ import tools.jackson.databind.ObjectMapper;
 public class KnowledgeGeneration {
   public record Request(
       @NotNull @Valid KnowledgeDrafts.Metadata metadata,
-      @NotEmpty @Size(max = 3) List<@NotNull UUID> chunkIds) {}
+      @NotEmpty @Size(max = 3) List<@NotNull UUID> chunkIds,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean diagnostic) {
+    public Request(KnowledgeDrafts.Metadata metadata, List<UUID> chunkIds) {
+      this(metadata, chunkIds, null);
+    }
+  }
 
   private final ContentStore store;
   private final KnowledgeDrafts drafts;
@@ -82,7 +89,8 @@ public class KnowledgeGeneration {
   List<Map<String, Object>> list(Jwt actor) {
     return store.rows(
         """
-        SELECT (to_jsonb(j)-'request'-'lease_id')::text FROM knowledge_generation_job j
+        SELECT ((to_jsonb(j)-'request'-'lease_id'-'provenance') || CASE WHEN j.request->>'diagnostic'='true'
+          THEN jsonb_build_object('diagnostic',true) ELSE jsonb_build_object('provenance',j.provenance) END)::text FROM knowledge_generation_job j
         WHERE actor_id=:actor OR reviewer_id=:actor OR (:publisher AND state='COMPLETED') ORDER BY created_at DESC,id LIMIT 100
         """,
         Map.of("actor", actor.getSubject(), "publisher", store.publisher(actor)));
@@ -115,6 +123,15 @@ public class KnowledgeGeneration {
   }
 
   private List<Map<String, Object>> context(Request input) {
+    if (Boolean.TRUE.equals(input.diagnostic())
+        && (!"en".equals(input.metadata().language())
+            || !db.sql("SELECT objective_measurement_eligible FROM skill WHERE id=:skill")
+                .param("skill", input.metadata().skillId())
+                .query(Boolean.class)
+                .optional()
+                .orElse(false)))
+      throw ContentStore.problem(
+          422, "VALIDATION_FAILED", "Choose an eligible English diagnostic skill.");
     store.rights(input.metadata().sourceId(), "GENERATE");
     var hits = new ArrayList<Map<String, Object>>();
     if (new HashSet<>(input.chunkIds()).size() != input.chunkIds().size())
@@ -144,6 +161,22 @@ public class KnowledgeGeneration {
       hits.add(chunk);
     }
     return hits;
+  }
+
+  public Map<String, Object> proposal(String author, UUID id) {
+    var row =
+        store.one(
+            """
+            SELECT jsonb_build_object('request',request,'proposal',provenance->'draft','mode',provenance->>'providerMode')::text
+            FROM knowledge_generation_job WHERE id=:id AND actor_id=:author AND state='COMPLETED'
+            AND request->>'diagnostic'='true' AND provenance->>'promptVersion'='diagnostic-draft-v1'
+            """,
+            Map.of("id", id, "author", author));
+    var request = json.treeToValue(json.valueToTree(row.get("request")), Request.class);
+    drafts.eligible(author, request.metadata());
+    context(request);
+    return Map.of(
+        "metadata", request.metadata(), "proposal", row.get("proposal"), "mode", row.get("mode"));
   }
 
   @Scheduled(fixedDelayString = "${bandup.generation.delay-ms:2500}")
@@ -179,23 +212,18 @@ public class KnowledgeGeneration {
     try {
       var request = json.treeToValue(json.valueToTree(job.get("request")), Request.class);
       var sources = tx.execute(s -> context(request));
-      var response =
-          http.call(
-              "POST",
-              ai + "/internal/ai/knowledge-generations",
-              Map.of(
-                  "id",
-                  id,
-                  "skillId",
-                  request.metadata().skillId(),
-                  "track",
-                  request.metadata().track(),
-                  "objective",
-                  request.metadata().objective(),
-                  "sources",
-                  sources));
+      boolean diagnostic = Boolean.TRUE.equals(request.diagnostic());
+      var payload = new LinkedHashMap<String, Object>();
+      payload.put("id", id);
+      payload.put("skillId", request.metadata().skillId());
+      payload.put("track", request.metadata().track());
+      payload.put("objective", request.metadata().objective());
+      payload.put("sources", sources);
+      if (diagnostic) payload.put("diagnostic", true);
+      var response = http.call("POST", ai + "/internal/ai/knowledge-generations", payload);
       if (!Set.of("SIMULATED", "OPENAI").contains(Objects.toString(response.get("providerMode")))
-          || !"knowledge-draft-v1".equals(response.get("promptVersion"))
+          || !(diagnostic ? "diagnostic-draft-v1" : "knowledge-draft-v1")
+              .equals(response.get("promptVersion"))
           || !(response.get("model") instanceof String responseModel)
           || responseModel.isBlank()
           || responseModel.length() > 120)
@@ -250,6 +278,14 @@ public class KnowledgeGeneration {
             || !"RUNNING".equals(current.get("state"))) return;
         context(request); // rights and publication rechecked after paid IO, before immutable draft
         // creation.
+        if (diagnostic) {
+          db.sql(
+                  "UPDATE knowledge_generation_job SET state='COMPLETED',provenance=CAST(:value AS jsonb),lease_id=NULL,lease_until=NULL,version=version+1 WHERE id=:id")
+              .param("id", id)
+              .param("value", store.json(response))
+              .update();
+          return;
+        }
         var result =
             drafts.create(
                 job.get("actor_id").toString(),

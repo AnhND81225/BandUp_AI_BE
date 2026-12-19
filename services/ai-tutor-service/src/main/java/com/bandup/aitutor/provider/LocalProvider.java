@@ -82,7 +82,10 @@ public class LocalProvider implements AiProvider {
     section.quote = source.path("text").asString();
     var output = new KnowledgeOutput();
     output.sections = List.of(section);
-    output.question = "Which excerpt appears exactly in the supplied source?";
+    output.question =
+        instructions.contains("grammar gap-fill")
+            ? "Synthetic test only: complete ___."
+            : "Which excerpt appears exactly in the supplied source?";
     output.choices =
         List.of(
             section.quote,
