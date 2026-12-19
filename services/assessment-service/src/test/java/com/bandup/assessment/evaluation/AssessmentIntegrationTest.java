@@ -170,7 +170,19 @@ class AssessmentIntegrationTest {
             })
             .toList());
     result.put(
-        "findings", List.of(Map.of("id", finding, "start", 5, "end", 17, "quote", "student goes")));
+        "findings",
+        List.of(
+            Map.of(
+                "id",
+                finding,
+                "start",
+                5,
+                "end",
+                17,
+                "quote",
+                "student goes",
+                "suggestion",
+                "students go")));
     return result;
   }
 
@@ -237,6 +249,7 @@ class AssessmentIntegrationTest {
                         .authorities(new SimpleGrantedAuthority("ROLE_LEARNER"))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("COMPLETED"))
+        .andExpect(jsonPath("$.feedback.findings[0].suggestion").value("students go"))
         .andExpect(jsonPath("$.feedback.scoreEstimate").isEmpty());
     mvc.perform(
             get("/api/v1/assessments/" + id)
@@ -251,6 +264,7 @@ class AssessmentIntegrationTest {
             s.db.sql("UPDATE evaluation SET feedback='{}' WHERE id=:id").param("id", id).update());
     String event = s.db.sql("SELECT envelope::text FROM outbox_event").query(String.class).single();
     assertFalse(event.contains("student goes"));
+    assertFalse(event.contains("students go"));
     assertFalse(event.contains("Synthetic feedback"));
     var schema =
         s.json.readTree(
@@ -267,6 +281,31 @@ class AssessmentIntegrationTest {
     enqueue();
     var invalid = new HashMap<>(feedback());
     invalid.put("findings", List.of(Map.of("id", finding, "start", 0, "end", 4, "quote", "wrong")));
+    assertReviewNeeded(invalid);
+  }
+
+  @Test
+  void invalidReplacementCannotCompleteAssessmentEvenWithExactEvidence() {
+    enqueue();
+    var invalid = new HashMap<>(feedback());
+    invalid.put(
+        "findings",
+        List.of(
+            Map.of(
+                "id",
+                finding,
+                "start",
+                5,
+                "end",
+                17,
+                "quote",
+                "student goes",
+                "suggestion",
+                "students\ngo")));
+    assertReviewNeeded(invalid);
+  }
+
+  private void assertReviewNeeded(Map<String, Object> invalid) {
     when(http.get(contains("/internal/ai/jobs/")))
         .thenReturn(
             Map.of(

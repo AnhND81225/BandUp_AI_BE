@@ -148,11 +148,27 @@ class PrivacyIntegrationTest {
         "INSERT INTO vocabulary_card(owner_id,lemma,sense,language,context,evaluation_id,content_version_id) VALUES(:owner,'book','volume','en','a book',gen_random_uuid(),gen_random_uuid())";
     s.db.sql(insert).param("owner", owner).update();
     s.db
+        .sql("INSERT INTO study_clock VALUES(:owner,gen_random_uuid(),now())")
+        .param("owner", owner)
+        .update();
+    s.db
+        .sql("INSERT INTO study_time_day VALUES(:owner,current_date,10000)")
+        .param("owner", owner)
+        .update();
+    s.db
         .sql("SELECT erase_privacy_subject(:id,:owner)")
         .param("id", request)
         .param("owner", owner)
         .query(String.class)
         .single();
+    assertEquals(
+        0,
+        s.db
+            .sql(
+                "SELECT (SELECT count(*) FROM study_clock WHERE owner_id=:owner)+(SELECT count(*) FROM study_time_day WHERE owner_id=:owner)")
+            .param("owner", owner)
+            .query(Integer.class)
+            .single());
     assertEquals(
         0L,
         s.db

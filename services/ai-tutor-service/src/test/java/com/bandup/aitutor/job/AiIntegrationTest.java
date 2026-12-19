@@ -166,6 +166,7 @@ class AiIntegrationTest {
     assertTrue(result.get("scoreEstimate").isNull());
     assertEquals("SIMULATED", result.get("providerMode").asString());
     assertEquals("student goes", result.get("findings").get(0).get("quote").asString());
+    assertEquals("students go", result.get("findings").get(0).get("suggestion").asString());
     assertEquals(8, result.get("findings").get(0).get("start").asInt());
     assertEquals(
         2L,
@@ -213,6 +214,9 @@ class AiIntegrationTest {
         "skill",
         "criterion",
         "hint",
+        "emptySuggestion",
+        "sameSuggestion",
+        "longSuggestion",
         "confidence",
         "negative",
         "outOfRange"
@@ -234,6 +238,9 @@ class AiIntegrationTest {
                 case "skill" -> f.skillId = "writing.task1";
                 case "criterion" -> f.criterion = "TASK_ACHIEVEMENT";
                 case "hint" -> f.hint1 = "";
+                case "emptySuggestion" -> f.suggestion = java.util.Optional.of(" ");
+                case "sameSuggestion" -> f.suggestion = java.util.Optional.of(f.quote);
+                case "longSuggestion" -> f.suggestion = java.util.Optional.of("a".repeat(2001));
                 case "confidence" -> f.confidence = 1.1;
                 case "negative" -> f.start = -1;
                 case "outOfRange" -> f.end = Integer.MAX_VALUE;

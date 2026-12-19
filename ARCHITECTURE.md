@@ -21,7 +21,7 @@ Paths below are relative to each module's `src/main/java/com/bandup/<service>/`;
 | Module / root namespace | Feature packages | Technical packages |
 |---|---|---|
 | `gateway` / `gateway` | `auth` (sign-in/session and Admin grant endpoints) | `security`, `web`, `config` |
-| `learning-profile-service` / `profile` | `preferences` (profile/onboarding), `learning` (adaptive planning, rules, projection), `privacy` (confirmed export/delete lifecycle) | `messaging`, `persistence`, `client`, `security`, `web`, `exception`, `observability`, `config` |
+| `learning-profile-service` / `profile` | `preferences` (profile/onboarding), `learning` (adaptive planning, rules, projection, vocabulary scheduling and owner-scoped active time), `privacy` (confirmed export/delete lifecycle) | `messaging`, `persistence`, `client`, `security`, `web`, `exception`, `observability`, `config` |
 | `content-service` / `content` | `curation` and `curation.dto` (source/review/publication contracts), `bank` (reviewed task bank), `knowledge` (import, parsing, immutable drafts, controlled generation), `rag` (retrieval, indexing, evaluation, promotion/rollback) | `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability` |
 | `practice-service` / `practice` | `attempt` (sessions, attempts, submissions, guided correction and text-speaking context) | `client`, `messaging`, `security`, `web`, `exception`, `privacy`, `observability`, `config` |
 | `assessment-service` / `assessment` | `evaluation` (assessment commands, worker and projection APIs) | `messaging`, `persistence`, `client`, `security`, `web`, `exception`, `privacy`, `observability`, `config` |

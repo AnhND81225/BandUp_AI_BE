@@ -92,9 +92,21 @@ try {
   const initial = await profile(context);
   assert.equal(initial.onboardingStatus, "INCOMPLETE");
   assert.equal(initial.officialScore, null);
+  // Check the fresh account before setup creates a plan and changes nextAction.
+  phase="M12 learner coverage";
+  const dashboardResponse=await context.request.get(origin+"/api/v1/profile/dashboard");
+  assert.equal(dashboardResponse.status(),200);
+  const dashboard=await dashboardResponse.json();
+  assert.deepEqual(dashboard.coverage,[]);
+  assert.deepEqual(dashboard.nextAction,{kind:"DIAGNOSTIC",reasonCode:"BASELINE_REQUIRED"});
+  assert.deepEqual(dashboard.relatedPatterns,[]);
+  assert.equal((await context.request.get(origin+"/api/v1/profile/dashboard?minutes=7")).status(),422);
+  assert.equal(dashboard.scheduledWords,0);
+  console.log("PASS M12 fresh learner has no recorded assessments or scheduled vocabulary");
   if (ui) {
     phase = "UI onboarding skip";
     await page.waitForURL("**/#onboarding");
+    await page.getByRole("button",{name:"English",exact:true}).click();
     await page.getByRole("button", { name: "Skip setup", exact: true }).click();
     await page.waitForURL("**/#today");
     await page.reload();
@@ -102,9 +114,15 @@ try {
     assert.equal((await profile(context)).onboardingStatus, "INCOMPLETE");
     await page.getByRole("button", { name: "Continue setup", exact: true }).click();
     phase = "UI complete onboarding";
-    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next Step", exact: true }).click();
-    await page.getByRole("button", { name: "Start Diagnostic", exact: true }).click();
-    await page.waitForURL("**/#diagnostic");
+    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next Step", exact: true }).click();
+    await page.getByRole("button", { name: "Prepare my lesson", exact: true }).click();
+    await page.waitForURL("**/#today");
+    const configured = await profile(context);
+    assert.equal(configured.preferredLanguage,"en");
+    assert.equal(configured.onboardingStatus, "COMPLETED");
+    const setupPlan = await context.request.get(origin + "/api/v1/profile/plans/today?minutes=" + configured.dailyMinutes);
+    assert.equal(setupPlan.status(), 200);
+    assert.ok((await setupPlan.json()).id);
     phase = "UI Settings save";
     await page.goto(`${origin}/#settings`);
     await page.locator("#set-name").fill("Browser verified learner");
@@ -128,16 +146,6 @@ try {
     console.log("PASS route chunks load on demand and draft is saved authoritatively on server");
     console.log("PASS FE skip persists incomplete → complete onboarding → Settings save → reload");
   }
-  phase="M12 learner coverage";
-  const dashboardResponse=await context.request.get(origin+"/api/v1/profile/dashboard");
-  assert.equal(dashboardResponse.status(),200);
-  const dashboard=await dashboardResponse.json();
-  assert.deepEqual(dashboard.coverage,[]);
-  assert.deepEqual(dashboard.nextAction,{kind:"DIAGNOSTIC",reasonCode:"BASELINE_REQUIRED"});
-  assert.deepEqual(dashboard.relatedPatterns,[]);
-  assert.equal((await context.request.get(origin+"/api/v1/profile/dashboard?minutes=7")).status(),422);
-  assert.equal(dashboard.scheduledWords,0);
-  console.log("PASS M12 fresh learner has no recorded assessments or scheduled vocabulary");
   if(speakingOnly){phase="M10a recorded Speaking";await m10a({browser,page,context,origin,ui,fresh:true,admin,login,password});return;}
   phase = "published Content catalog";
   const catalogResponse=await context.request.get(`${origin}/api/v1/content/items`);
@@ -153,6 +161,23 @@ try {
   assert.equal((await profile(device)).ownerId, initial.ownerId);
   assert.equal((await profile(device)).name, (await profile(context)).name);
   if(ui){
+    phase="M20 language across sessions";
+    const preferences=await context.newPage();
+    await preferences.goto(origin+"/#settings");
+    const picker=preferences.locator(".ui-workspace-topbar select");
+    await picker.selectOption("vi");
+    await preferences.locator('html[lang="vi"]').waitFor();
+    await preferences.close();
+    await devicePage.goto(origin+"/#settings");
+    await devicePage.reload();
+    await devicePage.getByRole("heading",{name:"Hồ sơ và cài đặt",exact:true}).waitFor();
+    await devicePage.locator(".settings-page select[aria-label='Ngôn ngữ']").selectOption("en");
+    await devicePage.locator('html[lang="en"]').waitFor();
+    await page.reload();
+    await page.locator("#essay-editor").waitFor();
+    assert.equal(await page.locator("#essay-editor").inputValue(),"private first-account draft");
+    assert.equal((await profile(context)).preferredLanguage,"en");
+    console.log("PASS M20 two devices restore language and keep the same draft");
     phase="Practice two-device conflict";
     await devicePage.goto(`${origin}/#learning-hub`);
     await devicePage.getByRole("button",{name:"Start Synthetic published transport practice",exact:true}).click();
@@ -207,6 +232,7 @@ try {
     for(const speaking of [false,true]){
       phase=speaking?"M5 text speaking bridge":"M5 saved coach";
       await devicePage.goto(`${origin}/#${speaking?"speaking-studio":"ai-studio"}`);
+      if (!speaking) await devicePage.getByRole("button",{name:"Show AI Coach",exact:true}).click();
       const box=devicePage.locator(speaking?"#speaking-turn":"#coach-question");await box.fill(speaking?"I would improve buses because they serve many students.":"How can I check subject verb agreement?");
       const section=speaking?box.locator(".."):devicePage;await section.getByRole("button",{name:speaking?"Send":"Send question to AI Coach",exact:true}).click();
       for(let i=0;i<30;i++){
@@ -215,7 +241,9 @@ try {
         await new Promise(resolve=>setTimeout(resolve,1000));
       }
       await section.getByText("Synthetic tutor reply:",{exact:false}).waitFor();
-      await devicePage.reload();await devicePage.getByText("Synthetic tutor reply:",{exact:false}).first().waitFor();
+      await devicePage.reload();
+      if (!speaking) await devicePage.getByRole("button",{name:"Show AI Coach",exact:true}).click();
+      await devicePage.getByText("Synthetic tutor reply:",{exact:false}).first().waitFor();
       if(speaking)assert.equal(await devicePage.getByRole("heading",{name:"Speaking practice · text only",exact:true}).count(),1);
     }
     console.log("PASS M5 owned coach and text-only speaking restore saved turns without fabricated audio scores");
@@ -314,6 +342,7 @@ try {
     await login(context, email, newPassword + "reset");
     await page.goto(`${origin}/#onboarding`);
     await page.reload();
+    await page.getByRole("button",{name:"English",exact:true}).click();
     await page.getByRole("button", {name:"Skip setup",exact:true}).click();
     await page.waitForURL("**/#today");
     phase="Learning Hub published catalog";

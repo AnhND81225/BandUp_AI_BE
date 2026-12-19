@@ -25,6 +25,7 @@ class VocabularyReviews {
 
   enum Rating {
     AGAIN,
+    HARD,
     GOOD,
     EASY
   }
@@ -35,14 +36,18 @@ class VocabularyReviews {
       int adjustment =
           switch (rating) {
             case AGAIN -> -54;
+            case HARD -> -14;
             case GOOD -> 0;
             case EASY -> 10;
           };
       int interval =
           switch (next) {
             case 0, 1 -> 1;
-            case 2 -> 6;
-            default -> (int) Math.min(36500, ((long) days * ease + 99) / 100);
+            case 2 -> rating == Rating.HARD ? 3 : 6;
+            default ->
+                (int)
+                    Math.min(
+                        36500, ((long) days * (rating == Rating.HARD ? 120 : ease) + 99) / 100);
           };
       return new Schedule(next, Math.max(130, ease + adjustment), interval);
     }
@@ -147,6 +152,8 @@ class VocabularyReviews {
               """
               SELECT jsonb_build_object('id',id,'lemma',lemma,'sense',sense,'context',context,'language',language,
                'origin',origin,'ipa',ipa,'collocation',collocation,'topic',topic,'repetitions',repetitions,
+               'lastRating',(SELECT r.rating FROM srs_review_log r
+                   WHERE r.card_id=vocabulary_card.id AND r.revision=vocabulary_card.revision),
                'contentVersionId',content_version_id,'revision',revision,'nextReviewAt',due_at,'intervalDays',interval_days)::text
               FROM vocabulary_card WHERE owner_id=:owner AND retired_at IS NULL
               """
@@ -194,7 +201,7 @@ class VocabularyReviews {
           var next =
               new Schedule(
                       (int) card.get("repetitions"), (int) card.get("ease"), (int) card.get("days"))
-                  .rate(request.rating());
+                  .rate(Rating.valueOf(request.rating()));
           return store.one(
               """
               WITH saved AS (
@@ -203,7 +210,7 @@ class VocabularyReviews {
                 WHERE id=:id AND owner_id=:owner RETURNING *
               )
               INSERT INTO srs_review_log(card_id,revision,rating,scheduler,reviewed_at,interval_days,next_review_at)
-              SELECT id,revision,:rating,'sm2-v1',now(),interval_days,due_at FROM saved
+              SELECT id,revision,:rating,'sm2-v2',now(),interval_days,due_at FROM saved
               RETURNING jsonb_build_object('id',card_id,'revision',revision,'rating',rating,'scheduler',scheduler,
                 'nextReviewAt',next_review_at,'intervalDays',interval_days)::text
               """,
@@ -221,7 +228,7 @@ class VocabularyReviews {
                   "hours",
                   next.days() * 24,
                   "rating",
-                  request.rating().name()));
+                  request.rating()));
         });
   }
 }

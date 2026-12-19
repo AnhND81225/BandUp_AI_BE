@@ -4335,6 +4335,12 @@
                 "explanation": {
                   "type": "string"
                 },
+                "suggestion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "Optional replacement for the exact quote. Limited to 2000 UTF-16 code units. Preview only."
+                },
                 "hint1": {
                   "type": "string"
                 },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export async function m7({page,context,origin,content}) {
   await page.goto(`${origin}/#knowledge-hub`);
   await page.getByRole('heading',{name:'Knowledge Hub',exact:true}).waitFor();
-  await page.getByLabel('Find a concept',{exact:true}).fill('plural');
+  await page.getByLabel('Keyword',{exact:true}).fill('plural');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await page.getByRole('button',{name:content.m7Knowledge.title,exact:true}).click();
   await page.getByRole('heading',{name:content.m7Knowledge.title,exact:true}).waitFor();
@@ -12,9 +12,9 @@ export async function m7({page,context,origin,content}) {
   assert.ok((await reference.textContent()).includes('Plural subjects take plural verbs.'));
   assert.equal(await reference.locator('script').count(),0);
   await page.getByRole('button',{name:'Close reference',exact:true}).click();
-  await page.getByLabel('Find a concept',{exact:true}).fill('no-such-knowledge-zzzz');
+  await page.getByLabel('Keyword',{exact:true}).fill('no-such-knowledge-zzzz');
   await page.getByRole('button',{name:'Search',exact:true}).click();
-  await page.getByRole('status').filter({hasText:'No reviewed knowledge matches these filters.'}).waitFor();
+  await page.getByRole('status').filter({hasText:'No matching lessons.'}).waitFor();
   assert.equal((await context.request.get(`${origin}/api/v1/admin/content/rag`)).status(),403);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   console.log('PASS M7 live Knowledge Hub search, cited detail, empty state and denied learner RAG operations on mobile');

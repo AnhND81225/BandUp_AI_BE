@@ -964,6 +964,37 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void setupPlanRequiresCompletedCurrentPreferencesAndPreservesExistingPlan() throws Exception {
+    when(http.get(contains("/internal/content/plan-bank")))
+        .thenReturn(Map.of("items", List.of(), "skills", List.of()));
+    mvc.perform(get("/api/v1/profile/me").with(learner("alice"))).andExpect(status().isOk());
+    s.db
+        .sql("UPDATE learner_preference SET revision=5,daily_minutes=15 WHERE owner_id='alice'")
+        .update();
+    assertThrows(
+        com.bandup.profile.exception.ProfileProblem.class,
+        () -> planner.create("alice", UUID.randomUUID(), 15, 5L));
+    s.db
+        .sql("UPDATE learner_preference SET onboarding_completed_at=now() WHERE owner_id='alice'")
+        .update();
+    assertThrows(
+        com.bandup.profile.exception.ProfileProblem.class,
+        () -> planner.create("alice", UUID.randomUUID(), 15, 4L));
+    assertThrows(
+        com.bandup.profile.exception.ProfileProblem.class,
+        () -> planner.create("alice", UUID.randomUUID(), 30, 5L));
+    assertEquals(0, count("learning_plan"));
+    var key = UUID.randomUUID();
+    var plan = planner.create("alice", key, 15, 5L);
+    assertEquals(plan.get("id"), planner.create("alice", key, 15, 5L).get("id"));
+    s.db.sql("UPDATE learner_preference SET revision=6 WHERE owner_id='alice'").update();
+    var same = planner.create("alice", UUID.randomUUID(), 15, 6L);
+    assertEquals(plan.get("version"), same.get("version"));
+    assertEquals(plan.get("id"), same.get("id"));
+    assertEquals(1, count("learning_plan"));
+  }
+
+  @Test
   void readingTodaysPlanDoesNotCreatePreferences() throws Exception {
     mvc.perform(get("/api/v1/profile/plans/today?minutes=15").with(learner("new")))
         .andExpect(status().isOk())
@@ -1203,6 +1234,10 @@ class AdaptiveIntegrationTest {
         jwt()
             .jwt(j -> j.claim("azp", "ai-tutor-worker"))
             .authorities(new SimpleGrantedAuthority("PERM_LEARNER_CONTEXT"));
+    s.db
+        .sql(
+            "INSERT INTO learner_preference(owner_id, preferred_language) VALUES ('alice','vi') ON CONFLICT(owner_id) DO UPDATE SET preferred_language='vi'")
+        .update();
     mvc.perform(
             get("/internal/profile/learner-context")
                 .param("ownerId", "alice")
@@ -1212,6 +1247,7 @@ class AdaptiveIntegrationTest {
                 .with(service))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.attemptId").value(attempt.toString()))
+        .andExpect(jsonPath("$.preferredLanguage").value("vi"))
         .andExpect(jsonPath("$.projection.status").value("NO_EVIDENCE"))
         .andExpect(jsonPath("$.ownerId").doesNotExist());
     mvc.perform(
@@ -1877,7 +1913,9 @@ class AdaptiveIntegrationTest {
     mvc.perform(get(base + "/due").with(learner("bob")))
         .andExpect(jsonPath("$.items.length()").value(0));
     mvc.perform(get(base + "/due").with(learner("alice")))
-        .andExpect(jsonPath("$.items[0].revision").value(0));
+        .andExpect(jsonPath("$.items[0].revision").value(0))
+        .andExpect(jsonPath("$.items[0].lastRating").hasJsonPath())
+        .andExpect(jsonPath("$.items[0].lastRating").doesNotExist());
     UUID key = UUID.randomUUID();
     String body = s.json(Map.of("rating", "GOOD", "expectedRevision", 0));
     mvc.perform(
@@ -1897,6 +1935,9 @@ class AdaptiveIntegrationTest {
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.revision").value(1))
           .andExpect(jsonPath("$.intervalDays").value(1));
+    mvc.perform(get(base).with(learner("alice")))
+        .andExpect(jsonPath("$.items[0].lastRating").value("GOOD"));
+    mvc.perform(get(base).with(learner("bob"))).andExpect(jsonPath("$.items.length()").value(0));
     for (int revision : List.of(0, 1))
       mvc.perform(
               post(url)
@@ -1908,10 +1949,168 @@ class AdaptiveIntegrationTest {
     mvc.perform(get(base + "/due").with(learner("alice")))
         .andExpect(jsonPath("$.items.length()").value(0));
     assertEquals(1, s.db.sql("SELECT count(*) FROM srs_review_log").query(Integer.class).single());
+    s.db.sql("UPDATE vocabulary_card SET due_at=now() WHERE id=:id").param("id", id).update();
+    mvc.perform(get(base + "/due").with(learner("alice")))
+        .andExpect(jsonPath("$.items[0].lastRating").value("GOOD"));
     when(http.call(eq("POST"), endsWith("/reading-availability"), any()))
         .thenReturn(Map.of(version.toString(), false));
     mvc.perform(get(base).with(learner("alice"))).andExpect(jsonPath("$.items.length()").value(0));
     assertEquals(1, s.db.sql("SELECT count(*) FROM srs_review_log").query(Integer.class).single());
+  }
+
+  @Test
+  void hardIsARecallWithShorterIntervalAndReplayProtection() throws Exception {
+    UUID id = UUID.randomUUID();
+    s.db
+        .sql(
+            "INSERT INTO vocabulary_card(id,owner_id,lemma,sense,context,language,origin,revision,repetitions,interval_days) VALUES(:id,'alice','open','available','open now','en','READING',1,1,1)")
+        .param("id", id)
+        .update();
+    for (Object invalid : List.of(1, "hard", "UNKNOWN")) {
+      mvc.perform(
+              post("/api/v1/profile/vocabulary/" + id + "/review")
+                  .with(learner("alice"))
+                  .header("Idempotency-Key", UUID.randomUUID())
+                  .contentType("application/json")
+                  .content(s.json(Map.of("rating", invalid, "expectedRevision", 1))))
+          .andExpect(status().is4xxClientError());
+    }
+    var key = UUID.randomUUID();
+    for (int i = 0; i < 2; i++)
+      mvc.perform(
+              post("/api/v1/profile/vocabulary/" + id + "/review")
+                  .with(learner("alice"))
+                  .header("Idempotency-Key", key)
+                  .contentType("application/json")
+                  .content(s.json(Map.of("rating", "HARD", "expectedRevision", 1))))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.scheduler").value("sm2-v2"))
+          .andExpect(jsonPath("$.rating").value("HARD"))
+          .andExpect(jsonPath("$.revision").value(2))
+          .andExpect(jsonPath("$.intervalDays").value(3));
+    assertEquals(1, s.db.sql("SELECT count(*) FROM srs_review_log").query(Integer.class).single());
+    mvc.perform(get("/api/v1/profile/vocabulary/stats").with(learner("alice")))
+        .andExpect(jsonPath("$.recalled").value(0))
+        .andExpect(jsonPath("$.reviews").value(1));
+    var hard = VocabularyReviews.Rating.HARD;
+    assertEquals(
+        new VocabularyReviews.Schedule(1, 236, 1),
+        new VocabularyReviews.Schedule(0, 250, 0).rate(hard));
+    assertEquals(
+        new VocabularyReviews.Schedule(3, 130, 8),
+        new VocabularyReviews.Schedule(2, 133, 6).rate(hard));
+  }
+
+  @Test
+  void activeTimeRequiresAnOwnedFreshPulse() throws Exception {
+    String url = "/api/v1/profile/study-time";
+    var body =
+        mvc.perform(post(url).with(learner("alice")).contentType("application/json").content("{}"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String follow = s.json(Map.of("previous", s.parse(body).get("pulseId")));
+    for (String invalid : List.of("{\"seconds\":900}", "{\"previous\":\"bad\"}"))
+      mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(invalid))
+          .andExpect(status().isUnprocessableContent());
+    mvc.perform(post(url).with(learner("bob")).contentType("application/json").content(follow))
+        .andExpect(status().isConflict());
+    assertEquals(0, s.db.sql("SELECT count(*) FROM study_time_day").query(Integer.class).single());
+    s.db
+        .sql(
+            "UPDATE study_clock SET observed_at=clock_timestamp()-interval '12 seconds' WHERE owner_id='alice'")
+        .update();
+    mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(follow))
+        .andExpect(status().isOk());
+    mvc.perform(post(url).with(learner("alice")).contentType("application/json").content(follow))
+        .andExpect(status().isConflict());
+    long ms =
+        s.db
+            .sql("SELECT sum(active_ms) FROM study_time_day WHERE owner_id='alice'")
+            .query(Long.class)
+            .single();
+    assertTrue(ms >= 12000 && ms < 20000);
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.studyTime.length()").value(7));
+  }
+
+  @Test
+  void studyTimeWeekIsOrderedScopedAndIndependentOfAssessedActivity() throws Exception {
+    s.db
+        .sql(
+            "INSERT INTO learner_preference(owner_id,timezone) VALUES('alice','UTC'),('bob','UTC') ON CONFLICT(owner_id) DO UPDATE SET timezone='UTC'")
+        .update();
+    s.db
+        .sql(
+            """
+            INSERT INTO study_time_day(owner_id,study_date,active_ms) VALUES
+            ('alice',(now() AT TIME ZONE 'UTC')::date-7,999999),
+            ('alice',(now() AT TIME ZONE 'UTC')::date-6,15500),
+            ('alice',(now() AT TIME ZONE 'UTC')::date,33000),
+            ('bob',(now() AT TIME ZONE 'UTC')::date,540000)
+            """)
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.studyTime.length()").value(7))
+        .andExpect(jsonPath("$.studyTime[0].seconds").value(15))
+        .andExpect(jsonPath("$.studyTime[1].seconds").value(0))
+        .andExpect(jsonPath("$.studyTime[6].seconds").value(33))
+        .andExpect(jsonPath("$.activity.studyDays").value(0));
+    mvc.perform(get("/api/v1/profile/dashboard").with(learner("bob")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.studyTime[0].seconds").value(0))
+        .andExpect(jsonPath("$.studyTime[6].seconds").value(540));
+  }
+
+  @Test
+  void secondTabReplacesCursorAndLongSilenceAddsNothing() throws Exception {
+    String url = "/api/v1/profile/study-time";
+    var headers =
+        jwt().jwt(j -> j.subject("operator")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    mvc.perform(post(url).with(headers).contentType("application/json").content("{}"))
+        .andExpect(status().isForbidden());
+    var requests = new ArrayList<String>();
+    for (int i = 0; i < 2; i++) {
+      var body =
+          mvc.perform(
+                  post(url).with(learner("alice")).contentType("application/json").content("{}"))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      requests.add(s.json(Map.of("previous", s.parse(body).get("pulseId"))));
+    }
+    mvc.perform(
+            post(url)
+                .with(learner("alice"))
+                .contentType("application/json")
+                .content(requests.getFirst()))
+        .andExpect(status().isConflict());
+    s.db
+        .sql(
+            "UPDATE study_clock SET observed_at=clock_timestamp()-interval '2 hours' WHERE owner_id='alice'")
+        .update();
+    mvc.perform(
+            post(url)
+                .with(learner("alice"))
+                .contentType("application/json")
+                .content(requests.getLast()))
+        .andExpect(status().isOk());
+    assertEquals(0, s.db.sql("SELECT count(*) FROM study_time_day").query(Integer.class).single());
+  }
+
+  @Test
+  void timeSplitsAtLocalMidnightAndDropsLongGaps() {
+    var start = Instant.parse("2026-12-19T16:59:55Z");
+    var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+    assertEquals(
+        Map.of(LocalDate.parse("2026-12-19"), 5000L, LocalDate.parse("2026-12-20"), 10000L),
+        StudyTime.split(start, start.plusSeconds(15), zone));
+    assertTrue(StudyTime.split(start, start.plusSeconds(21), zone).isEmpty());
+    assertTrue(StudyTime.split(start, start.minusSeconds(1), zone).isEmpty());
   }
 
   @Test

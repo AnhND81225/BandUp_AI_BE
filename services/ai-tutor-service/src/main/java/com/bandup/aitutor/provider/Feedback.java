@@ -30,6 +30,7 @@ public class Feedback {
     public String explanation;
     public String hint1;
     public String hint2;
+    public Optional<String> suggestion = Optional.empty();
     public String category;
     public double confidence;
   }

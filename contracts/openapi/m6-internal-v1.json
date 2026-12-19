@@ -626,6 +626,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "preferredLanguage": {
+            "type": "string",
+            "enum": ["en", "vi"]
+          },
           "selectedSkillId": {
             "type": "string"
           },

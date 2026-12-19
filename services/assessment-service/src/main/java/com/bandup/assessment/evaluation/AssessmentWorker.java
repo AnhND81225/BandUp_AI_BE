@@ -499,6 +499,18 @@ public class AssessmentWorker {
     var ids = new HashSet<UUID>();
     for (var f : result.path("findings")) {
       int start = f.path("start").asInt(-1), end = f.path("end").asInt(-1);
+      if (f.hasNonNull("suggestion")) {
+        var suggestion = f.get("suggestion");
+        if (!suggestion.isString()
+            || suggestion.asString().isBlank()
+            || suggestion.asString().length() > 2000
+            || suggestion.asString().equals(f.path("quote").asString())
+            || suggestion
+                .asString()
+                .codePoints()
+                .anyMatch(c -> Character.isISOControl(c) || c >= 0xd800 && c <= 0xdfff))
+          throw new IllegalArgumentException("ASSESSMENT_EVIDENCE_INVALID");
+      }
       if (!ids.add(UUID.fromString(f.path("id").asString()))
           || start < 0
           || end <= start

@@ -54,6 +54,7 @@ public class LocalProvider implements AiProvider {
       f.explanation = "Synthetic agreement finding: inspect the plural subject in context.";
       f.hint1 = "Find the subject.";
       f.hint2 = "Check the plural form.";
+      f.suggestion = Optional.of("students go");
       f.category = "AGREEMENT";
       f.confidence = 0.8;
       result.findings.add(f);

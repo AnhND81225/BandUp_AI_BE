@@ -59,8 +59,8 @@ Khảo sát 50–100 người và phỏng vấn 5–10 người thuộc nhóm m�
 | Today | Adaptive daily plan, micro learning, one recommended next action | P0 |
 | Writing Studio | Writing Task 2, hints, brainstorm, active correction, revision history, rubric feedback | P0 |
 | Speaking Studio | Voice recording, transcript, follow-up, roleplay, targeted feedback | P0 |
-| Progress | Mistake DNA, skill map, evidence, gap and learning trends | P0 |
-| Knowledge Hub | Reading vocabulary and contextual flashcards (M10b), scheduled review and Grammar lessons with drills (M10e), contextual dictionary planned | P1 |
+| Progress | Mistake DNA, skill map, evidence, gap, learning trends and seven-day active study time | P0 |
+| Knowledge Hub | Reading vocabulary and contextual flashcards (M10b), scheduled review with Again, Hard, Good or Easy and Grammar lessons with drills (M10e), contextual dictionary planned | P1 |
 | Reading Studio | Independent passage questions, evidence review and curated word saves (M10b), timed and assisted modes planned | P1 |
 | Listening Studio | Segment playback, transcript, distractor drills, shadowing | P1 |
 | Learning Hub | Filtered lessons, grammar playground, sentence builder, contextual practice | P1 |
