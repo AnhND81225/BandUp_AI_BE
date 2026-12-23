@@ -1,7 +1,7 @@
 """Synthetic Content service acceptance using native Keycloak grants; no real corpus approval."""
 import secrets, uuid
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None):
+def actor_factory(request, expect, identity, admin_token):
     base=identity+'/admin/realms/bandup'
     resources=expect(200,request('GET',base+'/clients?clientId=bandup-content',token=admin_token),'lookup Content resource client')
     resource=resources[0]['id']
@@ -22,6 +22,11 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
         expect(204,request('POST',base+'/users/'+user['id']+'/role-mappings/clients/'+resource,[grant_data],admin_token),'assign Content client grant')
         issued=expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',{'grant_type':'client_credentials','client_id':name,'client_secret':secret},form=True),'issue native scoped Content token')
         return issued['access_token'],user['id']
+    return actor
+
+
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None):
+    actor=actor_factory(request, expect, identity, admin_token)
     author,author_id=actor('content-test-author','CONTENT_AUTHOR','KNOWLEDGE_AUTHOR')
     reviewer,reviewer_id=actor('content-test-reviewer','CONTENT_REVIEWER','KNOWLEDGE_REVIEWER')
     publisher,_=actor('content-test-publisher',None,'KNOWLEDGE_PUBLISHER')

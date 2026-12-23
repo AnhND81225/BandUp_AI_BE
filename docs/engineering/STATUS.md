@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## RAG verification
+
+The disposable acceptance harness checks one [Coach source](M15-COACH.md) from direct upload through saved citation and revocation. The fixture uses simulated providers and an isolated publisher. No production behavior, API, grants or migration changes. Revert the harness changes to roll back the check.
+
 ## Progress Analytics
 
 Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEARNING.md). The service suite covers default and extended windows, validation and owner isolation. Upgrade Learning Profile before the paired UI for comparisons. The UI supports the seven-day response on rollback. No new migration or change to tracking, grading or streaks is required.

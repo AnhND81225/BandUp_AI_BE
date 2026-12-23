@@ -15,7 +15,7 @@ Flyway V7 in AI Tutor registers grounded-coach-v1. The existing reservation, aud
 ## Verification and rollback
 
 - Run `./mvnw -B -pl services/ai-tutor-service verify` with Java 21 and Docker. The tests include source revocation, ownership, prompt accounting, migration compatibility and local HTTP fixtures for the OpenAI SDK.
-- Run `python3 scripts/local-check.py` for the disposable stack with simulated providers. The Coach check compares the saved citations with the job result.
+- Run `python3 scripts/local-check.py` for the disposable stack with simulated providers. The Coach check compares the saved citations with the job result. A disposable publisher uploads a single synthetic passage matching the Writing objective. The next reply must cite that exact version and quote in the job and saved thread. After revocation, a fresh thread read must hide the affected reply and citations, retain the question and preserve the earlier unrelated citation. This checks evidence handling with a deterministic provider. It does not measure relevance with real embeddings.
 - Build the frontend with Vite using `envDir: false`, then run `node tests/settings-ui.mjs --coach` with the browser harness configured.
 - For an explicitly confirmed operator test, `python3 scripts/local-paid-check.py --coach` selects a guided draft instead of submitting an assessment. This mode can incur charges. It retains the three-call budget for one document embedding, one query embedding and one structured response. It checks the reloaded reply and citations against the completed job. Enter the key only at the hidden prompt. Keep paid runs outside CI.
 
