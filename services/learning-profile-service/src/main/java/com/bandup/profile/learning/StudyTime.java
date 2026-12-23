@@ -96,17 +96,18 @@ class StudyTime {
 
   record Day(LocalDate studyDate, long seconds) {}
 
-  List<Day> week(String owner, LocalDate today) {
+  List<Day> history(String owner, LocalDate today, int days) {
     return store
         .db
         .sql(
             """
             SELECT :today::date-i AS day,coalesce(t.active_ms,0)/1000 AS seconds
-            FROM generate_series(6,0,-1) i LEFT JOIN study_time_day t
+            FROM generate_series(:offsetDays,0,-1) i LEFT JOIN study_time_day t
               ON t.owner_id=:owner AND t.study_date=:today::date-i ORDER BY day
             """)
         .param("owner", owner)
         .param("today", today)
+        .param("offsetDays", days - 1)
         .query((r, n) -> new Day(r.getObject("day", LocalDate.class), r.getLong("seconds")))
         .list();
   }

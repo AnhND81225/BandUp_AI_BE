@@ -268,7 +268,7 @@ Exam: CREATED → IN_PROGRESS → SUBMITTED/EXPIRED → GRADING → COMPLETED/PA
 |---|---|---|
 | BR-TIME-01 | Learner interaction | Only a visible focused study workspace sends activity after user input. Send every 15 seconds and pause on blur, hide, exit or 60 seconds without input. |
 | BR-TIME-02 | Interval received | Learning Profile serializes by authenticated owner. Start at zero, rotate the cursor on each accepted signal, reject stale or foreign cursors with 409. Never take client durations. Discard gaps above 20 seconds and nonpositive elapsed time. |
-| BR-TIME-03 | Progress | Split intervals at profile-local midnight. Show seven days of recorded seconds independently of planned duration, streaks, assessment evidence, grades and exam timers. Activity is a personal estimate and cannot prove attention. |
+| BR-TIME-03 | Progress | Split intervals at profile-local midnight. Return 7 (default), 30 or 60 consecutive days of the learner’s recorded seconds through local today, oldest first, with zero for missing days. Report time independently of planned duration, streaks, assessment evidence, grades and exam timers. Activity is a personal estimate and cannot prove attention. |
 | BR-TIME-04 | Data minimization | Keep one cursor and daily aggregates. Export daily totals and erase both records through the controlled owner process. No backfill from plans or attempts. |
 
 ## 12. AI quota, cost and operational rules (M5/M9)

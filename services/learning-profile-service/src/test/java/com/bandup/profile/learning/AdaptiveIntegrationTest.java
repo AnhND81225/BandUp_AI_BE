@@ -2037,6 +2037,40 @@ class AdaptiveIntegrationTest {
   }
 
   @Test
+  void dashboardHistoryIsBoundedAndOwnerScoped() throws Exception {
+    s.db
+        .sql(
+            "INSERT INTO learner_preference(owner_id,timezone) VALUES('alice','UTC'),('bob','UTC') ON CONFLICT(owner_id) DO UPDATE SET timezone='UTC'")
+        .update();
+    s.db
+        .sql(
+            """
+            INSERT INTO study_time_day(owner_id,study_date,active_ms) VALUES
+              ('alice',(now() AT TIME ZONE 'UTC')::date-60,50000),
+              ('alice',(now() AT TIME ZONE 'UTC')::date-59,12001),
+              ('alice',(now() AT TIME ZONE 'UTC')::date-29,29000),
+              ('bob',(now() AT TIME ZONE 'UTC')::date,30000)
+            """)
+        .update();
+    mvc.perform(get("/api/v1/profile/dashboard?studyDays=60").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.studyTime.length()").value(60))
+        .andExpect(jsonPath("$.studyTime[0].seconds").value(12))
+        .andExpect(jsonPath("$.studyTime[30].seconds").value(29))
+        .andExpect(jsonPath("$.studyTime[59].seconds").value(0));
+    mvc.perform(get("/api/v1/profile/dashboard?studyDays=30").with(learner("alice")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.studyTime.length()").value(30))
+        .andExpect(jsonPath("$.studyTime[0].seconds").value(29));
+    for (int days : new int[] {-1, 0, 8, 61})
+      mvc.perform(
+              get("/api/v1/profile/dashboard")
+                  .param("studyDays", Integer.toString(days))
+                  .with(learner("alice")))
+          .andExpect(status().is(422));
+  }
+
+  @Test
   void studyTimeWeekIsOrderedScopedAndIndependentOfAssessedActivity() throws Exception {
     s.db
         .sql(

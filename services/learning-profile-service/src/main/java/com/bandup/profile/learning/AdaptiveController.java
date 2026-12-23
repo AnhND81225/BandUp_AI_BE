@@ -242,8 +242,12 @@ class AdaptiveController {
       readOnly = true,
       isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
   Map<String, Object> dashboard(
-      @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "15") int minutes) {
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "15") int minutes,
+      @RequestParam(defaultValue = "7") int studyDays) {
     AdaptivePlanner.validateDuration(minutes);
+    if (!Set.of(7, 30, 60).contains(studyDays))
+      throw AdaptiveStore.error(422, "VALIDATION_FAILED", "Choose 7, 30 or 60 study days.");
     String owner = jwt.getSubject();
     var samples =
         journey.startingResults(owner).stream()
@@ -288,7 +292,7 @@ class AdaptiveController {
         .activity(owner)
         .ifPresent(activity -> {
           result.put("activity", activity);
-          result.put("studyTime", studyTime.week(owner, activity.today()));
+          result.put("studyTime", studyTime.history(owner, activity.today(), studyDays));
         });
     var coverage = journey.coverage(owner);
     result.put("coverage", coverage);
