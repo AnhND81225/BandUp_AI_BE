@@ -160,6 +160,7 @@ All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](cont
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
+| `GET /content/items` | Learner | Page through eligible published tasks by track and type. Optional `q` matches title or objective, `difficulty` matches exactly and `includeLevels=true` returns available levels. Progress comes from the learner’s own Practice history. |
 | `GET /admin/content/bank/templates` | `content:author` | Load editable practice templates with answer keys and suggested timings |
 | GET `/auth/csrf` | Browser session | Obtain the header name and token for a write |
 | POST `/profile/vocabulary/notes` | Learner | Save a personal card independently of reviewed Reading evidence |

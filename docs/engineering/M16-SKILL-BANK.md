@@ -1,5 +1,7 @@
 # M16 Four-skill practice bank
 
+Learners search current, displayable published versions using `GET /api/v1/content/items`. Optional `q` performs a literal case-insensitive substring search on title and objective before cursor pagination. It accepts up to 100 characters. Optional `difficulty` is an exact match of up to 30 characters. Blank values and control characters are rejected. `includeLevels=true` lists distinct difficulties for the same eligible track, type and skill independently of search, cursor and selected level. Omitting type retains the Writing scope. Practice owns attempt history and the frontend associates it by version. Speaking timer topics remain local.
+
 Content Service owns the [author catalogue](../../services/content-service/src/main/resources/skill-bank-drafts.json). The four topics are repair cafes and rooftop gardens for Academic, night buses and a library of things for General Training. Each topic contains five editable starting points.
 
 | Activity | Contents | Save path relative to /api/v1 |

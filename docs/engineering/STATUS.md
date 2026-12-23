@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## Practice Library
+
+The [published bank](M16-SKILL-BANK.md) supports optional title and objective search, exact difficulty and scoped level discovery. The Content Service suite covers validation, track scope and literal matching. Deploy Content before the paired UI and revert the UI first on rollback. No migration or change to grading, ownership or publication is required.
+
 ## 19 December 2026 · M20 guided learning
 
 [Paired implementation](M20-GUIDED-LEARNING.md) on `m20-guided-learning`. Three setup steps lead to a daily plan. Learning Hub, AI Studio and Knowledge Hub use shorter action labels with optional Vietnamese guidance. The profile service checks the saved setup revision and preserves an existing plan for the same day and duration. Profile migration V12 stores an optional English or Vietnamese preference. Coach and revision prompts use the saved language.

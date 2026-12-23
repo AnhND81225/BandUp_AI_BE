@@ -30,10 +30,13 @@ public class ContentController {
   Map<String, Object> catalog(
       @RequestParam(defaultValue = "20") int limit,
       @RequestParam(required = false) UUID cursor,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String difficulty,
+      @RequestParam(defaultValue = "false") boolean includeLevels,
       @RequestParam(required = false) String skill,
       @RequestParam(required = false) String type,
       @RequestParam(defaultValue = "Academic") String track) {
-    return catalog.catalog(limit, cursor, skill, type, track);
+    return catalog.catalog(limit, cursor, skill, type, track, q, difficulty, includeLevels);
   }
 
   @GetMapping(value = "/api/v1/content/items/{id}/audio", produces = "audio/wav")

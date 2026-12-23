@@ -526,6 +526,42 @@ class ContentIntegrationTest {
   }
 
   @Test
+  void libraryFiltersBeforePagingAndTreatsWildcardsAsText() throws Exception {
+    publish(source(true));
+    mvc.perform(
+            get("/api/v1/content/items")
+                .param("q", "TRANSPORT")
+                .param("difficulty", "practice")
+                .param("includeLevels", "true")
+                .with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].title").value("Test transport question"))
+        .andExpect(jsonPath("$.levels[0]").value("practice"));
+    mvc.perform(get("/api/v1/content/items").param("q", "position").with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].title").exists())
+        .andExpect(jsonPath("$.levels").doesNotExist());
+    for (String q : List.of("%", "_", "not found"))
+      mvc.perform(get("/api/v1/content/items").param("q", q).with(learner()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items").isEmpty());
+    mvc.perform(get("/api/v1/content/items").param("difficulty", "different").with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty());
+    mvc.perform(
+            get("/api/v1/content/items")
+                .param("track", "General Training")
+                .param("includeLevels", "true")
+                .with(learner()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.levels").isEmpty());
+    mvc.perform(get("/api/v1/content/items").param("q", "a".repeat(101)).with(learner()))
+        .andExpect(status().is(422));
+    mvc.perform(get("/api/v1/content/items").param("difficulty", " ").with(learner()))
+        .andExpect(status().is(422));
+  }
+
+  @Test
   void publishedPayloadIsImmutableAndNewActivationRetainsOldVersion() throws Exception {
     var row = publish(source(true));
     var id = UUID.fromString(row.get("versionId").toString());
