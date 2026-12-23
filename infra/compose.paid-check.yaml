@@ -1,5 +1,9 @@
 # Explicit owner-run synthetic paid smoke only. No provider key is stored in this file.
 services:
+  gateway:
+    ports: !override ["127.0.0.1:${CHECK_GATEWAY_PORT:?Missing test gateway port}:8080"]
+  keycloak:
+    ports: !override ["127.0.0.1:${CHECK_IDENTITY_PORT:?Missing test identity port}:8080"]
   ai-tutor-service:
     environment:
       SPRING_PROFILES_ACTIVE: local-paid-check

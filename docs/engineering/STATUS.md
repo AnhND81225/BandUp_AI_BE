@@ -70,6 +70,8 @@ An isolated Chrome run verified draft persistence, learner denial and four-secti
 
 ## 18 December 2026 · M15 Coach and RAG
 
+The [operator check](M15-COACH.md) now compares one synthetic Writing correction and its cited version with a fixed reference. Offline Python discovery passed 32 tests. The isolated Compose configuration was checked with a placeholder key. Live provider confirmation remains pending. This changes test tooling only and requires no migration.
+
 [Implementation and operator check](M15-COACH.md) on paired m15-ai-coach branches. Java 21 AI Tutor verify passed 55 tests, including migration compatibility and revoked-source exclusion from provider history. Python discovery passed 28 tests. Secret boundary and whitespace checks passed. The frontend passed TypeScript, formatting, 48 API tests, a Vite build with envDir disabled, Coach browser fixtures and the 18-route Chrome suite at six widths.
 
 The isolated acceptance run used the freshly built images and temporary host ports 28980 and 28981 because default ports were occupied. Simulated Coach citations matched the saved thread and provider mode. Database restart recovery passed. Paid OpenAI access, human quality evaluation, deployment and hosted CI remain unverified.
