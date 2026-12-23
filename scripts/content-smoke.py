@@ -1,7 +1,7 @@
 """Synthetic Content service acceptance using native Keycloak grants; no real corpus approval."""
 import secrets, uuid
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None):
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None):
     base=identity+'/admin/realms/bandup'
     resources=expect(200,request('GET',base+'/clients?clientId=bandup-content',token=admin_token),'lookup Content resource client')
     resource=resources[0]['id']
@@ -57,7 +57,8 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
     print('PASS candidate corpus imports 20 unreviewed drafts without publication',flush=True)
     spec=importlib.util.spec_from_file_location('m5_prepare',__file__.replace('content-smoke.py','m5-smoke.py'))
     m5=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5)
-    m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota)
+    version=m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota,coach_source=coach_source)
+    if coach_source: item["coachVersionId"]=version
     if m5_quota is None:
         spec=importlib.util.spec_from_file_location('m6_prepare',__file__.replace('content-smoke.py','m6-smoke.py'))
         m6=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6)

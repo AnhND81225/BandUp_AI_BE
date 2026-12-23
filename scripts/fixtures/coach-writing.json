@@ -1,0 +1,9 @@
+{
+  "id": "academic-writing-task2-transport-agreement",
+  "provenance": "Original synthetic IELTS-style exercise. No official IELTS or examiner rating.",
+  "draft": "A fictional town should improve its buses. Many student goes to university by bus, and reliable public transport can reduce delays. Better routes may help residents reach jobs. Widening roads could help some journeys, but it may require space that the town needs for other purposes. I would compare costs and improve the busiest bus routes first.",
+  "source": "Many requires a plural count noun. In the present simple, plural subjects take the base form of the verb. For example, many commuters travel by bus.",
+  "question": "Correct the noun and verb agreement in 'Many student goes to university by bus'. Start your reply with just the corrected sentence ending in a period. Then explain the agreement using the source.",
+  "answer": "Many students go to university by bus.",
+  "nearMisses": ["Many student go to university by bus.", "Many students goes to university by bus.", "Many student goes to university by bus."]
+}
