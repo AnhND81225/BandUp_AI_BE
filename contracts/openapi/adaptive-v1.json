@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BandUp M6 Adaptive Learning API",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "description": "Experimental adaptive-v1 approved04/12/2026. Owned projections, deterministic reviewed-bank plans and evidence-controlled completion. Server rejects manual resolve/mastery without independent evidence. No IELTS conversion or live-provider claim."
   },
   "servers": [
@@ -144,6 +144,12 @@
           }
         ],
         "parameters": [
+          {
+            "name": "studyDays",
+            "in": "query",
+            "description": "Number of local calendar days of recorded study time ending today.",
+            "schema": {"type": "integer", "enum": [7, 30, 60], "default": 7}
+          },
           {
             "name": "minutes",
             "schema": {
@@ -2312,9 +2318,12 @@
           },
           "studyTime": {
             "type": "array",
-            "description": "Seven consecutive local days through activity.today, oldest first. Zero means no recorded whole seconds. Omitted when the learner calendar is unavailable.",
-            "minItems": 7,
-            "maxItems": 7,
+            "description": "The requested consecutive local days through activity.today, oldest first. Zero means no recorded whole seconds. Omitted when the learner calendar is unavailable.",
+            "oneOf": [
+              {"minItems": 7, "maxItems": 7},
+              {"minItems": 30, "maxItems": 30},
+              {"minItems": 60, "maxItems": 60}
+            ],
             "items": {
               "type": "object",
               "required": ["studyDate", "seconds"],

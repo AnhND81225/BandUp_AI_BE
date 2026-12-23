@@ -12,7 +12,7 @@ This checkout includes [M12 connected learning](docs/engineering/M12-LEARNING.md
 
 [M18 Personalized Learning Intelligence](docs/engineering/M18-PERSONALIZED-LEARNING.md) shows one next step for the selected session length. Active lessons come first, followed by assigned work. Without an assignment, the learner can start a diagnostic, review due words or practise a repeated grammar pattern. [M19 Diagnostic Studio](docs/engineering/M19-CONTENT-DIAGNOSTIC.md) lets authors check coverage and prepare diagnostic drafts for independent review. Learners can filter published checks and see correct, incorrect and skipped answers by skill.
 
-[M20 guided learning](docs/engineering/M20-GUIDED-LEARNING.md) prepares a daily plan from saved preferences and lets learners choose English or Vietnamese at first use, in navigation or in Settings. The account preference applies on the next load on other devices. AI Coach and revision prompts request explanations in that language. IELTS tasks, examples and source quotations stay in English. The paired [Admin workspace](docs/engineering/M20-GUIDED-LEARNING.md) shares the frontend navigation style while resolving operator access independently of learner onboarding. The Admin layout uses existing permissions. Learning Profile adds the Hard rating and seven days of active study time. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
+[M20 guided learning](docs/engineering/M20-GUIDED-LEARNING.md) prepares a daily plan from saved preferences and lets learners choose English or Vietnamese at first use, in navigation or in Settings. The account preference applies on the next load on other devices. AI Coach and revision prompts request explanations in that language. IELTS tasks, examples and source quotations stay in English. The paired [Admin workspace](docs/engineering/M20-GUIDED-LEARNING.md) shares the frontend navigation style while resolving operator access independently of learner onboarding. The Admin layout uses existing permissions. Learning Profile adds the Hard rating and up to 60 local days of recorded active study time. Status describes code in this revision. Release evidence is tracked [separately](docs/engineering/STATUS.md).
 
 | Status | Meaning | Scope |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ All examples use the Gateway prefix `/api/v1`. Use the [OpenAPI JSON files](cont
 | POST `/profile/vocabulary/{id}/review` | Learner | Rate a due revision Again, Hard, Good or Easy with an idempotency key. The server chooses the next date |
 | POST `/profile/study-time` | Learner | Start or continue an active interval using a single-use cursor and server time |
 | GET `/profile/vocabulary/stats` | Learner | Read personal review and recall totals |
-| GET `/profile/dashboard` | Learner | Read evidence, roadmap, assessed attempts and seven days of recorded study seconds where available |
+| GET `/profile/dashboard` | Learner | Read evidence, roadmap, assessed attempts and recorded study seconds where available. Optional `studyDays` accepts 7 (default), 30 or 60 local days through today |
 | PATCH `/profile/language` | Learner | Save `preferredLanguage` as `en` or `vi` without changing the study plan revision |
 | POST `/profile/plans` | Learner with command key | Generate or refresh a daily session. Optional `setupRevision` checks saved preferences and reuses an existing plan for that duration today |
 | PATCH `/practice/attempts/{id}/draft` | Owner | Save against the expected revision |
@@ -232,7 +232,7 @@ Run `python3 scripts/local-check.py --k6=smoke` for the [M14 performance check](
 
 ## 13. Deployment
 
-Upgrade Learning Profile first. Flyway applies [V12](services/learning-profile-service/src/main/resources/db/migration/V12__preferred_language.sql) for the account language and [V13](services/learning-profile-service/src/main/resources/db/migration/V13__hard_and_study_time.sql) for Hard and active time. Update AI Tutor for localized explanations, then publish the paired frontend. Verify a language change, a due review and the seven-day dashboard with a test account. Preserve existing volumes and review history.
+Upgrade Learning Profile first. Flyway applies [V12](services/learning-profile-service/src/main/resources/db/migration/V12__preferred_language.sql) for the account language and [V13](services/learning-profile-service/src/main/resources/db/migration/V13__hard_and_study_time.sql) for Hard and active time. Update AI Tutor for localized explanations, then publish the paired frontend. Verify a language change, a due review and the default dashboard and both Progress ranges with a test account. Preserve existing volumes and review history.
 
 The [manual release workflow](.github/workflows/release-staging.yml) builds, scans and publishes images to GHCR. [Staging tooling](scripts/deploy-staging.sh) uses prebuilt images, injected configuration and [Compose overlays](infra/compose.staging.yaml). [Nginx](infra/nginx.conf.example) is an edge template. DNS, TLS, SMTP, registry access, backups, restore rehearsal and monitoring require operator verification. Follow the [operations runbook](docs/engineering/M9-OPERATIONS.md) before a pilot. No live deployment is asserted.
 

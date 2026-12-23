@@ -1,5 +1,9 @@
 # BandUp implementation status
 
+## Progress Analytics
+
+Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEARNING.md). The service suite covers default and extended windows, validation and owner isolation. Upgrade Learning Profile before the paired UI for comparisons. The UI supports the seven-day response on rollback. No new migration or change to tracking, grading or streaks is required.
+
 ## Practice Library
 
 The [published bank](M16-SKILL-BANK.md) supports optional title and objective search, exact difficulty and scoped level discovery. The Content Service suite covers validation, track scope and literal matching. Deploy Content before the paired UI and revert the UI first on rollback. No migration or change to grading, ownership or publication is required.
