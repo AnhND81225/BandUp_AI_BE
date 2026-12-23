@@ -22,7 +22,17 @@ public class PublishedCatalog {
     return store.rows("SELECT to_jsonb(t)::text FROM skill t ORDER BY id", Map.of());
   }
 
-  Map<String, Object> catalog(int limit, UUID cursor, String skill, String type, String track) {
+  Map<String, Object> catalog(
+      int limit,
+      UUID cursor,
+      String skill,
+      String type,
+      String track,
+      String q,
+      String difficulty,
+      boolean includeLevels) {
+    if (invalidFilter(q, 100) || invalidFilter(difficulty, 30))
+      throw problem(422, "VALIDATION_FAILED", "Check the search and difficulty filters.");
     if (limit < 1
         || limit > 50
         || !Set.of("Academic", "General Training").contains(track)
@@ -40,10 +50,6 @@ public class PublishedCatalog {
     params.put("limit", limit + 1);
     params.put("track", track);
     String filters = type == null ? " AND v.type IN ('WRITING_TASK_1','WRITING_TASK_2')" : "";
-    if (cursor != null) {
-      filters += " AND v.id>:cursor";
-      params.put("cursor", cursor);
-    }
     if (skill != null) {
       filters += " AND v.skill_id=:skill";
       params.put("skill", skill);
@@ -51,6 +57,38 @@ public class PublishedCatalog {
     if (type != null) {
       filters += " AND v.type=:type";
       params.put("type", type);
+    }
+    List<String> levels = null;
+    if (includeLevels) {
+      String scope =
+          " FROM content_item i JOIN content_version v ON v.id=i.active_version_id JOIN source s ON s.id=v.source_id WHERE "
+              + publicWhere()
+              + " AND v.track=:track"
+              + filters;
+      levels =
+          store
+              .rows(
+                  "SELECT DISTINCT jsonb_build_object('level',v.difficulty)::text AS level"
+                      + scope
+                      + " ORDER BY level",
+                  params)
+              .stream()
+              .map(row -> (String) row.get("level"))
+              .filter(Objects::nonNull)
+              .toList();
+    }
+    if (q != null) {
+      filters +=
+          " AND (strpos(lower(v.title),lower(:query))>0 OR strpos(lower(v.objective),lower(:query))>0)";
+      params.put("query", q.strip());
+    }
+    if (difficulty != null) {
+      filters += " AND v.difficulty=:difficulty";
+      params.put("difficulty", difficulty);
+    }
+    if (cursor != null) {
+      filters += " AND v.id>:cursor";
+      params.put("cursor", cursor);
     }
     var found =
         store.rows(
@@ -66,8 +104,16 @@ public class PublishedCatalog {
     var items = found.subList(0, Math.min(limit, found.size()));
     var result = new LinkedHashMap<String, Object>();
     result.put("items", items);
+    if (levels != null) result.put("levels", levels);
     result.put("nextCursor", more ? items.getLast().get("versionId") : null);
     return result;
+  }
+
+  private static boolean invalidFilter(String text, int max) {
+    return text != null
+        && (text.isBlank()
+            || text.length() > max
+            || text.codePoints().anyMatch(Character::isISOControl));
   }
 
   public Map<String, Object> item(UUID id, UUID versionId) {
