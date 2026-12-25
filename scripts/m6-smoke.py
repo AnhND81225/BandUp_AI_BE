@@ -1,4 +1,5 @@
 """Synthetic M6 bank fixtures. Called only inside the disposable acceptance harness."""
+import base64
 import uuid
 
 def prepare(command, author, reviewer, publisher, source, reviewer_id, writing):
@@ -19,7 +20,7 @@ def prepare(command, author, reviewer, publisher, source, reviewer_id, writing):
         banks.append(dict(item,type=kind,minutes=minutes))
     return banks
 
-def run(request,expect,compose,gateway,learner,other,writing_attempt):
+def run(request,expect,compose,gateway,learner,other,writing_attempt,publisher):
     import time
     def get(path,token=learner):return expect(200,request('GET',gateway+'/api/v1'+path,token=token),'M6 owned '+path.split('?')[0])
     def command(path,body,key=None,method='POST',status=200):return expect(status,request(method,gateway+'/api/v1'+path,body,learner,extra_headers={'Idempotency-Key':str(key or uuid.uuid4())}),'M6 '+path.rsplit('/',1)[-1])
@@ -44,6 +45,40 @@ def run(request,expect,compose,gateway,learner,other,writing_attempt):
     assert saved['citations']==reply['result']['citations'] and saved['citations']
     assert saved['providerMode']=='SIMULATED' and reply['result']['promptVersion']=='grounded-coach-v1'
     print('PASS M15 saved Coach citations and provider provenance',flush=True)
+    # Match the synthetic writing objective so the deterministic provider cites this version.
+    def publish(path, body, status=200):
+        return expect(status, request('POST', gateway+'/api/v1/admin/content/knowledge/'+path,
+            body, publisher, extra_headers={'Idempotency-Key': str(uuid.uuid4())}), 'Coach source '+path.split('/')[-1])
+
+    rule = 'Support a position with reasons. Give a specific example for each reason.'
+    upload = publish('uploads', {'fileName':'coach-position.txt', 'format':'txt',
+        'base64':base64.b64encode(rule.encode()).decode()}, 202)
+
+    def indexed():
+        rows = get('/admin/content/knowledge/uploads', publisher)
+        row = next(r for r in rows if r['id'] == upload['id'])
+        assert row['state'] in ('PROCESSING', 'AVAILABLE'), 'Coach upload could not be indexed'
+        return row if row['state'] == 'AVAILABLE' else None
+
+    ready = wait(indexed, 'automatic Coach document indexing')
+    assert ready['versionId'] == upload['versionId'] and ready['indexedChunks'] == ready['chunkCount'] == 1
+    question = 'How can I support a position with reasons?'
+    path = '/ai/coach/threads/'+thread['id']
+    job = command(path+'/messages', {'text':question}, status=202)
+    answer = wait(coached, 'Coach citation for the direct upload')['result']
+    assert answer['providerMode'] == 'SIMULATED'
+    citation = next(c for c in answer['citations'] if c['documentVersionId'] == ready['versionId'])
+    assert citation['chunkId'] and citation['quote'] == rule
+    before = get(path)['messages']
+    assert before[-1]['jobId'] == job['id'] and before[-1]['citations'] == answer['citations']
+    assert before[-1]['groundingStatus'] == 'GROUNDED' and before[-2]['text'] == question
+    publish('sources/'+ready['sourceId']+'/revoke', {'expectedVersion':ready['sourceVersion'],
+        'reason':'Revoke disposable Coach fixture after saving its citation'})
+    after = get(path)['messages']
+    assert after[-1]['jobId'] == job['id'] and after[-1]['groundingStatus'] == 'UNAVAILABLE'
+    assert 'citations' not in after[-1] and after[-1]['text'] != before[-1]['text']
+    assert after[-2]['text'] == question and after[-3]['citations'] == saved['citations']
+    print('PASS same upload version and quote in Coach job and saved thread, revoked reply hidden, earlier source retained', flush=True)
     plans={}
     for minutes in [5,15,30,60]:
         p=command('/profile/plans',{'minutes':minutes});plans[minutes]=p

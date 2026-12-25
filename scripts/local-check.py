@@ -261,7 +261,10 @@ def smoke():
     m5_smoke.run(fixture_request,expect,compose,identity,gateway,token,learner,other,practice_attempt)
     spec=importlib.util.spec_from_file_location('m6_smoke',ROOT/'scripts/m6-smoke.py')
     m6_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m6_smoke)
-    m6_plan=m6_smoke.run(fixture_request,expect,compose,gateway,learner,other,practice_attempt)
+    # Issue a fresh disposable publisher after the browser checks and token-lifetime drill.
+    publisher, _ = content_smoke.actor_factory(fixture_request, expect, identity, token)(
+        'coach-source-publisher', None, 'KNOWLEDGE_PUBLISHER')
+    m6_plan=m6_smoke.run(fixture_request,expect,compose,gateway,learner,other,practice_attempt,publisher)
     spec=importlib.util.spec_from_file_location('m8_smoke',ROOT/'scripts/m8-smoke.py')
     m8_smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(m8_smoke)
     m8_smoke.run(fixture_request,expect,gateway,learner,other,practice_attempt,published_content,m6_plan)
