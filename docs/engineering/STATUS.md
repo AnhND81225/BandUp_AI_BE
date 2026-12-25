@@ -94,7 +94,7 @@ An earlier cold run exceeded 500 ms at p95 for session creation, exam start and 
 
 ## 17 December 2026 · Keycloak form alignment
 
-The native BandUp theme aligns login and registration fields, password visibility control and account links. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, password visibility and PKCE sign-in. No change to authentication policy or realm configuration.
+The native BandUp theme uses the study palette and local brand assets for sign-in, registration and password recovery. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, primary button colors, password visibility and PKCE sign-in. It captures invalid credentials at 390 px and password recovery at 320 and 1440 px without sending email. No change to authentication policy or realm configuration.
 
 ## 17 December 2026 · M13 Adaptive Journey
 

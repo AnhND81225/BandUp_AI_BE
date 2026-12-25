@@ -138,7 +138,7 @@ sequenceDiagram
 
 ## 7. Security architecture
 
-- [Gateway security](gateway/src/main/java/com/bandup/gateway/security/) uses Keycloak authorization code with PKCE, a Redis-backed session, server-side token refresh and token relay. The [BandUp theme](infra/keycloak/themes/bandup/login/resources/css/bandup.css) styles native Keycloak sign-in and registration across desktop and mobile. The browser uses a session cookie and CSRF header. Logout and invalidation end local session access.
+- [Gateway security](gateway/src/main/java/com/bandup/gateway/security/) uses Keycloak authorization code with PKCE, a Redis-backed session, server-side token refresh and token relay. The [BandUp theme](infra/keycloak/themes/bandup/login/resources/css/bandup.css) styles native Keycloak sign-in, registration and password recovery. It serves the study wordmark icon, reading illustration and Plus Jakarta Sans locally. Narrow screens omit the illustration. Run `python3 scripts/check-identity-native.py` with Docker and the browser fixture installed for isolated screenshots in `artifacts/identity/`. The browser uses a session cookie and CSRF header. Logout and invalidation end local session access.
 - Services validate JWT signature, issuer, audience and expiry, then apply scopes, application grants and owner checks. Internal service access and learner access are separate. A legacy realm admin role alone does not grant the composite [application administrator](docs/engineering/SOLO-ADMIN-HANDOFF.md) permissions.
 - Keep provider and database credentials in private runtime configuration. Use secure cookies and HTTPS outside local HTTP. Keep service ports, storage and management endpoints private.
 
