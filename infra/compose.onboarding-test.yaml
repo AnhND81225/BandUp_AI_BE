@@ -1,0 +1,6 @@
+# Only the disposable Playwright stack uses these dynamically allocated loopback ports.
+services:
+  gateway:
+    ports: !override ["127.0.0.1:${CHECK_GATEWAY_PORT:?Test gateway port required}:8080"]
+  keycloak:
+    ports: !override ["127.0.0.1:${CHECK_IDENTITY_PORT:?Test identity port required}:8080"]

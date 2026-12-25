@@ -188,7 +188,20 @@
   font-size: 14px;
 }
 #kc-registration a { font-weight: 600; }
-.login-pf .alert { border-radius: 12px; }
+#kc-content-wrapper .pf-c-alert {
+  margin-bottom: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#kc-content-wrapper .pf-c-alert.pf-m-warning {
+  background: #eef4ff;
+  color: var(--ink);
+}
+#kc-content-wrapper .pf-m-warning .pf-c-alert__icon { color: var(--accent); }
+#kc-content-wrapper .instruction { color: var(--muted); overflow-wrap: anywhere; }
 .login-pf .kc-feedback-text { overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .login-pf-page {

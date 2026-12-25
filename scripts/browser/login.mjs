@@ -1,3 +1,4 @@
+import { createOnboarding } from "./onboarding.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { m7, m7Import } from "./m7.mjs";
@@ -8,7 +9,7 @@ import { m10a } from "./m10a.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly } = JSON.parse((await lines.next()).value);
+const { origin, username, password, ui, onboarding, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly } = JSON.parse((await lines.next()).value);
 const browser = await chromium.launch({ headless: true, ...(speaking?{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}:{}), ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
 let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
@@ -75,9 +76,87 @@ async function logout(context, page, throughUi = false) {
   await page.goto(response.headers().location);
   assert.equal((await (await context.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false, "Logout left BFF session authenticated");
 }
-async function run() {
 let phase = "initial login";
+const {capture, firstLesson, returningLearner} = createOnboarding({origin, profile, enabled:onboarding, step: name => phase = name});
+async function registerLearner() {
+  phase = "hosted registration";
+  const registration = await browser.newContext();
+  const registerPage = await registration.newPage();
+  const email = `registered-${Date.now()}@example.invalid`;
+  const newPassword = password + "registered";
+  const count = await messageCount();
+  if (onboarding) {
+    await registerPage.goto(origin);
+    const entry = registerPage.getByRole("button", {name:/^(Log in|Đăng nhập)$/}).first();
+    await entry.waitFor();
+    await capture(registerPage, "01-landing");
+    await entry.click();
+    const create = registerPage.getByRole("button", {name:/New here|Chưa có tài khoản/});
+    await create.waitFor();
+    await capture(registerPage, "02-account");
+    await create.click();
+  } else {
+    await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
+    await registerPage.getByRole("link", { name: "Register", exact: true }).click();
+  }
+  phase = "registration email";
+  await registerPage.locator("#email").waitFor();
+  await capture(registerPage, "03-register");
+  await registerPage.locator("#email").fill(email);
+  for (const [field, value] of [["firstName", "Registered"], ["lastName", "Learner"]]) {
+    const input = registerPage.locator(`[name="${field}"]`);
+    if (await input.count()) await input.fill(value);
+  }
+  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
+  await registerPage.getByText(/verify your email|email verification/i).first().waitFor();
+  assert.equal((await (await registration.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false);
+  await capture(registerPage, "04-verify");
+  phase = "email verification";
+  await registerPage.goto(await actionLink(email, count));
+  // Keycloak 26.8 verifies the email before collecting a new account's password.
+  phase = "registration password after verified email";
+  await registerPage.locator("#password-new").waitFor();
+  await capture(registerPage, "05-password");
+  await registerPage.locator("#password-new").fill(newPassword);
+  await registerPage.locator("#password-confirm").fill(newPassword);
+  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
+  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
+  const registered = await profile(registration);
+  const users = await admin(`/users?email=${encodeURIComponent(email)}&exact=true`);
+  assert.equal(users.length, 1);
+  assert.equal(users[0].emailVerified, true);
+  const roles = await admin(`/users/${users[0].id}/role-mappings/realm/composite`);
+  assert.deepEqual(roles.filter(r => ["LEARNER", "ADMIN", "CONTENT_AUTHOR", "CONTENT_REVIEWER"].includes(r.name)).map(r => r.name), ["LEARNER"]);
+  assert.equal(registered.name, ""); assert.equal(registered.onboardingStatus, "INCOMPLETE");
+  if (onboarding) await firstLesson(registerPage, registration, registered);
+  await logout(registration, registerPage, onboarding);
+  phase = "password reset";
+  const resetCount = await messageCount();
+  await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
+  await registerPage.locator("#username").waitFor();
+  await capture(registerPage,"12-login");
+  await registerPage.getByRole("link", { name: /forgot password/i }).click();
+  await registerPage.locator("#username").waitFor();
+  await capture(registerPage,"13-recovery");
+  await registerPage.locator("#username").fill(email);
+  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
+  await registerPage.goto(await actionLink(email, resetCount));
+  await registerPage.locator("#password-new").fill(newPassword + "reset");
+  await registerPage.locator("#password-confirm").fill(newPassword + "reset");
+  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
+  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
+  const resetDevice = await browser.newContext();
+  const resetPage = await login(resetDevice, email, newPassword + "reset");
+  assert.equal((await profile(resetDevice)).ownerId, registered.ownerId);
+  return {email,newPassword,resetDevice,resetPage,users,registered};
+}
+async function run() {
 try {
+  if (onboarding) {
+    const {resetDevice,resetPage,users,registered} = await registerLearner();
+    await returningLearner(resetPage, resetDevice, registered, admin, users[0].id);
+    return;
+  }
   const context = await browser.newContext();
   const loadedScripts=new Set();
   context.on("response",response=>{
@@ -290,53 +369,7 @@ try {
   await login(fresh, username, password + "changed");
   console.log("PASS hosted password change, independent device sessions and CSRF/IdP logout");
 
-  phase = "hosted registration";
-  const registration = await browser.newContext();
-  const registerPage = await registration.newPage();
-  const email = `registered-${Date.now()}@example.invalid`;
-  const newPassword = password + "registered";
-  const count = await messageCount();
-  await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
-  await registerPage.getByRole("link", { name: "Register", exact: true }).click();
-  phase = "registration email";
-  await registerPage.locator("#email").fill(email);
-  for (const [field, value] of [["firstName", "Registered"], ["lastName", "Learner"]]) {
-    const input = registerPage.locator(`[name="${field}"]`);
-    if (await input.count()) await input.fill(value);
-  }
-  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
-  await registerPage.getByText(/verify your email|email verification/i).first().waitFor();
-  assert.equal((await (await registration.request.get(`${origin}/api/v1/auth/session`)).json()).authenticated, false);
-  phase = "email verification";
-  await registerPage.goto(await actionLink(email, count));
-  // Keycloak 26.8 verifies the email before collecting a new account's password.
-  phase = "registration password after verified email";
-  await registerPage.locator("#password-new").fill(newPassword);
-  await registerPage.locator("#password-confirm").fill(newPassword);
-  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
-  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
-  const registered = await profile(registration);
-  const users = await admin(`/users?email=${encodeURIComponent(email)}&exact=true`);
-  assert.equal(users.length, 1);
-  assert.equal(users[0].emailVerified, true);
-  const roles = await admin(`/users/${users[0].id}/role-mappings/realm/composite`);
-  assert.deepEqual(roles.filter(r => ["LEARNER", "ADMIN", "CONTENT_AUTHOR", "CONTENT_REVIEWER"].includes(r.name)).map(r => r.name), ["LEARNER"]);
-  assert.equal(registered.name, ""); assert.equal(registered.onboardingStatus, "INCOMPLETE");
-  await logout(registration, registerPage);
-  phase = "password reset";
-  const resetCount = await messageCount();
-  await registerPage.goto(`${origin}/oauth2/authorization/bandup`);
-  await registerPage.getByRole("link", { name: /forgot password/i }).click();
-  await registerPage.locator("#username").fill(email);
-  await registerPage.locator('input[type="submit"], button[type="submit"]').click();
-  await registerPage.goto(await actionLink(email, resetCount));
-  await registerPage.locator("#password-new").fill(newPassword + "reset");
-  await registerPage.locator("#password-confirm").fill(newPassword + "reset");
-  await registerPage.locator('#kc-passwd-update-form [name="login"]').click();
-  await registerPage.waitForURL(url => url.origin === origin, { timeout: 30000 });
-  const resetDevice = await browser.newContext();
-  const resetPage = await login(resetDevice, email, newPassword + "reset");
-  assert.equal((await profile(resetDevice)).ownerId, registered.ownerId);
+  const {email,newPassword,resetDevice,resetPage,users} = await registerLearner();
   if (ui) {
     // Exercise the rendered editor, independently of the storage key implementation.
     await login(context, email, newPassword + "reset");
@@ -487,7 +520,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {
