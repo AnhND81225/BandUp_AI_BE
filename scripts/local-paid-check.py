@@ -1,16 +1,38 @@
 #!/usr/bin/env python3
 """Owner-run, opt-in paid assessment or M15 Coach smoke. Never run from CI/agent or accept a key in argv/files."""
-import contextlib,getpass,importlib.util,io,json,os,subprocess,sys,time,uuid
+import socket,contextlib,getpass,importlib.util,io,json,os,subprocess,sys,time,uuid
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 
 def load(name,file):
     spec=importlib.util.spec_from_file_location(name,ROOT/'scripts'/file);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
-def check_coach(post, get, attempt):
+CASE = json.loads((ROOT/'scripts/fixtures/coach-writing.json').read_text())
+
+def isolated_stack():
+    local=load('local_check_paid','local-check.py')
+    local.PROJECT=local.PROJECT.replace('bandup-check-','bandup-paid-check-')
+    local.COMPOSE[local.COMPOSE.index('-p')+1]=local.PROJECT
+    local.COMPOSE+=['-f',str(ROOT/'infra/compose.paid-check.yaml')]
+    with socket.socket() as gateway, socket.socket() as auth:
+        gateway.bind(('127.0.0.1', 0))
+        auth.bind(('127.0.0.1', 0))
+        local.ENV.update(CHECK_GATEWAY_PORT=str(gateway.getsockname()[1]),
+                         CHECK_IDENTITY_PORT=str(auth.getsockname()[1]))
+        if local.ENV['MAIL_SINK_PORT'] in (local.ENV['CHECK_GATEWAY_PORT'], local.ENV['CHECK_IDENTITY_PORT']):
+            with socket.socket() as mail:
+                mail.bind(('127.0.0.1', 0))
+                local.ENV['MAIL_SINK_PORT']=str(mail.getsockname()[1])
+    local.GATEWAY_ORIGIN='http://localhost:'+local.ENV['CHECK_GATEWAY_PORT']
+    identity='http://localhost:'+local.ENV['CHECK_IDENTITY_PORT']
+    local.ENV.update(PUBLIC_ORIGIN=local.GATEWAY_ORIGIN, IDENTITY_ORIGIN=identity,
+                     OIDC_ISSUER=identity+'/realms/bandup')
+    return local
+
+def check_coach(post, get, attempt, version):
     thread = post('/ai/coach/threads', {'attemptId': attempt, 'kind': 'COACH'})
     path = '/ai/coach/threads/' + thread['id']
-    job = post(path + '/messages', {'text': 'Give me a hint about subject and verb agreement in my draft.'}, 202)
+    job = post(path + '/messages', {'text': CASE['question']}, 202)
     for _ in range(120):
         result = get('/ai/jobs/' + job['id'])
         if result['state'] == 'COMPLETED':
@@ -24,12 +46,22 @@ def check_coach(post, get, attempt):
                   if m['role'] == 'ASSISTANT' and m['jobId'] == job['id']), {})
     proof = result.get('result') or {}
     if (reply.get('providerMode') != 'OPENAI' or reply.get('groundingStatus') != 'GROUNDED'
+            or proof.get('providerMode') != 'OPENAI' or proof.get('groundingStatus') != 'GROUNDED'
             or proof.get('promptVersion') != 'grounded-coach-v1'
             or not reply.get('citations') or reply['citations'] != proof.get('citations')
             or not reply.get('text') or reply['text'] != proof.get('reply')):
         raise RuntimeError('Saved Coach reply or evidence could not be verified.')
-    print('PASS OpenAI Coach saved reply and citations')
-    print(json.dumps({'jobId': job['id'], 'sources': len(reply['citations']), 'model': proof.get('resolvedModel')}))
+    for citation in reply['citations']:
+        quote = (citation.get('quote') or '').strip()
+        if (not version or citation.get('documentVersionId') != version or not citation.get('chunkId')
+                or len(quote.split()) < 3 or quote not in CASE['source']):
+            raise RuntimeError('Coach citation did not match the indexed reference. Do not retry.')
+    first, period, explanation = reply['text'].partition('.')
+    sentence = ' '.join(first.strip(' *_"“').split()) + period
+    if sentence.casefold() != CASE['answer'].casefold() or not explanation.strip(' *_"” \n'):
+        raise RuntimeError('Coach evidence matched but the first sentence or explanation needs review. Do not retry.')
+    print('PASS OpenAI Coach saved reply, reference sentence and indexed evidence')
+    print(json.dumps({'case': CASE['id'], 'jobId': job['id'], 'sources': len(reply['citations']), 'model': proof.get('resolvedModel')}))
     return 0
 
 def main():
@@ -46,16 +78,13 @@ def main():
     print('Maximum: 3 provider calls (2 embeddings + 1 structured response, max2048 output tokens).')
     print('No automatic paid retry; tokens can be billed even if the response fails. Numeric bands stay disabled.')
     print('Set an appropriate OpenAI project budget first. The test removes only its own containers/volumes afterward.')
+    local=isolated_stack()
     model=input('Supported Responses/Structured Outputs model ID [gpt-6.2-sol]: ').strip() or 'gpt-6.2-sol'
     if len(model)>120 or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._' for c in model):raise RuntimeError('Use a model ID, not a URL or credential')
     if input('Type RUN 3 PAID CALLS to approve this one test: ').strip()!='RUN 3 PAID CALLS':
         print('Cancelled before key entry or provider access');return 0
     key=getpass.getpass('OpenAI API key (hidden; never written to a file): ').strip()
     if not key or any(c.isspace() for c in key):raise RuntimeError('A non-empty API key without whitespace is required')
-    local=load('local_check_paid','local-check.py')
-    local.PROJECT=local.PROJECT.replace('bandup-check-','bandup-paid-check-')
-    local.COMPOSE[local.COMPOSE.index('-p')+1]=local.PROJECT
-    local.COMPOSE+=['-f',str(ROOT/'infra/compose.paid-check.yaml')]
     local.ENV.update(OPENAI_API_KEY=key,OPENAI_TEXT_MODEL=model)
     original=local.compose
     # Do not print child output or environment-expanded Compose config. Exceptions never include raw values.
@@ -67,7 +96,7 @@ def main():
     def expect(status,result,label):
         if result[0]!=status:raise RuntimeError(f'{label}: expected HTTP{status}, received HTTP{result[0]}; no response payload was printed')
         return result[1]
-    gateway='http://localhost:8080';identity='http://localhost:8081';started=False
+    gateway=local.GATEWAY_ORIGIN;identity=local.ENV['IDENTITY_ORIGIN'];started=False
     try:
         compose('config','--quiet');print('Building and starting the isolated stack…');started=True
         compose('up','-d','--build','--wait','--wait-timeout','300')
@@ -75,7 +104,7 @@ def main():
         content=load('paid_content_smoke','content-smoke.py')
         # The prepare helper has no learner AI jobs; only one chunk embedding can be invoked here.
         with contextlib.redirect_stdout(io.StringIO()):
-            task=content.prepare(local.request,expect,identity,gateway,admin,m5_quota={'maxRequests':3,'maxTokens':60000,'maxConcurrent':1,'reason':'Owner-run maximum three paid calls on synthetic fixtures only'})
+            task=content.prepare(local.request,expect,identity,gateway,admin,coach_source=CASE['source'] if coach else None,m5_quota={'maxRequests':3,'maxTokens':60000,'maxConcurrent':1,'reason':'Owner-run maximum three paid calls on synthetic fixtures only'})
         print('Synthetic knowledge embedded and indexed.')
         # Synthetic learner client never receives any service, admin or provider credential.
         name='paid-smoke-learner';secret=uuid.uuid4().hex;base=identity+'/admin/realms/bandup'
@@ -91,12 +120,12 @@ def main():
         def post(path,body,status=200):return expect(status,local.request('POST',gateway+'/api/v1'+path,body,token,extra_headers={'Idempotency-Key':str(uuid.uuid4())}),path)
         session=post('/practice/sessions',{'mode':'GUIDED','track':'Academic'})
         attempt=post('/practice/attempts',{'sessionId':session['id'],'contentId':task['id'],'contentVersionId':task['versionId']})
-        essay='A fictional town should improve its buses. Many student goes to university by bus, and reliable public transport can reduce delays. Better routes may help residents reach jobs. Widening roads could help some journeys, but it may require space that the town needs for other purposes. I would compare costs and improve the busiest bus routes first.'
+        essay=CASE['draft'] if coach else 'A fictional town should improve its buses. Many student goes to university by bus, and reliable public transport can reduce delays. Better routes may help residents reach jobs. Widening roads could help some journeys, but it may require space that the town needs for other purposes. I would compare costs and improve the busiest bus routes first.'
         saved=expect(200,local.request('PATCH',gateway+'/api/v1/practice/attempts/'+attempt['id']+'/draft',{'text':essay,'expectedRevision':0},token),'save synthetic essay')
         if coach:
             def get(path):
                 return expect(200, local.request('GET', gateway+'/api/v1'+path, token=token), 'Coach read')
-            return check_coach(post, get, attempt['id'])
+            return check_coach(post, get, attempt['id'], task['coachVersionId'])
         post('/practice/attempts/'+attempt['id']+'/submit',{'expectedRevision':saved['revision']},202)
         result=None
         for _ in range(120):
@@ -111,9 +140,10 @@ def main():
         print(json.dumps({'attemptId':attempt['id'],'assessmentId':result['id'],'status':result['status'],'model':result['feedback']['model'],'resolvedModel':result['feedback'].get('resolvedModel'),'scoreStatus':result['feedback']['scoreStatus']}))
         return 0
     finally:
-        if started:compose('down','--volumes','--remove-orphans',check=False)
+        cleanup=compose('down','--volumes','--remove-orphans',check=False) if started else None
         local.ENV.pop('OPENAI_API_KEY',None);key=None
-        print('Disposed the dedicated test stack; no secret env file was opened or written')
+        if cleanup and cleanup.returncode:raise RuntimeError('Check cleanup of '+local.PROJECT+'. Do not retry the paid check.')
+        if started:print('Disposed the dedicated test stack.')
 
 if __name__=='__main__':
     try:raise SystemExit(main())
