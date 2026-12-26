@@ -1,40 +1,13 @@
+import { firstWriting } from "./first-writing.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 
-export function createOnboarding({ origin, profile, enabled, step }) {
+export function createOnboarding({ origin, profile, content, enabled, step }) {
   let lesson;
-  const dir = "artifacts/auth-onboarding";
+  const capture = createCapture(enabled, "artifacts/auth-onboarding");
+  const writing = firstWriting({ content, capture, step });
   const button = (page, name) =>
     page.getByRole("button", { name, exact: true });
-  async function capture(page, name) {
-    if (!enabled) return;
-
-    await mkdir(dir, { recursive: true });
-    await page.evaluate(() => document.fonts.ready);
-    const desktop = page.viewportSize();
-    for (const size of [desktop, { width: 390, height: 844 }]) {
-      await page.setViewportSize(size);
-      await page.evaluate(
-        () =>
-          new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(done)),
-          ),
-      );
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
-        ),
-        name + " overflow at " + size.width,
-      );
-      await page.screenshot({
-        path: dir + "/" + name + (size === desktop ? "" : "-mobile") + ".png",
-        fullPage: true,
-        animations: "disabled",
-      });
-    }
-    await page.setViewportSize(desktop);
-    console.log("PASS reached " + name);
-  }
   async function firstLesson(page, context, initial) {
     step("language selection");
     await page.waitForURL("**/#onboarding");
@@ -102,6 +75,7 @@ export function createOnboarding({ origin, profile, enabled, step }) {
     await capture(page, "11c-complete");
     await button(page, "Back to Learning Journey").click();
     await page.locator(".study-today").waitFor();
+    await writing.draft(page);
     console.log(
       "PASS registration and verification → onboarding → saved diagnostic → completed lesson",
     );
@@ -128,6 +102,7 @@ export function createOnboarding({ origin, profile, enabled, step }) {
     assert.equal(evidence.state, "COMPLETED");
     assert.ok(evidence.evaluationId && evidence.completedAt);
     await capture(page, "14-return");
+    await writing.resume(page);
     step("session revoked");
     await page.goto(origin + "/#settings");
     await page.locator("#set-name").waitFor();
@@ -145,4 +120,37 @@ export function createOnboarding({ origin, profile, enabled, step }) {
     );
   }
   return { capture, firstLesson, returningLearner };
+}
+
+export function createCapture(enabled, dir) {
+  return async function capture(page, name) {
+    if (!enabled) return;
+
+    await mkdir(dir, { recursive: true });
+    await page.evaluate(() => document.fonts.ready);
+    const desktop = page.viewportSize();
+    for (const size of [desktop, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        name + " overflow at " + size.width,
+      );
+      await page.screenshot({
+        path: dir + "/" + name + (size === desktop ? "" : "-mobile") + ".png",
+        fullPage: true,
+        animations: "disabled",
+      });
+    }
+    await page.setViewportSize(desktop);
+    console.log("PASS reached " + name);
+  };
 }

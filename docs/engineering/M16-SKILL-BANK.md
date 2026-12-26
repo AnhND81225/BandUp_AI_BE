@@ -20,6 +20,17 @@ Run `./mvnw -B -pl services/content-service verify` with JDK 21 and Docker. Cont
 
 ## Isolated integration check
 
+Run `python3 scripts/local-check.py --skills-e2e` alone from the backend checkout, alongside `BandUp_AI_FE`, with Docker and both frontend and browser harness dependencies installed. This local check requires macOS `say` and the Daniel voice. It creates a short recording from three original sentences, using the generated PCM frame counts for cue boundaries. The test exercises playback and timing, not speech recognition or IELTS calibration. Neither the recording nor the synthetic bank is deployed.
+
+| Exercise | Correct choices in question order | Learner response | Expected |
+| --- | --- | --- | --- |
+| A garden above the station | Saturday, Herbs, East | Saturday, skipped, West | 1/3, one mistake |
+| Library orientation | Nine, Lockers, Thursday | Nine, skipped, Monday | 1/3, one mistake |
+
+The browser filters by difficulty and title, checks the draft for hidden answer data, saves and reloads, cancels once and then confirms one submission. A skipped question is available for review but does not create a mistake. A second learner must be denied the first learner’s attempts. Opening Hint marks the second learner’s Reading attempt as assisted even after reload. Neither standalone exercise completes a plan task.
+
+[Fixture preparation](../../scripts/skills_fixture.py) uses separate author, reviewer and publisher identities. The [browser check](../../scripts/browser/skills.mjs) waits for a real 15-second study pulse and checks the previous server cursor. It checks independent coverage, latest misses, activity and mistake records after assessment. The paired check uses the isolated onboarding port overlay and does not change service contracts, migrations or grading rules.
+
 On 18 December 2026, Chrome connected through the frontend proxy to Keycloak, Gateway, Content Service and PostgreSQL. In two runs, the author saved 20 templates per run and fetched the drafts after reload. A separate learner account could access neither the catalogue nor the drafts. Five activities per track went through submission, review and publication using disposable identities. The learner could then retrieve a four-section exam in each track. Downloaded Listening audio matched the uploaded synthetic WAV files byte for byte.
 
 The test stack required Kafka for Profile readiness. The speech capabilities endpoint returned HTTP 500 while AI Tutor was offline and HTTP 200 after it started. All four roleplay selections worked. The rehearsal used synthetic rights and reviews and made no paid provider calls. The temporary harness and database were local to this check.
