@@ -25,7 +25,7 @@ def actor_factory(request, expect, identity, admin_token):
     return actor
 
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None):
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None, skills=False):
     actor=actor_factory(request, expect, identity, admin_token)
     author,author_id=actor('content-test-author','CONTENT_AUTHOR','KNOWLEDGE_AUTHOR')
     reviewer,reviewer_id=actor('content-test-reviewer','CONTENT_REVIEWER','KNOWLEDGE_REVIEWER')
@@ -35,6 +35,9 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
     src=command('/admin/content/knowledge/sources',{'uri':'urn:bandup:test-only:content','title':'Synthetic test-only rights','author':'Synthetic test fixture',
         'allowedUses':['DISPLAY','EMBED','TEACH','GENERATE'],'license':'Synthetic fixture only','terms':'Disposable testing use only, not production corpus authorization','permissionRef':'Disposable test fixture, not real corpus permission','attribution':'Synthetic acceptance content','reviewerId':reviewer_id},author)
     command('/admin/content/knowledge/sources/'+src['id']+'/review',{'expectedVersion':0,'approved':True,'evidence':'Synthetic independent test identity, not an expert attestation'},reviewer)
+    if skills:
+        import skills_fixture
+        return skills_fixture.publish(command, author, reviewer, publisher, src, reviewer_id)
     item=command('/admin/content/items',{'sourceId':src['id'],'skillId':'writing.task2','track':'Academic','type':'WRITING_TASK_2','language':'en',
         'title':'Synthetic published transport practice','objective':'Support a position with reasons','difficulty':'test-only','prompt':'A fictional town can improve buses or widen roads. Discuss the options and give reasons for your position.',
         'minutes':40,'minWords':250,'reviewerId':reviewer_id},author)

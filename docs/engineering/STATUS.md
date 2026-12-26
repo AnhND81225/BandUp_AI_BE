@@ -6,6 +6,8 @@ The disposable acceptance harness checks one [Coach source](M15-COACH.md) from d
 
 ## Progress Analytics
 
+The isolated [Reading and Listening check](M16-SKILL-BANK.md) passed locally with `python3 scripts/local-check.py --skills-e2e`. Two independent attempts produced two mistake patterns and the dashboard showed 15 seconds of active study. A second learner could not read either attempt and their assisted Reading result added no independent evidence. The check captured 11 views at two widths with simulated learner data.
+
 Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEARNING.md). The service suite covers default and extended windows, validation and owner isolation. Upgrade Learning Profile before the paired UI for comparisons. The UI supports the seven-day response on rollback. No new migration or change to tracking, grading or streaks is required.
 
 ## Practice Library
@@ -14,7 +16,7 @@ The [published bank](M16-SKILL-BANK.md) supports optional title and objective se
 
 ## 19 December 2026 · M20 guided learning
 
-The paired [first-session test](M20-GUIDED-LEARNING.md) passed locally with `python3 scripts/local-check.py --auth-onboarding`. It captured 18 checkpoints at 1280 and 390 px, including skip and resume, a persisted diagnostic answer and verification of lesson completion after a password reset. The learner received HTTP 403 for Admin permissions and HTTP 401 for the protected profile after session revocation. The run used a disposable mail sink and simulated AI. No API or database migration is required.
+The paired [first-session test](M20-GUIDED-LEARNING.md) passed locally with `python3 scripts/local-check.py --auth-onboarding`. It captured 22 checkpoints at 1280 and 390 px, including skip and resume, a persisted diagnostic answer and verification of lesson completion after a password reset. In a fresh browser context the learner resumed the same Writing Task 2 draft, submitted once and reloaded an accepted guided correction. This checks recovery and persistence without evaluating model quality. The learner received HTTP 403 for Admin permissions and HTTP 401 for the protected profile after session revocation. The run used a disposable mail sink and simulated AI. No API or database migration is required.
 
 [Paired implementation](M20-GUIDED-LEARNING.md) on `m20-guided-learning`. Three setup steps lead to a daily plan. Learning Hub, AI Studio and Knowledge Hub use shorter action labels with optional Vietnamese guidance. The profile service checks the saved setup revision and preserves an existing plan for the same day and duration. Profile migration V12 stores an optional English or Vietnamese preference. Coach and revision prompts use the saved language.
 

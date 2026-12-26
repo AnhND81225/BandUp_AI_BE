@@ -51,9 +51,15 @@ HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cooki
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
 ONBOARDING = '--auth-onboarding' in sys.argv
+SKILLS = '--skills-e2e' in sys.argv
+ISOLATED_UI = ONBOARDING or SKILLS
+if SKILLS and sys.argv[1:] != ['--skills-e2e']:
+    raise SystemExit('Run --skills-e2e alone')
+if SKILLS and not shutil.which('say'):
+    raise SystemExit('The speech fixture requires macOS say with the Daniel voice')
 if ONBOARDING and sys.argv[1:] != ['--auth-onboarding']:
     raise SystemExit('Run --auth-onboarding alone')
-WITH_FRONTEND = ONBOARDING or '--frontend' in sys.argv
+WITH_FRONTEND = ISOLATED_UI or '--frontend' in sys.argv
 with contextlib.ExitStack() as sockets:
     def loopback_port():
         sock = sockets.enter_context(socket.socket())
@@ -63,9 +69,9 @@ with contextlib.ExitStack() as sockets:
     if WITH_FRONTEND:
         frontend_port = loopback_port()
         ENV['PUBLIC_ORIGIN'] = 'http://localhost:'+frontend_port
-    if ONBOARDING:
+    if ISOLATED_UI:
         ENV.update(CHECK_GATEWAY_PORT=loopback_port(), CHECK_IDENTITY_PORT=loopback_port())
-if ONBOARDING:
+if ISOLATED_UI:
     GATEWAY_ORIGIN = 'http://localhost:'+ENV['CHECK_GATEWAY_PORT']
     ENV['IDENTITY_ORIGIN'] = 'http://localhost:'+ENV['CHECK_IDENTITY_PORT']
     ENV['OIDC_ISSUER'] = ENV['IDENTITY_ORIGIN']+'/realms/bandup'
@@ -125,7 +131,7 @@ def smoke():
             admin.update(refreshed)
             token=admin['access_token']
         return request(method,url,data,token,form,extra_headers)
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING, skills=SKILLS)
     token=admin['access_token']
     admin_expires_at=(time.time()+admin['expires_in'])*1000
     expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
@@ -145,7 +151,7 @@ def smoke():
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
@@ -174,7 +180,7 @@ def smoke():
             raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
     finally:
         if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
-    if SPEAKING_ONLY or ONBOARDING: return
+    if SPEAKING_ONLY or ISOLATED_UI: return
     # The browser lifecycle can exceed the master's short access-token TTL.
     # Acquire a fresh fixture-control token; do not lengthen identity security settings.
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
