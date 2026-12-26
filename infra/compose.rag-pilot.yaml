@@ -1,0 +1,13 @@
+# Used only in a disposable, one-case pilot.
+services:
+  gateway:
+    ports: !override ["127.0.0.1:${CHECK_GATEWAY_PORT:?Missing test gateway port}:8080"]
+  keycloak:
+    ports: !override ["127.0.0.1:${CHECK_IDENTITY_PORT:?Missing test identity port}:8080"]
+  content-service:
+    environment:
+      BANDUP_RAG_JUDGE_ENABLED: "true"
+      BANDUP_RAG_JUDGE_HYBRID_ONLY: "true"
+  ai-tutor-service:
+    environment:
+      BANDUP_RAG_JUDGE_LIVE: ${PILOT_LIVE:-false}

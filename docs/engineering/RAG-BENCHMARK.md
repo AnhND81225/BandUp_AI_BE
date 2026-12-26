@@ -1,0 +1,68 @@
+# RAG evaluation and independent review
+
+## 1. Prepare and review the inventory
+
+Content owns labels, immutable report inputs, search and review. AI Tutor owns calls and usage. Use Content migrations V14–15 and AI Tutor V8–9 with the existing gateway. Apply migrations through Flyway before enabling the optional judge. Leave the active retrieval policy and service boundaries unchanged.
+
+Prepare a local JSON array from rights-cleared, non-private question records. Each record includes an original or permitted question, answer, source reference and eligible chunk UUIDs. Never include learner work, real recordings, credentials or provider logs. The offline check trusts the curator's rights declaration. The server separately checks chunk eligibility and reviewer identity.
+
+```json
+[{
+  "origin": "NEGATIVE", "group": "negative", "cleared": true,
+  "question": "Which bus route did the fictional examiner take?",
+  "answer": "There is no evidence for a route.", "sourceRef": "synthetic-001",
+  "chunks": [], "track": "Academic", "language": "en", "skillId": "writing.task2",
+  "purpose": "COACH", "mode": "GUIDED"
+}]
+```
+
+```sh
+python3 scripts/prepare-rag-dataset.py inventory.json drafts.json --name IELTS-v1 --author AUTHOR_SUBJECT --reviewer REVIEWER_SUBJECT --full
+```
+
+Omit `--full` for a pilot. The output is created once. The full inventory check requires this distribution. It uses the declared group and rejects repeated normalized questions. Admin can also import partial batches, so check the inventory separately before declaring a baseline.
+
+| Origin | listening | reading | writing | speaking | language | negative |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LICENSED | 25 | 25 | 20 | 20 | 10 | 0 |
+| LIBRARY | 10 | 10 | 12 | 12 | 6 | 0 |
+| AUTHORED | 5 | 5 | 8 | 8 | 4 | 0 |
+| NEGATIVE | 0 | 0 | 0 | 0 | 0 | 20 |
+
+In Admin → Content → Advanced content workflows → Evaluation and release gates, import drafts (1–200, up to 4 MB). The assigned independent reviewer verifies the reference answer and evidence per case. Submit corrected labels as new drafts. Publishers select the approved IDs, assign a report reviewer and run a comparison against a consistent corpus. Keep the same target index throughout a batch. Use COACH, ASSESSMENT, REVISION, SPEAKING_TEXT and SPEAKING_AUDIO plus GUIDED or INDEPENDENT. Speaking evaluation here uses text evidence. It does not evaluate audio quality.
+
+## 2. Retrieval
+
+Exact and Hybrid share one query embedding. The benchmark records top ten IDs and the first relevant rank in each candidate set. Online retrieval limits remain unchanged. For answerable cases, Recall@5 divides distinct relevant hits by gold count, Precision@5 divides by five even for short lists, MRR averages reciprocal first rank (zero on miss), and binary nDCG@10 normalizes discounted hits by the ideal top ten. Negative cases have separate abstention metrics. Check the comparable flag before interpreting differences. Older reports may lack ranking fields.
+
+## 3. Judge and review
+
+Content defaults to retrieval only. Set BANDUP_RAG_JUDGE_ENABLED only for a controlled evaluation. BANDUP_RAG_JUDGE_HYBRID_ONLY restricts generation to Hybrid. Live AI Tutor also requires BANDUP_RAG_JUDGE_LIVE and existing provider, quota and rate controls. Never enable live calls in CI. The evaluation generator uses up to three retrieved passages and a dedicated prompt. It does not replay the full learner workflow. Reference answers stay out of the prompts. Generation and judgment use the configured text model, so human checks remain necessary.
+
+Faithfulness divides supported claims by claims. Citation Accuracy divides supported, exact-quote matches by cited pairs. Missing citations are counted separately. Empty denominators are unavailable. The reviewer checks a stratified 20% of judgments rounded up, plus every flagged judgment, counting overlaps once. Required decisions block final approval. Reviewed counts supersede machine counts while the original ratios remain available. Report review still requires independent evidence. Simulated results cannot authorize activation.
+
+## 4. Time and cost
+
+Benchmark timing separates shared embedding, each search, paired retrieval elapsed time, extra ranking work, generation and judging. Never sum the two variants' shared embedding cost. The linked estimate deduplicates call IDs. Unknown prices stay unavailable. It is an estimate, not an invoice.
+
+GET /api/v1/admin/ai/usage/rag groups finished learner jobs created in the last 30 days by feature and state. End-to-end measures creation through completion including queue and retries, excluding browser rendering. Stage percentiles use observed samples. Mean USD per request excludes jobs with incomplete recorded prices. Compare known counts to request totals.
+
+## 5. Reports
+
+Use GET /api/v1/admin/content/rag/reports/{id} with optional skill and purpose filters. Editors can inspect /results. Use /export with format csv or json and scope summary or cases. Match report ID, reportVersion, reviewVersion and filters across downloads. Cases have one row per variant. Exports omit question text, answers, raw passages and reviewer notes. Only assigned reviewers may read /reviews and submit versioned decisions. Recheck corpus rights if a review fails after source changes.
+
+## 6. Verification and release
+
+```sh
+python3 -m unittest scripts/test_rag_dataset.py
+./mvnw -B -pl gateway,services/content-service,services/ai-tutor-service test
+python3 scripts/rag-pilot.py --simulate
+```
+
+The disposable pilot creates a synthetic source, indexes it, prepares one case and exercises both retrieval variants with Hybrid-only answer and judge. The simulated judge copies evidence locally. Its scores have no academic significance. For an explicitly authorized owner-only live run use `python3 scripts/rag-pilot.py --live` once in a private interactive terminal. Check the [text](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [embedding](https://developers.openai.com/api/docs/models/text-embedding-3-small) prices first. The isolated quota covers four calls, 60,000 tokens and USD 1 at the configured rates. Enter credentials only at the hidden prompt. Stop on error or unknown outcome. Never repeat a paid run automatically.
+
+A production baseline needs 200 independently approved labels, actual provider results, completed human review, reconciled costs and stable corpus/model versions. No new thresholds are set by this change. Disable judge flags to stop new evaluation generation. Keep audit records and migrations in place.
+
+The Content integration test uses a disposable database, mock embeddings and mock judgments. It exercises 200 fixture approvals, 400 variant rows, 180 cases with evidence and 20 without, 360 judgments, 72 sampled reviews and 40 cases per purpose. The separate overlap test requires 47 distinct reviews for 40 samples and 12 disputes with 5 overlaps. The simulated approvals and local test IDs must never be reused as reviewed IELTS labels.
+
+For planning only, 200 fresh query embeddings and two calls for each of 360 generated answers would consume 920 provider calls before ingestion, retries or unexpected hits. Estimate spend from the measured token distribution and current rate cards before requesting any larger run. The single-case pilot budget does not cover a full run.

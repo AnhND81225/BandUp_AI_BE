@@ -112,8 +112,9 @@ public class AiEngine {
     UUID id = UUID.fromString(job.get("id").toString());
     String state = "COMPLETED", code = null;
     Map<String, Object> result = null;
+    var timings = new HashMap<String, Long>();
     try {
-      result = execute(job);
+      result = execute(job, timings);
     } catch (Exception ex) {
       code = safeCode(ex);
       state =
@@ -146,6 +147,14 @@ public class AiEngine {
           .param("result", cancelled || value == null ? null : s.json(value))
           .param("error", cancelled ? "AI_JOB_CANCELLED" : error)
           .update();
+      if (!timings.isEmpty())
+        s.db
+            .sql("INSERT INTO rag_stage_measurement VALUES(:id,:attempt,:search,:verify)")
+            .param("id", id)
+            .param("attempt", current.get("attempts"))
+            .param("search", timings.get("search"))
+            .param("verify", timings.get("verify"))
+            .update();
       if (!cancelled && value != null && job.get("thread_id") != null)
         s.db
             .sql(
@@ -159,7 +168,7 @@ public class AiEngine {
     return true;
   }
 
-  private Map<String, Object> execute(Map<String, Object> job) {
+  private Map<String, Object> execute(Map<String, Object> job, Map<String, Long> timings) {
     if (provider instanceof DisabledProvider)
       throw AiStore.error(
           503,
@@ -304,6 +313,7 @@ public class AiEngine {
         && Character.isHighSurrogate(query.charAt(queryEnd - 1))) queryEnd--;
     String queryText = query.substring(0, queryEnd);
     var vector = embedMetered(id, owner, "QUERY_EMBEDDING", queryText);
+    long searchStart = System.nanoTime();
     var retrieval =
         http.call(
             "POST",
@@ -327,6 +337,7 @@ public class AiEngine {
                 3,
                 "queryText",
                 queryText));
+    timings.put("search", (System.nanoTime() - searchStart) / 1000000);
     if (!"FOUND".equals(retrieval.get("status")))
       throw AiStore.error(
           422,
@@ -465,7 +476,9 @@ public class AiEngine {
     if (feature.equals("ASSESSMENT"))
       resolveWritingOffsets(answer.body(), snapshot.get("text").toString());
     var result = validate(answer.body(), snapshot, rubric, selected);
+    long verifyStart = System.nanoTime();
     verify(retrieval.get("retrievalId"), result.get("citations"));
+    timings.put("verify", (System.nanoTime() - verifyStart) / 1000000);
     result.put("learnerContextNotice", contextNotice);
     result.put("learnerProjection", learnerContext.get("projection"));
     result.put("retrievalId", retrieval.get("retrievalId"));

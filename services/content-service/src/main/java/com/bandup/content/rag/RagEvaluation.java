@@ -177,6 +177,14 @@ public class RagEvaluation {
                       : kind.equals("gate") ? "PROPOSED" : "COMPLETED");
               String extra = "";
               if (kind.equals("report")) {
+                if (input.approved()
+                    && db.sql(
+                            "SELECT EXISTS(SELECT 1 FROM rag_judgment WHERE report_id=:id AND (sampled OR disputed) AND decision IS NULL)")
+                        .param("id", id)
+                        .query(Boolean.class)
+                        .single())
+                  throw ContentStore.problem(
+                      409, "RAG_REVIEW_PENDING", "Finish required result reviews first.");
                 if (input.groundedness() == null || input.citationValidity() == null)
                   throw ContentStore.problem(
                       422,
@@ -227,7 +235,8 @@ public class RagEvaluation {
               for (UUID id : input.caseIds()) {
                 var c =
                     store.one(
-                        "SELECT to_jsonb(c)::text FROM rag_case c WHERE id=:id", Map.of("id", id));
+                        "SELECT (to_jsonb(c)||jsonb_build_object('purpose',coalesce(x.purpose,'ASSESSMENT'),'mode',coalesce(x.mode,'INDEPENDENT'),'datasetId',x.dataset_id))::text FROM rag_case c LEFT JOIN rag_dataset_case x ON x.case_id=c.id WHERE c.id=:id",
+                        Map.of("id", id));
                 store.state(c, "APPROVED");
                 if (!corpus.equals(c.get("corpus_hash")))
                   throw ContentStore.problem(

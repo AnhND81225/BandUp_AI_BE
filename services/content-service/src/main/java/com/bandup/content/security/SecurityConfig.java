@@ -120,6 +120,11 @@ public class SecurityConfig {
                             && "ai-tutor-worker".equals(j.getClaimAsString("azp"))))
                 .requestMatchers("/api/v1/admin/content/practice/**")
                 .hasAuthority("PERM_ADMIN")
+                .requestMatchers(
+                    org.springframework.http.HttpMethod.GET,
+                    "/api/v1/admin/content/rag/reports/*",
+                    "/api/v1/admin/content/rag/reports/*/export")
+                .authenticated()
                 .requestMatchers("/api/v1/admin/content/rag/metrics")
                 .hasAnyAuthority(
                     "PERM_KNOWLEDGE_PUBLISHER",
@@ -139,6 +144,7 @@ public class SecurityConfig {
                     "/api/v1/admin/content/knowledge/documents/*/versions/*/review",
                     "/api/v1/admin/content/knowledge/sources/*/review",
                     "/api/v1/admin/content/rag/cases/*/review",
+                    "/api/v1/admin/content/rag/reports/*/results/*/review",
                     "/api/v1/admin/content/rag/reports/*/review")
                 .hasAuthority("PERM_KNOWLEDGE_REVIEWER")
                 .requestMatchers(

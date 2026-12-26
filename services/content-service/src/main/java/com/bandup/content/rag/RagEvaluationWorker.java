@@ -20,6 +20,13 @@ public class RagEvaluationWorker {
   private final JdbcClient db;
   private final TransactionTemplate tx;
   private final ObjectMapper json;
+
+  @Value("${bandup.rag-judge.hybrid-only:false}")
+  private boolean hybridOnly;
+
+  @Value("${bandup.rag-judge.enabled:false}")
+  private boolean judgeEnabled;
+
   private final boolean enabled;
   private final String model;
 
@@ -64,7 +71,7 @@ public class RagEvaluationWorker {
           if (rows.isEmpty()) return null;
           var row = rows.getFirst();
           db.sql(
-                  "UPDATE rag_report SET state='RUNNING',lease_id=:lease,lease_until=now()+interval '60 seconds',version=version+1 WHERE id=:id")
+                  "UPDATE rag_report SET state='RUNNING',lease_id=:lease,lease_until=now()+interval '300 seconds',version=version+1 WHERE id=:id")
               .param("id", UUID.fromString(row.get("id").toString()))
               .param("lease", lease)
               .update();
@@ -84,6 +91,7 @@ public class RagEvaluationWorker {
         outcomes.add(
             json.treeToValue(
                 old, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {}));
+      var judgments = new LinkedHashMap<UUID, Map<String, Object>>();
       int cursor = outcomes.size();
       if (cursor < cases.size()) {
         var c = cases.get(cursor);
@@ -100,6 +108,18 @@ public class RagEvaluationWorker {
                 c.path("skill_id").asString(),
                 c.path("language").asString(),
                 vector);
+        long embedded = System.nanoTime();
+        query =
+            new RagService.Query(
+                query.vector(),
+                query.model(),
+                query.track(),
+                query.skillId(),
+                query.language(),
+                c.path("purpose").asString("ASSESSMENT"),
+                c.path("mode").asString("INDEPENDENT"),
+                query.topK(),
+                query.queryText());
         long baselineStart = System.nanoTime();
         var baseline = search.search(query, "exact-v1", null);
         long baselineMs = (System.nanoTime() - baselineStart) / 1000000;
@@ -109,6 +129,14 @@ public class RagEvaluationWorker {
         var gold = new HashSet<String>();
         c.path("gold_chunks").forEach(g -> gold.add(g.asString()));
         var outcome = new LinkedHashMap<String, Object>();
+        long rankedAt = System.nanoTime();
+        RagBench.rank(outcome, "baseline", gold, search.rank(query, "exact-v1", null, gold));
+        RagBench.rank(outcome, "hybrid", gold, search.rank(query, "hybrid-rrf-v1", target, gold));
+        outcome.put("rankingMs", (System.nanoTime() - rankedAt) / 1000000);
+        outcome.put("embeddingMs", (embedded - started) / 1000000);
+        outcome.put("purpose", query.purpose());
+        outcome.put("mode", query.mode());
+        outcome.put("metricVersion", 2);
         outcome.put("caseId", c.path("id").asString());
         outcome.put("category", c.path("category").asString());
         outcome.put("skillId", c.path("skill_id").asString());
@@ -119,12 +147,34 @@ public class RagEvaluationWorker {
         outcome.put("hybridNoContext", hybrid.isEmpty());
         outcome.put("baselineMs", baselineMs);
         outcome.put("hybridMs", hybridMs);
-        outcome.put("endToEndMs", (System.nanoTime() - started) / 1000000);
+        outcome.put("endToEndMs", (rankedAt - started) / 1000000);
         outcome.put("baselineChunkIds", baseline.stream().map(h -> h.get("chunkId")).toList());
         outcome.put("hybridChunkIds", hybrid.stream().map(h -> h.get("chunkId")).toList());
         outcome.put("callId", vector.get("callId"));
         outcome.put("providerMode", vector.get("providerMode"));
         outcome.put("accounting", vector.getOrDefault("accounting", Map.of()));
+        if (judgeEnabled && c.hasNonNull("datasetId")) {
+          for (String variant : hybridOnly ? List.of("hybrid") : List.of("baseline", "hybrid")) {
+            var hits = variant.equals("baseline") ? baseline : hybrid;
+            if (hits.isEmpty()) continue;
+            UUID resultId =
+                UUID.nameUUIDFromBytes((key + ":" + variant).getBytes(StandardCharsets.UTF_8));
+            unchanged(report, target);
+            var result =
+                new LinkedHashMap<>(embedding.judge(resultId, text, query.purpose(), hits));
+            var publicFields = new LinkedHashMap<>(result);
+            publicFields.remove("details");
+            outcome.put(variant + "Judge", publicFields);
+            result.put(
+                "sources",
+                hits.stream()
+                    .limit(3)
+                    .map(h -> Map.of("chunkId", h.get("chunkId"), "text", h.get("text")))
+                    .toList());
+            result.put("variant", variant);
+            judgments.put(resultId, result);
+          }
+        }
         outcomes.add(outcome);
       }
       boolean complete = outcomes.size() == cases.size();
@@ -135,6 +185,17 @@ public class RagEvaluationWorker {
                 Map.of("id", id));
         if (!lease.toString().equals(current.get("lease_id"))) return;
         unchanged(report, target);
+        judgments.forEach((resultId, result) ->
+            db.sql(
+                    "INSERT INTO rag_judgment(id,report_id,case_id,variant,result,disputed) VALUES(:id,:report,:caseId,:variant,CAST(:result AS jsonb),:disputed)")
+                .param("id", resultId)
+                .param("report", id)
+                .param("caseId", UUID.fromString(cases.get(cursor).path("id").asString()))
+                .param("variant", result.get("variant"))
+                .param("result", store.json(result))
+                .param("disputed", result.get("disputed"))
+                .update());
+        if (complete) RagReviews.sample(db, id);
         var metrics = metrics(outcomes);
         boolean comparable =
             db.sql("SELECT count(*) FROM index_revision WHERE state='ACTIVE' AND model<>:model")
@@ -144,7 +205,14 @@ public class RagEvaluationWorker {
                 == 0;
         metrics.put("baselineComparable", comparable);
         String provider =
-            outcomes.stream().allMatch(o -> "OPENAI".equals(o.get("providerMode")))
+            outcomes.stream()
+                    .allMatch(o ->
+                        "OPENAI".equals(o.get("providerMode"))
+                            && List.of("baselineJudge", "hybridJudge").stream()
+                                .allMatch(k ->
+                                    !o.containsKey(k)
+                                        || o.get(k) instanceof Map<?, ?> j
+                                            && "OPENAI".equals(j.get("provider"))))
                 ? "OPENAI"
                 : "SIMULATED";
         db.sql(
@@ -212,6 +280,16 @@ public class RagEvaluationWorker {
               .mapToDouble(o -> ((Number) o.get(mode + "Recall5")).doubleValue())
               .average()
               .orElse(0));
+      for (String metric : List.of("Precision5", "MRR", "Ndcg10")) {
+        var values =
+            answerable.stream()
+                .map(o -> o.get(mode + metric))
+                .filter(Number.class::isInstance)
+                .mapToDouble(v -> ((Number) v).doubleValue())
+                .toArray();
+        if (values.length > 0 && values.length == answerable.size())
+          result.put(mode + metric, Arrays.stream(values).average().orElseThrow());
+      }
       long trueAbstention =
           unanswerable.stream().filter(o -> Boolean.TRUE.equals(o.get(mode + "NoContext"))).count();
       long abstentions =
@@ -243,7 +321,7 @@ public class RagEvaluationWorker {
       if (amount == null) unknown++;
       else cost = cost.add(new BigDecimal(amount.toString()));
     }
-    result.put("linkedEmbeddingEstimatedCostUsd", cost);
+    result.put("linkedEmbeddingEstimatedCostUsd", unknown == counted.size() ? null : cost);
     result.put("unknownCostCalls", unknown);
     result.put("uniqueLinkedCalls", counted.size());
     result.put(

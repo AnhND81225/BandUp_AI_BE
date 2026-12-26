@@ -33,6 +33,16 @@ public class RagSearch {
           .formatted(ContentStore.KNOWLEDGE_RIGHTS);
 
   List<Map<String, Object>> search(RagService.Query query, String policy, UUID target) {
+    return execute(query, policy, target, null);
+  }
+
+  List<Map<String, Object>> rank(
+      RagService.Query query, String policy, UUID target, Set<String> gold) {
+    return execute(query, policy, target, gold);
+  }
+
+  private List<Map<String, Object>> execute(
+      RagService.Query query, String policy, UUID target, Set<String> gold) {
     if (!Set.of("exact-v1", "hybrid-rrf-v1").contains(policy))
       throw ContentStore.problem(422, "VALIDATION_FAILED", "Unknown retrieval policy.");
     var params = new HashMap<String, Object>();
@@ -66,6 +76,19 @@ public class RagSearch {
           "WITH eligible AS MATERIALIZED ("
               + eligible
               + "), selected AS (SELECT id,-(embedding <=> CAST(:vector AS vector)) score FROM eligible ORDER BY embedding <=> CAST(:vector AS vector),id LIMIT :limit) ";
+    }
+    // Evaluation needs the first hit beyond position ten, without releasing more text.
+    if (gold != null) {
+      params.remove("limit");
+      params.put("gold", gold.isEmpty() ? List.of("") : List.copyOf(gold));
+      return store.rows(
+          ranked.replace(" LIMIT :limit", "")
+              + """
+              , positions AS (SELECT id,row_number() OVER(ORDER BY score DESC,id) AS n FROM selected),
+              measured AS (SELECT id,n,min(n) FILTER(WHERE id::text IN (:gold)) OVER() first_hit FROM positions)
+              SELECT jsonb_build_object('chunkId',id,'firstHit',first_hit)::text FROM measured WHERE n<=10 ORDER BY n
+              """,
+          params);
     }
     // Chunk text is released only after filtering; a single selected set prevents branch-specific
     // leaks.

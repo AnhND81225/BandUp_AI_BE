@@ -92,7 +92,8 @@ public class SecurityConfig {
                                 .anyMatch(g -> g.getAuthority().equals("PERM_CONTEXT_VERIFY"))
                             && auth.get().getPrincipal() instanceof Jwt j
                             && "profile-worker".equals(j.getClaimAsString("azp"))))
-                .requestMatchers("/internal/ai/knowledge-generations")
+                .requestMatchers(
+                    "/internal/ai/knowledge-generations", "/internal/ai/rag-evaluations")
                 .access((auth, context) ->
                     new org.springframework.security.authorization.AuthorizationDecision(
                         auth.get().getAuthorities().stream()

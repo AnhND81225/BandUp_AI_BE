@@ -2,6 +2,8 @@
 
 ## RAG verification
 
+The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. Independent labels and a live baseline remain outstanding.
+
 The disposable acceptance harness checks one [Coach source](M15-COACH.md) from direct upload through saved citation and revocation. The fixture uses simulated providers and an isolated publisher. No production behavior, API, grants or migration changes. Revert the harness changes to roll back the check.
 
 ## Progress Analytics

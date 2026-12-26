@@ -35,6 +35,8 @@ Generation intentionally creates reusable KNOWLEDGE drafts. Its private quotatio
 
 ## Quality evidence and limitations
 
+The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. Independent labels and a live baseline remain outstanding.
+
 No real source permission or qualified human review is invented by automated tests. The native acceptance suite creates2 explicitly synthetic evaluation cases to test measurement and release denial; it is not the100-case production set. Existing M3 candidates remain drafts and M5 candidate labels remain pending genuine review.
 
 Reports record actual Recall@5, abstention precision/recall, retrieval-only p95, per-case result IDs, corpus/model/provider mode, linked embedding ledger estimates and unknown cost counts. Linked cached calls are not claimed as incremental invoices. Groundedness/citation correctness require independent measured review with evidence. The local harness is a sequential engineering sample, not a production-load latency or real-provider semantic benchmark. No IELTS score/calibration claim follows from RAG metrics. Production activation stays blocked until those evidence requirements are met.

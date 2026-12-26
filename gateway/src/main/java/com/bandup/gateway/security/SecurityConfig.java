@@ -168,6 +168,7 @@ public class SecurityConfig {
                 .pathMatchers(
                     "/api/v1/ai/**",
                     "/api/v1/assessments/**",
+                    "/api/v1/admin/ai/usage/rag",
                     "/api/v1/admin/ai/usage/summary",
                     "/api/v1/admin/ai/usage/timeseries",
                     "/api/v1/admin/ai/usage/calls",

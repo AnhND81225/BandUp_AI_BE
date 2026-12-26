@@ -37,6 +37,31 @@ class RagEmbedding {
             ContentStore.hash(ContentStore.hash(text) + ":" + chunker + ":" + model + ":1536")));
   }
 
+  Map<String, Object> judge(UUID id, String query, String purpose, List<Map<String, Object>> hits) {
+    return http.call(
+        "POST",
+        ai + "/internal/ai/rag-evaluations",
+        Map.of(
+            "id",
+            id,
+            "question",
+            query,
+            "purpose",
+            purpose,
+            "sources",
+            hits.stream()
+                .limit(3)
+                .map(h ->
+                    Map.of(
+                        "chunkId",
+                        h.get("chunkId"),
+                        "documentVersionId",
+                        h.get("documentVersionId"),
+                        "text",
+                        h.get("text")))
+                .toList()));
+  }
+
   RagService.Query query(
       String text, String track, String skill, String language, Map<String, Object> embedding) {
     if (!model.equals(embedding.get("model"))

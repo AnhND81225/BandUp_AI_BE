@@ -51,6 +51,12 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
     return new Knowledge(output.body(), output.usage());
   }
 
+  public <T> Evaluation<T> evaluate(
+      String instructions, String data, String model, int maxOutput, Class<T> type) {
+    var result = structured(instructions, data, model, maxOutput, type);
+    return new Evaluation<>(result.body(), result.usage());
+  }
+
   private <T> Generated<T> structured(
       String instructions, String data, String model, int maxOutput, Class<T> type) {
     var response =
