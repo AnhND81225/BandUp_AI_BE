@@ -535,7 +535,7 @@ class AdvancedRagIntegrationTest {
     db.sql(
             """
             INSERT INTO rag_judgment(id,report_id,case_id,variant,result,sampled,disputed)
-            VALUES(:id,:report,:cid,'hybrid','{"claims":1,"pairs":1}',true,false)
+            VALUES(:id,:report,:cid,'hybrid','{"claims":1,"pairs":1,"exactPairs":0}',true,false)
             """)
         .param("id", judgment)
         .param("report", reportId)
@@ -553,7 +553,8 @@ class AdvancedRagIntegrationTest {
         409);
     String decisionPath = reportPath + "/results/" + judgment + "/review";
     post(decisionPath, new RagReviews.Decision(0L, "Impossible", 0, 1), reviewer(), 422);
-    var decision = new RagReviews.Decision(0L, "Evidence checked", 1, 1);
+    post(decisionPath, new RagReviews.Decision(0L, "Non-verbatim quote", 1, 1), reviewer(), 422);
+    var decision = new RagReviews.Decision(0L, "Evidence checked", 1, 0);
     post(decisionPath, decision, reviewer(), 200);
     post(decisionPath, decision, reviewer(), 409);
     mvc.perform(get(reportPath).with(metricsViewer))

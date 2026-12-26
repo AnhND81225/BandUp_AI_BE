@@ -39,6 +39,22 @@ Exact and Hybrid share one query embedding. The benchmark records top ten IDs an
 
 Content defaults to retrieval only. Set BANDUP_RAG_JUDGE_ENABLED only for a controlled evaluation. BANDUP_RAG_JUDGE_HYBRID_ONLY restricts generation to Hybrid. Live AI Tutor also requires BANDUP_RAG_JUDGE_LIVE and existing provider, quota and rate controls. Never enable live calls in CI. The evaluation generator uses up to three retrieved passages and a dedicated prompt. It does not replay the full learner workflow. Reference answers stay out of the prompts. Generation and judgment use the configured text model, so human checks remain necessary.
 
+The rag-v2 generator and judge receive identical one-based source numbers, question and purpose. The question identifies the text being corrected. Only source text counts as evidence. Put the corrected example in the claim and copy the applicable rule verbatim into the quote. The judge evaluates whether that quoted passage justifies the application. Case, whitespace and punctuation must match a contiguous passage in the specified source. No fuzzy matching, source substitution or automatic correction occurs.
+
+Case JSON and CSV include `exactPairs` and machine `citationStatuses` in original claim order. Prior reports can lack both fields. Inspect the assigned review queue for source text and both verdict flags. The first applicable status explains each machine outcome.
+
+| Status | Interpretation |
+| --- | --- |
+| MISSING_SOURCE | Source zero. Counts as missing and excluded from cited pairs. |
+| INVALID_SOURCE | A nonzero index outside the supplied list. Counts as an incorrect pair. |
+| EMPTY_QUOTE | A source was identified but the quote is blank. |
+| QUOTE_MISMATCH | No exact match in that source, even if another source matches. |
+| UNGROUNDED | The quote matches but the evidence does not support the claim. |
+| UNSUPPORTED_QUOTE | Grounded claim with an exact quote that does not justify it. |
+| SUPPORTED | Exact match, grounded claim and supporting quote. |
+
+Any status except SUPPORTED requires review. On v2, the reviewer can change semantic judgments within the exact-match count. Machine statuses remain available after review. Older reports retain their original scoring and review bounds. A changed prompt fingerprint cannot replay a previously charged request under the same ID.
+
 Faithfulness divides supported claims by claims. Citation Accuracy divides supported, exact-quote matches by cited pairs. Missing citations are counted separately. Empty denominators are unavailable. The reviewer checks a stratified 20% of judgments rounded up, plus every flagged judgment, counting overlaps once. Required decisions block final approval. Reviewed counts supersede machine counts while the original ratios remain available. Report review still requires independent evidence. Simulated results cannot authorize activation.
 
 ## 4. Time and cost
@@ -59,7 +75,7 @@ python3 -m unittest scripts/test_rag_dataset.py
 python3 scripts/rag-pilot.py --simulate
 ```
 
-The disposable pilot creates a synthetic source, indexes it, prepares one case and exercises both retrieval variants with Hybrid-only answer and judge. The simulated judge copies evidence locally. Its scores have no academic significance. For an explicitly authorized owner-only live run use `python3 scripts/rag-pilot.py --live` once in a private interactive terminal. Check the [text](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [embedding](https://developers.openai.com/api/docs/models/text-embedding-3-small) prices first. The isolated quota covers four calls, 60,000 tokens and USD 1 at the configured rates. Enter credentials only at the hidden prompt. Stop on error or unknown outcome. Never repeat a paid run automatically.
+The disposable pilot creates a synthetic source, indexes it, prepares one case and exercises both retrieval variants with Hybrid-only answer and judge. The simulated judge copies evidence locally. Its scores have no academic significance. The pilot prints only metrics, counts and status codes. Expect REVIEW if any citation needs attention, even with perfect Faithfulness. Never infer the cause of an older zero score without claim diagnostics. For an explicitly authorized owner-only live run use `python3 scripts/rag-pilot.py --live` once in a private interactive terminal. Check the [text](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [embedding](https://developers.openai.com/api/docs/models/text-embedding-3-small) prices first. The isolated quota covers four calls, 60,000 tokens and USD 1 at the configured rates. Enter credentials only at the hidden prompt. Stop on error or unknown outcome. Never repeat a paid run automatically.
 
 A production baseline needs 200 independently approved labels, actual provider results, completed human review, reconciled costs and stable corpus/model versions. No new thresholds are set by this change. Disable judge flags to stop new evaluation generation. Keep audit records and migrations in place.
 

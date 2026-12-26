@@ -35,6 +35,8 @@ Generation intentionally creates reusable KNOWLEDGE drafts. Its private quotatio
 
 ## Quality evidence and limitations
 
+For rag-v2 see the [citation diagnostics](RAG-BENCHMARK.md). AI Tutor checks numbered quotes and claim support. Content retains review limits and exposes machine statuses in case exports. The benchmark uses its own prompt. Learner verification and policy activation remain unchanged.
+
 The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. Independent labels and a live baseline remain outstanding.
 
 No real source permission or qualified human review is invented by automated tests. The native acceptance suite creates2 explicitly synthetic evaluation cases to test measurement and release denial; it is not the100-case production set. Existing M3 candidates remain drafts and M5 candidate labels remain pending genuine review.

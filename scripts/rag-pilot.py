@@ -72,7 +72,18 @@ def main():
                     hybrid = next(s for s in summary if s["variant"] == "hybrid")
                     if hybrid["FaithfulnessSamples"] != 1 or hybrid["embeddingProvider"] != ("OPENAI" if live else "SIMULATED"):
                         raise RuntimeError("Missing judge or unexpected provider")
-                    return {k: hybrid[k] for k in ("embeddingProvider","Recall5","Precision5","MRR","Ndcg10","Faithfulness","CitationAccuracy","searchMs","answerUsd","judgeUsd")}
+                    cases = read("content/rag/reports/"+report["id"]+"/results", publisher)
+                    case = next(c for c in cases if c["variant"] == "hybrid")
+                    statuses = case.get("citationStatuses")
+                    allowed = {"MISSING_SOURCE", "INVALID_SOURCE", "EMPTY_QUOTE", "QUOTE_MISMATCH",
+                               "UNGROUNDED", "UNSUPPORTED_QUOTE", "SUPPORTED"}
+                    if (case.get("version") != "rag-v2" or not isinstance(statuses, list)
+                            or not 1 <= len(statuses) <= 8 or any(code not in allowed for code in statuses)
+                            or len(statuses) != case["claims"] or statuses.count("SUPPORTED") != case["correct"]
+                            or statuses.count("MISSING_SOURCE") != case["missing"]):
+                        raise RuntimeError("Invalid citation diagnostics")
+                    diagnostics = {k: case[k] for k in ("claims", "pairs", "exactPairs", "correct", "missing", "citationStatuses")}
+                    return diagnostics | {k: hybrid[k] for k in ("embeddingProvider","Recall5","Precision5","MRR","Ndcg10","Faithfulness","CitationAccuracy","searchMs","answerUsd","judgeUsd")}
                 if row["state"] == "FAILED":
                     raise RuntimeError("Pilot stopped before completion")
                 time.sleep(1)
@@ -89,7 +100,8 @@ def main():
                 local.request,expect,identity,gateway,admin,performance_bank=run,coach_source=CASE["source"],
                 m5_quota=dict(maxRequests=4,maxConcurrent=1,maxTokens=60000,spendUsd=1,reason="One-case test only"))
             totals = read("ai/usage/summary",budget)
-        print("PASS isolated RAG pilot (not a release report)",json.dumps(result))
+        status = "PASS" if result["claims"] == result["correct"] else "REVIEW"
+        print(status, "isolated RAG pilot (not a release report)",json.dumps(result))
         print("Calls",totals.get("requests"),"estimated USD",totals.get("estimatedCostUsd"))
     finally:
         compose("down","--volumes","--remove-orphans")

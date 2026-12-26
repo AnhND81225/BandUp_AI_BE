@@ -46,6 +46,8 @@ final class RagAnalytics {
                   "missing",
                   "claims",
                   "pairs",
+                  "exactPairs",
+                  "citationStatuses",
                   "supported",
                   "correct",
                   "provider",

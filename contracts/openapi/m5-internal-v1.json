@@ -2132,7 +2132,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "exactPairs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "citationStatuses": {
+                      "type": "array",
+                      "description": "Machine outcomes in claim order for rag-v2",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "MISSING_SOURCE",
+                          "INVALID_SOURCE",
+                          "EMPTY_QUOTE",
+                          "QUOTE_MISMATCH",
+                          "UNGROUNDED",
+                          "UNSUPPORTED_QUOTE",
+                          "SUPPORTED"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }

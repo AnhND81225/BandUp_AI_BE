@@ -99,10 +99,12 @@ public class RagReviews {
               check(report, actor);
               var row =
                   store.one(
-                      "SELECT jsonb_build_object('version',version,'claims',result->'claims','pairs',result->'pairs')::text FROM rag_judgment WHERE report_id=:report AND id=:id AND (sampled OR disputed) FOR UPDATE",
+                      "SELECT jsonb_build_object('version',version,'claims',result->'claims','pairs',result->'pairs','exactPairs',result->'exactPairs')::text FROM rag_judgment WHERE report_id=:report AND id=:id AND (sampled OR disputed) FOR UPDATE",
                       Map.of("report", report, "id", id));
               store.version(row, "version", input.expectedVersion());
-              if (input.supported() > ((Number) row.get("claims")).intValue()
+              if (row.get("exactPairs") instanceof Number exact
+                      && input.correct() > exact.intValue()
+                  || input.supported() > ((Number) row.get("claims")).intValue()
                   || input.correct()
                       > Math.min(input.supported(), ((Number) row.get("pairs")).intValue()))
                 throw ContentStore.problem(422, "VALIDATION_FAILED", "Invalid evidence counts.");
