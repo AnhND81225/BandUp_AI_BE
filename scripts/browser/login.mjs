@@ -9,8 +9,8 @@ import { m10a } from "./m10a.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, onboarding, skills, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly } = JSON.parse((await lines.next()).value);
-const browser = await chromium.launch({ headless: true, ...(speaking?{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}:{}), ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
+const { origin, username, password, ui, onboarding, skills, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly, voiceUI } = JSON.parse((await lines.next()).value);
+const browser = await chromium.launch({ headless: true, ...(speaking?{args:["--use-fake-device-for-media-stream"]}:{}), ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
 let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
   // Refresh before fixture operations; never replay an Admin mutation after a 401.
@@ -152,6 +152,17 @@ async function registerLearner() {
 }
 async function run() {
 try {
+  if (voiceUI) {
+    phase = "Speaking login";
+    const context = await browser.newContext();
+    const page = await login(context, username, password);
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await page.getByRole("button", { name: "Skip setup", exact: true }).click();
+    await page.waitForURL("**/#today");
+    await m10a({ browser, page, context, origin, ui, fresh:true, admin, login, password,
+      step: name => phase = name });
+    return;
+  }
   if (skills) {
     const { checkSkills } = await import("./skills.mjs");
     await checkSkills({ origin, browser, login, username, password, admin, content, step: name => phase = name });
@@ -525,7 +536,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|voice-ui|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {

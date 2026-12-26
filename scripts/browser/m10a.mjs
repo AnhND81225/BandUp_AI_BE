@@ -1,7 +1,8 @@
+import { voiceJourney, removeRecording, leaveRecording } from "./voice-ui.mjs";
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 
-export async function m10a({browser,page,context,origin,ui,fresh=false,admin,login,password}) {
+export async function m10a({browser,page,context,origin,ui,fresh=false,admin,login,password,step}) {
   // Preserve unchanged abuse budgets shared with the earlier milestone checks.
   for(let i=0;!fresh && i<2;i++)await new Promise(resolve=>setTimeout(resolve,30500));
   const request=context.request;
@@ -14,33 +15,7 @@ export async function m10a({browser,page,context,origin,ui,fresh=false,admin,log
   let sid,mid,snapshot;
   try {
   if(ui){
-    await page.goto(origin+'/#speaking-studio');
-    await page.getByLabel('Your discussion topic',{exact:true}).fill('Describe a place you enjoy visiting.');
-    await page.getByLabel('Language focus',{exact:true}).selectOption('grammar.agreement');
-    await page.getByRole('button',{name:'Start voice session',exact:true}).click();
-    await page.getByRole('button',{name:'Record a turn',exact:true}).waitFor();
-    assert.equal(await page.getByRole('button',{name:'Record a turn',exact:true}).isDisabled(),true);
-    await page.getByRole('checkbox',{name:/I consent to private audio/}).check();
-    await page.evaluate(()=>{window.originalMicrophone=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Synthetic denied permission','NotAllowedError');};});
-    await page.getByRole('button',{name:'Record a turn',exact:true}).click();await page.getByRole('alert').filter({hasText:'Microphone permission was denied'}).waitFor();
-    await page.evaluate(()=>{window.testStreams=[];navigator.mediaDevices.getUserMedia=async(...args)=>{const stream=await window.originalMicrophone(...args);window.testStreams.push(stream);return stream;};});
-    await page.getByRole('button',{name:'Record a turn',exact:true}).click();await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor({state:'visible'});
-    await page.waitForFunction(()=>document.querySelector('meter')&&document.querySelector('[role="status"]')!==null);await new Promise(resolve=>setTimeout(resolve,2200));
-    await page.getByRole('button',{name:'Stop recording',exact:true}).click();await page.getByRole('button',{name:'Save recording privately',exact:true}).waitFor();
-    assert.equal(await page.evaluate(()=>window.testStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))),true);
-    const preview=page.locator('audio[aria-label="Unsaved recording preview"]');await preview.evaluate(audio=>audio.load());await page.waitForFunction(()=>document.querySelector('audio[aria-label="Unsaved recording preview"]').readyState>=1);
-    await page.getByRole('button',{name:'Save recording privately',exact:true}).click();await page.getByRole('button',{name:'Transcribe with Deepgram',exact:true}).waitFor();
-    sid=await page.getByLabel('Saved voice session',{exact:true}).inputValue();let saved=await(await request.get(origin+'/api/v1/practice/speaking/voice-sessions/'+sid)).json();mid=saved.recordings[0].id;
-    await page.getByRole('button',{name:'Transcribe with Deepgram',exact:true}).click();await page.getByText('Synthetic test transcript — no real speech recognition.',{exact:true}).waitFor({timeout:60000});
-    await page.getByLabel('Review or correct this transcript',{exact:true}).fill('Many students go to school. Learning helps our community.');await page.getByRole('button',{name:'Confirm reviewed turn',exact:true}).click();await page.getByText('Turn 1 · corrected transcript',{exact:true}).waitFor();
-    assert.equal(await page.evaluate(()=>Object.values({...localStorage}).some(v=>v.includes('Many students go to school. Learning helps our community.'))),false,'Private transcript must not enter device command storage');
-    await page.getByRole('button',{name:'Ask a grounded follow-up',exact:true}).click();await page.getByLabel('Saved speaking language feedback',{exact:true}).waitFor({timeout:60000});await page.getByRole('button',{name:'Finish session and request language review',exact:true}).click();await page.getByRole('status').filter({hasText:/^Session completed/}).waitFor();await page.getByLabel('Saved speaking language feedback',{exact:true}).waitFor({timeout:60000});
-    await page.reload();await page.getByRole('button',{name:/Open saved language review/}).click();await page.getByLabel('Saved speaking language feedback',{exact:true}).waitFor();
-    await page.getByRole('button',{name:/Open recording 1/}).click();const playback=page.locator('audio[aria-label="Saved private recording"]');await playback.waitFor();await playback.evaluate(audio=>audio.load());await page.waitForFunction(()=>document.querySelector('audio[aria-label="Saved private recording"]').readyState>=1);
-    await page.setViewportSize({width:390,height:844});
-    if(process.env.BANDUP_M10A_SCREENSHOT)await page.screenshot({path:process.env.BANDUP_M10A_SCREENSHOT,fullPage:true});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
-    console.log('PASS M10a native Chrome fake-microphone: consent, denied permission, actual MediaRecorder/WAV, private playback, correction, grounded follow-up/final, reload and mobile layout');
+    ({sid, mid} = await voiceJourney({page,context,origin,step}));
   }else{
     const session=await command('/practice/speaking/voice-sessions',{topic:'Synthetic personal topic',skillId:'grammar.agreement'});sid=session.id;mid=randomUUID();
     const audio=Buffer.alloc(64044);audio.write('RIFF');audio.writeUInt32LE(audio.length-8,4);audio.write('WAVEfmt ',8);audio.writeUInt32LE(16,16);audio.writeUInt16LE(1,20);audio.writeUInt16LE(1,22);audio.writeUInt32LE(16000,24);audio.writeUInt32LE(32000,28);audio.writeUInt16LE(2,32);audio.writeUInt16LE(16,34);audio.write('data',36);audio.writeUInt32LE(audio.length-44,40);
@@ -63,15 +38,16 @@ export async function m10a({browser,page,context,origin,ui,fresh=false,admin,log
     const csrf=await(await stranger.request.get(origin+'/api/v1/auth/csrf')).json();
     assert.equal((await stranger.request.delete(origin+'/api/v1/practice/media/'+mid,{headers:{[csrf.headerName]:csrf.token}})).status(),404);
   }finally{await stranger.close();}
+  console.log("PASS private recording denied to anonymous and other learner including deletion");
   const invalid=await request.get(origin+media.playbackUrl.replace(/expires=\d+/,'expires=1'));assert.equal(invalid.status(),403);
-  if(ui){page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete recording and derived feedback',exact:true}).click();await page.getByRole('button',{name:'Refresh saved voice state',exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('audio[aria-label="Saved private recording"]'));}else await command('/practice/media/'+mid,null,'DELETE');
+  if(ui) await removeRecording(page,step);
+  else await command('/practice/media/'+mid,null,'DELETE');
   const deleted=await(await request.get(origin+'/api/v1/practice/media/'+mid)).json();assert.equal(deleted.state,'DELETED');const session=await(await request.get(origin+'/api/v1/practice/speaking/voice-sessions/'+sid)).json();assert.equal(session.turns.length,0);assert.equal(session.snapshots.length,0);assert.equal((await request.get(origin+'/api/v1/ai/speech/jobs/'+mid)).status(),404);
-  if(ui){
-    await page.getByLabel('Saved voice session',{exact:true}).selectOption('');await page.getByLabel('Your discussion topic',{exact:true}).fill('Explain a hobby you enjoy.');await page.getByRole('button',{name:'Start voice session',exact:true}).click();await page.getByRole('checkbox',{name:/I consent to private audio/}).check();
-    await page.evaluate(()=>{window.activeVoiceStreams=[];const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...args)=>{const stream=await original(...args);window.activeVoiceStreams.push(stream);return stream;};});
-    await page.getByRole('button',{name:'Record a turn',exact:true}).click();await page.locator('meter').waitFor();await page.goto(origin+'/#settings');await page.waitForFunction(()=>window.activeVoiceStreams.length>0&&window.activeVoiceStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended')));
-    console.log('PASS M10a leaving Speaking stops active microphone tracks without submitting audio');
-  }
+  if(ui) await leaveRecording(page,step);
   console.log('PASS M10a real private S3 upload/playback, expiry, exact/edited transcript, three unscored language criteria and cross-service derived-data deletion (synthetic providers only)');
-  }catch(error){console.log('FAIL M10a states: '+(await page.getByRole('status').allTextContents()).filter(t=>/^(Recording|Transcription|Language response|Session)/.test(t)).join(' | '));console.log('FAIL M10a alert: '+(await page.getByRole('alert').allTextContents()).join(' | ').replace(/https?:\/\/\S+/g,'[url]').slice(0,600));throw error;}
+  }catch(error){
+    // Do not include audio URLs, transcripts or form values in failure diagnostics.
+    console.log("FAIL M10a recorded Speaking check");
+    throw error;
+  }
 }
