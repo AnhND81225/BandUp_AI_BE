@@ -6,6 +6,8 @@ The disposable acceptance harness checks one [Coach source](M15-COACH.md) from d
 
 ## Progress Analytics
 
+The paired [adaptive learning check](M18-PERSONALIZED-LEARNING.md) passed locally with `python3 scripts/local-check.py --adaptive-e2e`. It connects a diagnostic and two transfer attempts to Today, Progress and mistake evidence, including isolation between learners. Browser coverage is limited to synthetic same-day practice. The Learning Profile Maven suite passed 64 tests including 50 adaptive integration tests.
+
 The isolated [Reading and Listening check](M16-SKILL-BANK.md) passed locally with `python3 scripts/local-check.py --skills-e2e`. Two independent attempts produced two mistake patterns and the dashboard showed 15 seconds of active study. A second learner could not read either attempt and their assisted Reading result added no independent evidence. The check captured 11 views at two widths with simulated learner data.
 
 Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEARNING.md). The service suite covers default and extended windows, validation and owner isolation. Upgrade Learning Profile before the paired UI for comparisons. The UI supports the seven-day response on rollback. No new migration or change to tracking, grading or streaks is required.

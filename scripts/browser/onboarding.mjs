@@ -2,13 +2,20 @@ import { firstWriting } from "./first-writing.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 
-export function createOnboarding({ origin, profile, content, enabled, step }) {
+export function createOnboarding({
+  origin,
+  profile,
+  content,
+  enabled,
+  step,
+  directory = "artifacts/auth-onboarding",
+}) {
   let lesson;
-  const capture = createCapture(enabled, "artifacts/auth-onboarding");
+  const capture = createCapture(enabled, directory);
   const writing = firstWriting({ content, capture, step });
   const button = (page, name) =>
     page.getByRole("button", { name, exact: true });
-  async function firstLesson(page, context, initial) {
+  async function setupLesson(page, context, initial) {
     step("language selection");
     await page.waitForURL("**/#onboarding");
     await button(page, "English").waitFor();
@@ -54,6 +61,10 @@ export function createOnboarding({ origin, profile, content, enabled, step }) {
     assert.equal(lesson.content.type, "DIAGNOSTIC");
     assert.equal(lesson.state, "READY");
     await capture(page, "10-today");
+    return current;
+  }
+  async function firstLesson(page, context, initial) {
+    await setupLesson(page, context, initial);
     await button(page, "Start next lesson").click();
     await button(page, "Start independent task").click();
     const answer = page.getByRole("radio", { name: "work", exact: true });
@@ -119,7 +130,7 @@ export function createOnboarding({ origin, profile, content, enabled, step }) {
       "PASS password reset → same learner and goals → admin denied → session revoked",
     );
   }
-  return { capture, firstLesson, returningLearner };
+  return { capture, setupLesson, firstLesson, returningLearner };
 }
 
 export function createCapture(enabled, dir) {
@@ -131,7 +142,9 @@ export function createCapture(enabled, dir) {
     const desktop = page.viewportSize();
     for (const size of [desktop, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
       await page.evaluate(
         () =>
           new Promise((done) =>

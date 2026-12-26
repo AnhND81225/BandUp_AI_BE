@@ -43,6 +43,10 @@ GET `/api/v1/profile/dashboard?minutes=15` reads a consistent snapshot. The opti
 
 ## Verification and rollout
 
+Run `python3 scripts/local-check.py --adaptive-e2e` alone with the sibling FE and the same browser setup as `--auth-onboarding`. The disposable stack uses synthetic agreement questions and two Keycloak learners. Playwright checks invalid ranges and duration (422), premature completion (409), draft recovery, active assignment retention on refresh, completion replay, recurring mistakes across independent attempts and a correct answer on fresh content. A second learner must receive 404 for the first learner’s plan, lesson progress and mistake.
+
+The run checks one study day, a real pulse interval, separate planned minutes, the 7/30-day views and no same-day mastery or estimated band. It does not simulate elapsed days or certify grading quality. Desktop and mobile captures are local to `artifacts/adaptive/`.
+
 Test cold start, exhausted bank, active work versus due words, changed time budget, duplicate and revoked evidence, independent transfer, track changes, local midnight, queue depletion and repeated reads. Verify two-user isolation, expired sessions, conflict recovery and unchanged old clients. Reconcile submitted, delivered, evaluated and projected IDs after replay. Run Java verification, OpenAPI checks and paired browser contracts on disposable data.
 
 Exercise a mixed 100 VU Journey, Vocabulary and Grammar workload with the M14 spike profile. Require at least 100 completed workflows, zero failed workflows or unexpected 401s, HTTP failures below 1%, API and per-route p95 below 500 ms and p99 below 1000 ms. Report renewal checks and distinguish asynchronous grading latency. M17 measurements are a reference only.

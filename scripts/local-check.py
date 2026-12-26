@@ -53,9 +53,12 @@ GATEWAY_ORIGIN = ENV['PUBLIC_ORIGIN']
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
+ADAPTIVE = '--adaptive-e2e' in sys.argv
+if ADAPTIVE and sys.argv[1:] != ['--adaptive-e2e']:
+    raise SystemExit('Run --adaptive-e2e alone')
 ONBOARDING = '--auth-onboarding' in sys.argv
 SKILLS = '--skills-e2e' in sys.argv
-ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI
+ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI or ADAPTIVE
 if SKILLS and sys.argv[1:] != ['--skills-e2e']:
     raise SystemExit('Run --skills-e2e alone')
 if SKILLS and not shutil.which('say'):
@@ -153,7 +156,7 @@ def smoke():
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+    browser.stdin.write(json.dumps({'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
         'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
