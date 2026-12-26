@@ -8,6 +8,7 @@ import sys
 import time
 import uuid
 import rag_twenty as suite
+from rag_receipt import safe_code, snapshot
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,8 +45,16 @@ def main():
         if not key or any(c.isspace() for c in key):
             raise SystemExit("No valid credential entered.")
         local.ENV.update(OPENAI_API_KEY=key, PILOT_LIVE="true")
+    progress = {"stage": "startup", "completedCases": 0}
+    budget = None
+
     def expect(status, response, label):
         if response[0] != status:
+            code = response[0]
+            if type(code) is int and 100 <= code <= 599:
+                progress["http"] = code
+            if isinstance(response[1], dict):
+                progress["code"] = safe_code(response[1].get("code"))
             raise RuntimeError(f"HTTP {response[0]} during {label}")
         return response[1]
     def compose(*args):
@@ -54,6 +63,7 @@ def main():
     identity, gateway = local.ENV["IDENTITY_ORIGIN"], local.GATEWAY_ORIGIN
     try:
         compose("up", "-d", "--build", "--wait", "--wait-timeout", "300")
+        progress["stage"] = "login"
         admin = expect(200, local.request("POST", identity + "/realms/master/protocol/openid-connect/token",
                        dict(grant_type="password", client_id="admin-cli", username=local.ENV["KEYCLOAK_ADMIN_USER"],
                             password=local.ENV["KEYCLOAK_ADMIN_PASSWORD"]), form=True), "test login")["access_token"]
@@ -61,12 +71,16 @@ def main():
             return expect(200, local.request("GET", gateway+"/api/v1/admin/"+path, token=token), "read "+path.split("/")[0])
         def run(post, author, reviewer, publisher, source, reviewer_id, item):
             base = "/admin/content/rag"
+            progress["stage"] = "indexing"
             versions = [item["coachVersionId"]]
             if twenty:
                 publish = smoke.load("pilot_publish","m5-smoke.py").publish_fixture
                 for doc in suite.DOCUMENTS:
+                    progress["document"] = len(versions) + 1
                     versions.append(publish(local.request, expect, gateway, author, reviewer,
                                             publisher, source, reviewer_id, *doc))
+            progress.pop("document", None)
+            progress["stage"] = "collect-chunks"
             indexes = read("content/rag", publisher)["indexes"]
             chunks = []
             for version in versions:
@@ -82,18 +96,25 @@ def main():
                 draft = dict(label=label, purpose="COACH", mode="GUIDED", origin="AUTHORED",
                              referenceAnswer=CASE["answer"], sourceRef=CASE["id"])
                 drafts = [draft]
+            progress["stage"] = "prepare-dataset"
             batch = post(base+"/datasets/prepare", dict(name="Synthetic pilot", cases=drafts), author)
+            progress["stage"] = "review-fixtures"
             for case_id in batch["caseIds"]:
                 post(base+"/cases/"+case_id+"/review", dict(expectedVersion=0, approved=True,
                  evidence="Synthetic smoke only. Not an independent academic sign-off."), reviewer)
+            progress["stage"] = "enqueue"
             report = post(base+"/reports", dict(caseIds=batch["caseIds"], reviewerId=reviewer_id), publisher, 202)
+            progress["stage"] = "evaluation"
             for _ in range(230 if twenty else 150):
                 row = next(r for r in read("content/rag/reports", publisher) if r["id"] == report["id"])
+                progress["completedCases"] = len(row.get("outcomes", []))
                 if row["state"] == "COMPLETED":
+                    progress["stage"] = "results"
                     summary = read("content/rag/reports/"+report["id"], publisher)
                     hybrid = next(s for s in summary if s["variant"] == "hybrid")
                     if twenty:
                         rows = read("content/rag/reports/"+report["id"]+"/results", publisher)
+                        progress["stage"] = "check-results"
                         return suite.report(batch["caseIds"], drafts, rows, hybrid, live)
                     if hybrid["FaithfulnessSamples"] != 1 or hybrid["embeddingProvider"] != ("OPENAI" if live else "SIMULATED"):
                         raise RuntimeError("Missing judge or unexpected provider")
@@ -110,21 +131,28 @@ def main():
                     diagnostics = {k: case[k] for k in ("claims", "pairs", "exactPairs", "correct", "missing", "citationStatuses")}
                     return diagnostics | {k: hybrid[k] for k in ("embeddingProvider","Recall5","Precision5","MRR","Ndcg10","Faithfulness","CitationAccuracy","searchMs","answerUsd","judgeUsd")}
                 if row["state"] == "FAILED":
+                    progress["code"] = safe_code(row.get("error_code"))
                     raise RuntimeError("Pilot stopped before completion")
                 time.sleep(1)
+            progress["stage"] = "evaluation-timeout"
             raise RuntimeError("Pilot timeout")
         with contextlib.redirect_stdout(io.StringIO()):
+            progress["stage"] = "budget-login"
             budget = smoke.load("pilot_budget","m5-smoke.py").budget_actor(local.request,expect,identity,gateway,admin)
+            progress["stage"] = "rate-cards"
             for model, kind, prices in [(MODEL,"TEXT",(0.4,0.1,1.6)),(EMBED,"EMBEDDING",(0.02,0.02,0))]:
                 card = dict(model=model,kind=kind,inputPerMillion=prices[0],cachedPerMillion=prices[1],
                             outputPerMillion=prices[2],sourceRef="https://developers.openai.com/api/docs/models/"+model,
                             reason="Isolated synthetic pilot")
                 expect(200,local.request("POST",gateway+"/api/v1/admin/ai/rate-cards",card,budget,
                        extra_headers={"Idempotency-Key":str(uuid.uuid4())}),"install test rate card")
+            progress["stage"] = "fixtures-and-first-index"
             result = smoke.load("pilot_content","content-smoke.py").prepare(
                 local.request,expect,identity,gateway,admin,performance_bank=run,coach_source=CASE["source"],
                 m5_quota=dict(maxRequests=calls,maxConcurrent=1,maxTokens=tokens,spendUsd=usd,reason="Synthetic pilot only"))
+            progress["stage"] = "usage"
             totals = read("ai/usage/summary",budget)
+        progress["stage"] = "reconcile"
         if twenty:
             suite.verify_usage(totals, live, result["hybrid"]["FaithfulnessSamples"])
             passed = result["passed"] == 20
@@ -133,14 +161,36 @@ def main():
         status = "PASS" if passed else "REVIEW"
         print(status, "isolated RAG pilot (not a release report)",json.dumps(result))
         print("Calls",totals.get("requests"),"estimated USD",totals.get("estimatedCostUsd"))
+    except (Exception, KeyboardInterrupt) as exc:
+        receipt = dict(progress, mode="live" if live else "simulation", ledger=None)
+        if isinstance(exc, KeyboardInterrupt):
+            receipt["interrupted"] = True
+        if budget:
+            def fetch(path):
+                status, body = local.request("GET", gateway+"/api/v1/admin/"+path, token=budget)
+                if status != 200:
+                    raise RuntimeError("Ledger unavailable")
+                return body
+            receipt.update(snapshot(fetch))
+        print("INCOMPLETE", json.dumps(receipt), file=sys.stderr, flush=True)
+        raise
     finally:
-        compose("down","--volumes","--remove-orphans")
-        local.ENV.pop("OPENAI_API_KEY",None)
+        failed = sys.exc_info()[0] is not None
+        try:
+            compose("down","--volumes","--remove-orphans")
+        except Exception:
+            print("Cleanup incomplete. Check the disposable project. Do not repeat the pilot.", file=sys.stderr)
+            if not failed:
+                raise SystemExit(1)
+        finally:
+            local.ENV.pop("OPENAI_API_KEY",None)
 
 
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        raise SystemExit("Interrupted. Do not retry paid calls.")
     except Exception as exc:
         if sys.argv[1:] in (["--simulate"], ["--simulate-20"]):
             print(str(exc) if type(exc) is RuntimeError else "Simulation failed: "+type(exc).__name__)
