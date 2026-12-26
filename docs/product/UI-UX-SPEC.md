@@ -18,6 +18,12 @@ blocking saved attempts or implying an overall score. Keep unavailable exams sec
 Admin status filters operate on loaded jobs only. Maintain version checks, permissions,
 privacy verification and both publication acknowledgements.
 
+Use the current shared BandUp branding across authentication, learner and Admin screens. Keep button labels clear of arrows and preserve native select indicators in forced-colour mode. Show progress only when the plan has tasks. Keep the learning record accessible if the plan request fails.
+
+Explain when feedback is withheld because evidence could not be verified. Keep the submission available and distinguish evidence errors from quota limits. Retry only on explicit action, follow the returned evaluation ID and respect server revision limits.
+
+In Writing feedback, keep the summary and next action easy to find. Link a criterion only to its own comments. Preserve paragraph breaks in the submitted essay and let learners move between highlights and comments using “Show in essay”, previous and next controls. Keep correction drafts when switching comments. Stack panels on small screens and keep citations keyboard accessible.
+
 ## Owner presentation follow-up — 14/12/2026
 
 Across the production FE, navigation/download links use the shared rounded button treatment

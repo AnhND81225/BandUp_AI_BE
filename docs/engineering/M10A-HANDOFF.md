@@ -18,6 +18,14 @@ RustFS1.0.7 is private S3 infrastructure, not a new domain service. Official [Ru
 
 ## Verification
 
+Run `python3 scripts/local-check.py --speaking-e2e` alone with Docker, Playwright Chromium or the configured Chrome, and dependencies installed in `scripts/browser` and `../BandUp_AI_FE`. This builds the paired frontend and uses isolated loopback ports, disposable Keycloak users, private RustFS storage and synthetic grammar material. The browser uses a virtual microphone. No provider keys or personal audio are required.
+
+- Start at Practice, select Speaking Part 2 and run the timer without requesting microphone access. Open Record and review, choose a personal topic and verify consent and permission denial.
+- Discard one take, preview another and check that only explicit saving creates an upload. Verify simulated transcription, retained original text, a corrected turn, grounded follow-up and three language criteria with supporting citations. Reload, reopen saved feedback and play the private audio.
+- Check anonymous playback denial, another learner’s failed read and delete attempts, an invalid expiry and private no-store delivery. Cancel deletion, then confirm it. Verify deleted media state, cleared turns and snapshots and an unavailable transcription job. Leave a new session while recording and check that all tracks stop without a saved take.
+
+The run writes 26 full-page images under `artifacts/speaking/` at widths of 1280 and 390 pixels. The mobile captures resize the same browser session. Real microphone compatibility, provider accuracy, provider retention and IELTS calibration remain outside this check.
+
 See `verification-m10a.json` and paired PR checks for actual completed results. In-progress checks are not release evidence. Deterministic providers are visibly SIMULATED; real Deepgram/OpenAI calls and acoustic quality remain untested until owner supplies keys for an owner-run check. Failures corrected during development include a missing duration SQL binding, multi-constructor Spring injection, immutable-media/delete races, original transcripts entering device command storage, signed media URL validation, FE microphone/CSP denial and formatting/build sequencing. No tests or security gates were disabled.
 
 ## Migration, deployment and backout

@@ -24,7 +24,10 @@ for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSW
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
 COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '--profile', 'messaging', '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
-SPEAKING_ONLY = '--speaking-only' in sys.argv
+VOICE_UI = '--speaking-e2e' in sys.argv
+if VOICE_UI and sys.argv[1:] != ['--speaking-e2e']:
+    raise SystemExit('Run --speaking-e2e alone')
+SPEAKING_ONLY = '--speaking-only' in sys.argv or VOICE_UI
 WITH_SPEAKING = '--speaking' in sys.argv or SPEAKING_ONLY
 if WITH_SPEAKING:
     ENV.update(MEDIA_S3_ACCESS_KEY='TESTONLY'+secrets.token_hex(7).upper(), MEDIA_S3_SECRET_KEY=secrets.token_urlsafe(32), MEDIA_SIGNING_KEY=secrets.token_urlsafe(32))
@@ -52,7 +55,7 @@ FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
 ONBOARDING = '--auth-onboarding' in sys.argv
 SKILLS = '--skills-e2e' in sys.argv
-ISOLATED_UI = ONBOARDING or SKILLS
+ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI
 if SKILLS and sys.argv[1:] != ['--skills-e2e']:
     raise SystemExit('Run --skills-e2e alone')
 if SKILLS and not shutil.which('say'):
@@ -144,14 +147,14 @@ def smoke():
     if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
     elif installed_chrome := shutil.which('google-chrome'):
         browser_env['BANDUP_TEST_CHROME'] = installed_chrome
-    if WITH_FRONTEND and WITH_SPEAKING:
+    if WITH_FRONTEND and WITH_SPEAKING and not VOICE_UI:
         screenshot=ROOT.parent.parent/'work/m10a-speaking-mobile.png'
         screenshot.parent.mkdir(parents=True,exist_ok=True)
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:

@@ -12,6 +12,8 @@ Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEA
 
 ## Practice Library
 
+The [Speaking and recording check](M10A-HANDOFF.md) passed locally with `python3 scripts/local-check.py --speaking-e2e`. Playwright verified the timer, consent, permission denial, browser recording, private playback after reload, transcript edits, cited feedback, cross-account isolation, deletion and microphone cleanup. The 13 desktop and mobile pairs use a virtual microphone and simulated speech and language providers. Live provider validation remains separate.
+
 The [published bank](M16-SKILL-BANK.md) supports optional title and objective search, exact difficulty and scoped level discovery. The Content Service suite covers validation, track scope and literal matching. Deploy Content before the paired UI and revert the UI first on rollback. No migration or change to grading, ownership or publication is required.
 
 ## 19 December 2026 · M20 guided learning
