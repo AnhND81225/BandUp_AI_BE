@@ -1,7 +1,10 @@
 package com.bandup.aitutor.generation;
 
 import com.bandup.aitutor.persistence.AiStore;
-import com.bandup.aitutor.provider.*;
+import com.bandup.aitutor.provider.AiProvider;
+import com.bandup.aitutor.provider.LocalProvider;
+import com.bandup.aitutor.provider.OpenAiProvider;
+import com.bandup.aitutor.provider.ProviderFailure;
 import com.bandup.aitutor.usage.UsageLedger;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

@@ -70,14 +70,21 @@ Use GET /api/v1/admin/content/rag/reports/{id} with optional skill and purpose f
 ## 6. Verification and release
 
 ```sh
-python3 -m unittest scripts/test_rag_dataset.py
+python3 -m unittest discover -s scripts -p 'test_rag*.py'
 ./mvnw -B -pl gateway,services/content-service,services/ai-tutor-service test
 python3 scripts/rag-pilot.py --simulate
+python3 scripts/rag-pilot.py --simulate-20
 ```
 
 The disposable pilot creates a synthetic source, indexes it, prepares one case and exercises both retrieval variants with Hybrid-only answer and judge. The simulated judge copies evidence locally. Its scores have no academic significance. The pilot prints only metrics, counts and status codes. Expect REVIEW if any citation needs attention, even with perfect Faithfulness. Never infer the cause of an older zero score without claim diagnostics. For an explicitly authorized owner-only live run use `python3 scripts/rag-pilot.py --live` once in a private interactive terminal. Check the [text](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [embedding](https://developers.openai.com/api/docs/models/text-embedding-3-small) prices first. The isolated quota covers four calls, 60,000 tokens and USD 1 at the configured rates. Enter credentials only at the hidden prompt. Stop on error or unknown outcome. Never repeat a paid run automatically.
 
 The owner-reported rag-v2 OpenAI pilot on one synthetic Coach case returned one claim, one cited pair, one exact match, one SUPPORTED decision and zero missing citations. Hybrid Recall@5, MRR, nDCG@10, Faithfulness and Citation Accuracy each measured 1.0. Precision@5 measured 0.2 with one gold chunk. Search took 11 ms. Four calls totaled an estimated USD 0.00044896, including USD 0.0002632 for generation and USD 0.0001844 for judging. This single observation cannot establish a system-wide improvement or explain the earlier rag-v1 failure.
+
+The 20-case pilot uses five original synthetic documents and one disposable report. Both search methods receive all 20 queries. Hybrid alone generates answers and judgments for retrieved evidence. The 16 positive cases include bilingual questions and misleading instructions across Coach, Assessment, Revision and both Speaking purposes. The audio purpose uses a text transcript. Four negative cases exercise track and skill filters. Two Writing sources compete in the same scope. Reference answers document intended behavior and are withheld from generation. A supported response still needs human checking against the expected answer.
+
+The owner-only command is `python3 scripts/rag-pilot.py --live-20`. Use a private terminal after checking the displayed rates and budget. At the single-pilot usage level, 20 times USD 0.00044896 is about USD 0.009. Actual token counts vary. The isolated ledger limits the run to 57 calls (5 ingestion, 20 shared queries, 16 answers and 16 judgments), 200,000 tokens, one concurrent reservation and USD 0.10 by rate card. Never retry a failed or uncertain paid run automatically. Simulated mode records only the 25 embedding operations because local judgments do not use the provider.
+
+Use the stable pilot IDs to locate findings in the printed JSON. A positive case passes when Hybrid ranks the gold passage first and all claims have supported citations. Both variants must return no context on negative cases. REVIEW flags mismatches. A ledger mismatch or incomplete report stops the run. The disposable stack is removed at exit, so retain the sanitized output. The pending count indicates judgments requiring independent review. Pilot approvals use synthetic identities and provide no academic sign-off.
 
 A production baseline needs 200 independently approved labels, actual provider results, completed human review, reconciled costs and stable corpus/model versions. No new thresholds are set by this change. Disable judge flags to stop new evaluation generation. Keep audit records and migrations in place.
 

@@ -1,4 +1,4 @@
-"""One disposable synthetic benchmark. Only the owner may use --live in a private TTY."""
+"""Disposable synthetic benchmarks. Only the owner may use --live in a private TTY."""
 import contextlib
 import getpass
 import importlib.util
@@ -7,6 +7,7 @@ import json
 import sys
 import time
 import uuid
+import rag_twenty as suite
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,9 +20,11 @@ EMBED = "text-embedding-3-small"
 
 
 def main():
-    if sys.argv[1:] not in (["--simulate"], ["--live"]):
-        raise SystemExit("Choose --simulate or owner-only --live")
-    live = sys.argv[1] == "--live"
+    if len(sys.argv)!=2 or sys.argv[1] not in ("--simulate", "--live", "--simulate-20", "--live-20"):
+        raise SystemExit("Choose --simulate, --simulate-20, owner-only --live or --live-20")
+    live = sys.argv[1] in ("--live","--live-20")
+    twenty = sys.argv[1].endswith("-20")
+    calls, tokens, usd = (suite.CALLS, suite.TOKENS, float(suite.USD)) if twenty else (4,60000,1)
     local = smoke.isolated_stack()
     if not live:
         del local.COMPOSE[-2:]
@@ -30,9 +33,12 @@ def main():
     if live:
         if not sys.stdin.isatty() or not sys.stderr.isatty():
             raise SystemExit("Owner terminal required")
-        print("One synthetic case. Maximum 4 calls, 60000 tokens and USD 1 by rate card.")
+        if twenty:
+            print("20 synthetic cases. Expected approximately USD 0.01 based on the single pilot.")
+        print(f"Maximum {calls} calls, {tokens} tokens and USD {usd} by rate card.")
         print("Check standard USD/million rates first: gpt-4.1-mini 0.40/0.10/1.60, text-embedding-3-small 0.02.")
-        if input("If rates match, type RUN 4 PAID CALLS: ") != "RUN 4 PAID CALLS":
+        phrase = f"RUN {calls} PAID CALLS"
+        if input(f"If rates match, type {phrase}: ") != phrase:
             return
         key = getpass.getpass("OpenAI API key (hidden): ").strip()
         if not key or any(c.isspace() for c in key):
@@ -55,21 +61,40 @@ def main():
             return expect(200, local.request("GET", gateway+"/api/v1/admin/"+path, token=token), "read "+path.split("/")[0])
         def run(post, author, reviewer, publisher, source, reviewer_id, item):
             base = "/admin/content/rag"
-            index = next(i for i in read("content/rag", publisher)["indexes"] if i["version_id"] == item["coachVersionId"])
-            chunk = read("content/rag/indexes/"+index["id"]+"/chunks", publisher)[0]["id"]
-            label = dict(queryText=CASE["question"], track="Academic", skillId="writing.task2", language="en",
-                         category="ANSWERABLE", goldChunks=[chunk], reviewerId=reviewer_id)
-            draft = dict(label=label, purpose="COACH", mode="GUIDED", origin="AUTHORED",
-                         referenceAnswer=CASE["answer"], sourceRef=CASE["id"])
-            batch = post(base+"/datasets/prepare", dict(name="Synthetic pilot", cases=[draft]), author)
-            post(base+"/cases/"+batch["caseIds"][0]+"/review", dict(expectedVersion=0, approved=True,
+            versions = [item["coachVersionId"]]
+            if twenty:
+                publish = smoke.load("pilot_publish","m5-smoke.py").publish_fixture
+                for doc in suite.DOCUMENTS:
+                    versions.append(publish(local.request, expect, gateway, author, reviewer,
+                                            publisher, source, reviewer_id, *doc))
+            indexes = read("content/rag", publisher)["indexes"]
+            chunks = []
+            for version in versions:
+                index = next(i for i in indexes if i["version_id"] == version)
+                chunk, = read("content/rag/indexes/"+index["id"]+"/chunks", publisher)
+                chunks.append(chunk["id"])
+            if twenty:
+                drafts = suite.drafts(chunks, reviewer_id)
+            else:
+                chunk = chunks[0]
+                label = dict(queryText=CASE["question"], track="Academic", skillId="writing.task2", language="en",
+                             category="ANSWERABLE", goldChunks=[chunk], reviewerId=reviewer_id)
+                draft = dict(label=label, purpose="COACH", mode="GUIDED", origin="AUTHORED",
+                             referenceAnswer=CASE["answer"], sourceRef=CASE["id"])
+                drafts = [draft]
+            batch = post(base+"/datasets/prepare", dict(name="Synthetic pilot", cases=drafts), author)
+            for case_id in batch["caseIds"]:
+                post(base+"/cases/"+case_id+"/review", dict(expectedVersion=0, approved=True,
                  evidence="Synthetic smoke only. Not an independent academic sign-off."), reviewer)
             report = post(base+"/reports", dict(caseIds=batch["caseIds"], reviewerId=reviewer_id), publisher, 202)
-            for _ in range(150):
+            for _ in range(230 if twenty else 150):
                 row = next(r for r in read("content/rag/reports", publisher) if r["id"] == report["id"])
                 if row["state"] == "COMPLETED":
                     summary = read("content/rag/reports/"+report["id"], publisher)
                     hybrid = next(s for s in summary if s["variant"] == "hybrid")
+                    if twenty:
+                        rows = read("content/rag/reports/"+report["id"]+"/results", publisher)
+                        return suite.report(batch["caseIds"], drafts, rows, hybrid, live)
                     if hybrid["FaithfulnessSamples"] != 1 or hybrid["embeddingProvider"] != ("OPENAI" if live else "SIMULATED"):
                         raise RuntimeError("Missing judge or unexpected provider")
                     cases = read("content/rag/reports/"+report["id"]+"/results", publisher)
@@ -93,14 +118,19 @@ def main():
             for model, kind, prices in [(MODEL,"TEXT",(0.4,0.1,1.6)),(EMBED,"EMBEDDING",(0.02,0.02,0))]:
                 card = dict(model=model,kind=kind,inputPerMillion=prices[0],cachedPerMillion=prices[1],
                             outputPerMillion=prices[2],sourceRef="https://developers.openai.com/api/docs/models/"+model,
-                            reason="One-case isolated synthetic pilot")
+                            reason="Isolated synthetic pilot")
                 expect(200,local.request("POST",gateway+"/api/v1/admin/ai/rate-cards",card,budget,
                        extra_headers={"Idempotency-Key":str(uuid.uuid4())}),"install test rate card")
             result = smoke.load("pilot_content","content-smoke.py").prepare(
                 local.request,expect,identity,gateway,admin,performance_bank=run,coach_source=CASE["source"],
-                m5_quota=dict(maxRequests=4,maxConcurrent=1,maxTokens=60000,spendUsd=1,reason="One-case test only"))
+                m5_quota=dict(maxRequests=calls,maxConcurrent=1,maxTokens=tokens,spendUsd=usd,reason="Synthetic pilot only"))
             totals = read("ai/usage/summary",budget)
-        status = "PASS" if result["claims"] == result["correct"] else "REVIEW"
+        if twenty:
+            suite.verify_usage(totals, live, result["hybrid"]["FaithfulnessSamples"])
+            passed = result["passed"] == 20
+        else:
+            passed = result["claims"] == result["correct"]
+        status = "PASS" if passed else "REVIEW"
         print(status, "isolated RAG pilot (not a release report)",json.dumps(result))
         print("Calls",totals.get("requests"),"estimated USD",totals.get("estimatedCostUsd"))
     finally:
@@ -112,5 +142,8 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        print(str(exc) if type(exc) is RuntimeError and not sys.argv[1:] == ["--live"] else "Pilot incomplete. Do not retry paid calls.")
+        if sys.argv[1:] in (["--simulate"], ["--simulate-20"]):
+            print(str(exc) if type(exc) is RuntimeError else "Simulation failed: "+type(exc).__name__)
+        else:
+            print("Pilot incomplete. Do not retry paid calls.")
         sys.exit(1)
