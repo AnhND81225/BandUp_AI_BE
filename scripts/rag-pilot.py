@@ -1,6 +1,7 @@
 """Disposable synthetic benchmarks. Only the owner may use --live in a private TTY."""
 import contextlib
 import getpass
+from functools import partial
 import importlib.util
 import io
 import json
@@ -8,6 +9,7 @@ import sys
 import time
 import uuid
 import rag_twenty as suite
+from rag_pilot_http import PilotHttp
 from rag_receipt import safe_code, snapshot
 from pathlib import Path
 
@@ -26,9 +28,7 @@ def main():
     live = sys.argv[1] in ("--live","--live-20")
     twenty = sys.argv[1].endswith("-20")
     calls, tokens, usd = (suite.CALLS, suite.TOKENS, float(suite.USD)) if twenty else (4,60000,1)
-    local = smoke.isolated_stack()
-    if not live:
-        del local.COMPOSE[-2:]
+    local = smoke.isolated_stack(paid=live)
     local.COMPOSE += ["-f", str(ROOT / "infra/compose.rag-pilot.yaml")]
     local.ENV.update(OPENAI_TEXT_MODEL=MODEL, OPENAI_EMBEDDING_MODEL=EMBED)
     if live:
@@ -61,23 +61,24 @@ def main():
         if local.compose(*args, capture=True, check=False).returncode:
             raise RuntimeError("Disposable compose operation failed: " + args[0])
     identity, gateway = local.ENV["IDENTITY_ORIGIN"], local.GATEWAY_ORIGIN
+    request = PilotHttp(partial(local.request, timeout=45), gateway, progress)
     try:
-        compose("up", "-d", "--build", "--wait", "--wait-timeout", "300")
+        compose("up", "-d", "--build", "--wait", "--wait-timeout", "300", "gateway")
         progress["stage"] = "login"
-        admin = expect(200, local.request("POST", identity + "/realms/master/protocol/openid-connect/token",
+        admin = expect(200, request("POST", identity + "/realms/master/protocol/openid-connect/token",
                        dict(grant_type="password", client_id="admin-cli", username=local.ENV["KEYCLOAK_ADMIN_USER"],
                             password=local.ENV["KEYCLOAK_ADMIN_PASSWORD"]), form=True), "test login")["access_token"]
         def read(path, token):
-            return expect(200, local.request("GET", gateway+"/api/v1/admin/"+path, token=token), "read "+path.split("/")[0])
-        def run(post, author, reviewer, publisher, source, reviewer_id, item):
+            return expect(200, request("GET", gateway+"/api/v1/admin/"+path, token=token), "read "+path.split("/")[0])
+        def run(post, author, reviewer, publisher, source, reviewer_id, first_version):
             base = "/admin/content/rag"
             progress["stage"] = "indexing"
-            versions = [item["coachVersionId"]]
+            versions = [first_version]
             if twenty:
-                publish = smoke.load("pilot_publish","m5-smoke.py").publish_fixture
+                publish = m5.publish_fixture
                 for doc in suite.DOCUMENTS:
                     progress["document"] = len(versions) + 1
-                    versions.append(publish(local.request, expect, gateway, author, reviewer,
+                    versions.append(publish(request, expect, gateway, author, reviewer,
                                             publisher, source, reviewer_id, *doc))
             progress.pop("document", None)
             progress["stage"] = "collect-chunks"
@@ -138,18 +139,23 @@ def main():
             raise RuntimeError("Pilot timeout")
         with contextlib.redirect_stdout(io.StringIO()):
             progress["stage"] = "budget-login"
-            budget = smoke.load("pilot_budget","m5-smoke.py").budget_actor(local.request,expect,identity,gateway,admin)
+            m5 = smoke.load("pilot_budget","m5-smoke.py")
+            budget = m5.budget_actor(request,expect,identity,gateway,admin)
             progress["stage"] = "rate-cards"
             for model, kind, prices in [(MODEL,"TEXT",(0.4,0.1,1.6)),(EMBED,"EMBEDDING",(0.02,0.02,0))]:
                 card = dict(model=model,kind=kind,inputPerMillion=prices[0],cachedPerMillion=prices[1],
                             outputPerMillion=prices[2],sourceRef="https://developers.openai.com/api/docs/models/"+model,
                             reason="Isolated synthetic pilot")
-                expect(200,local.request("POST",gateway+"/api/v1/admin/ai/rate-cards",card,budget,
+                expect(200,request("POST",gateway+"/api/v1/admin/ai/rate-cards",card,budget,
                        extra_headers={"Idempotency-Key":str(uuid.uuid4())}),"install test rate card")
-            progress["stage"] = "fixtures-and-first-index"
-            result = smoke.load("pilot_content","content-smoke.py").prepare(
-                local.request,expect,identity,gateway,admin,performance_bank=run,coach_source=CASE["source"],
-                m5_quota=dict(maxRequests=calls,maxConcurrent=1,maxTokens=tokens,spendUsd=usd,reason="Synthetic pilot only"))
+            progress["stage"] = "source-review"
+            content = smoke.load("pilot_content", "content-smoke.py")
+            actors = content.reviewed_source(request, expect, identity, gateway, admin)
+            progress.update(stage="fixtures-and-first-index", document=1)
+            quota = dict(maxRequests=calls, maxConcurrent=1, maxTokens=tokens,
+                         spendUsd=usd, reason="Synthetic pilot only")
+            first = m5.prepare_with_budget(request, expect, gateway, budget, *actors[1:], quota, CASE["source"])
+            result = run(*actors, first)
             progress["stage"] = "usage"
             totals = read("ai/usage/summary",budget)
         progress["stage"] = "reconcile"
@@ -159,6 +165,9 @@ def main():
         else:
             passed = result["claims"] == result["correct"]
         status = "PASS" if passed else "REVIEW"
+        if twenty:
+            result["recovery"] = {k: progress.get(k, 0) for k in (
+                "readRetries", "publishChecks", "confirmedPublishes", "publishRetries")}
         print(status, "isolated RAG pilot (not a release report)",json.dumps(result))
         print("Calls",totals.get("requests"),"estimated USD",totals.get("estimatedCostUsd"))
     except (Exception, KeyboardInterrupt) as exc:

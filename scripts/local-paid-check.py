@@ -9,11 +9,12 @@ def load(name,file):
 
 CASE = json.loads((ROOT/'scripts/fixtures/coach-writing.json').read_text())
 
-def isolated_stack():
+def isolated_stack(*, paid=True):
     local=load('local_check_paid','local-check.py')
-    local.PROJECT=local.PROJECT.replace('bandup-check-','bandup-paid-check-')
+    local.PROJECT=local.PROJECT.replace('bandup-check-','bandup-paid-check-' if paid else 'bandup-rag-sim-')
     local.COMPOSE[local.COMPOSE.index('-p')+1]=local.PROJECT
-    local.COMPOSE+=['-f',str(ROOT/'infra/compose.paid-check.yaml')]
+    if paid:
+        local.COMPOSE+=['-f',str(ROOT/'infra/compose.paid-check.yaml')]
     with socket.socket() as gateway, socket.socket() as auth:
         gateway.bind(('127.0.0.1', 0))
         auth.bind(('127.0.0.1', 0))

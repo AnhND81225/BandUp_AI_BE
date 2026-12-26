@@ -35,7 +35,7 @@ Generation intentionally creates reusable KNOWLEDGE drafts. Its private quotatio
 
 ## Quality evidence and limitations
 
-For rag-v2 see the [citation diagnostics](RAG-BENCHMARK.md). AI Tutor checks numbered quotes and claim support. Content retains review limits and exposes machine statuses in case exports. The benchmark uses its own prompt. The [20-case pilot](RAG-BENCHMARK.md#6-verification-and-release) reuses M5 fixture publication and existing dataset, review, reporting and quota endpoints. It needs no new migration or learner route. Learner verification and policy activation remain unchanged.
+For rag-v2 see the [citation diagnostics](RAG-BENCHMARK.md). AI Tutor checks numbered quotes and claim support. Content retains review limits and exposes machine statuses in case exports. The benchmark uses its own prompt. The [20-case pilot](RAG-BENCHMARK.md#6-verification-and-release) reuses M5 fixture publication and existing dataset, review, reporting and quota endpoints. The isolated runner reuses the budget identity and limits retries to transient Admin reads and one verified READY publication with its original key. The simulation scripts in section 6 cover repeated runs and lost acknowledgments. It needs no new migration or learner route. Learner verification and policy activation remain unchanged.
 
 The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. Independent labels and a live baseline remain outstanding.
 

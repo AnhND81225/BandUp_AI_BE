@@ -17,6 +17,9 @@ def budget_actor(request,expect,identity,gateway,admin_token):
 
 def prepare(request,expect,identity,gateway,admin,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
     token=budget_actor(request,expect,identity,gateway,admin)
+    return prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota,coach_source)
+
+def prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
     def command(path,body,who=token,method='POST',expected=200):return expect(expected,request(method,gateway+'/api/v1'+path,body,who,extra_headers={'Idempotency-Key':str(uuid.uuid4())}),'M5 '+path.rsplit('/',1)[-1])
     policy={'enabled':True,'maxRequests':1000,'maxTokens':10000000,'maxInputTokens':50000,'maxOutputTokens':2048,'maxConcurrent':10,'spendUsd':None,'reason':'Synthetic fake-provider allowance in disposable test stack only'}
     if quota:policy.update(quota)

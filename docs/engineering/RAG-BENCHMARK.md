@@ -74,7 +74,13 @@ python3 -m unittest discover -s scripts -p 'test_rag*.py'
 ./mvnw -B -pl gateway,services/content-service,services/ai-tutor-service test
 python3 scripts/rag-pilot.py --simulate
 python3 scripts/rag-pilot.py --simulate-20
+python3 scripts/rag-stability.py
+python3 scripts/rag-recovery-check.py
 ```
+
+The two repeatability checks take no arguments. The stability runner starts three fresh stacks sequentially and stops at the first failure. Each run requires 20 passing cases, 40 result rows across both retrieval methods, 16 Hybrid judgments, four abstentions, four pending reviews and exactly 25 simulated embedding calls. The recovery check runs a separate 20-case simulation. It injects an HTTP 503 before the first document reaches publication and drops the success response for the second. It checks the publication keys, the number of requests per document and the same embedding budget.
+
+The pilot starts Gateway, Redis, Keycloak, PostgreSQL, Content and AI Tutor in a disposable project. It reuses one budget actor and creates a reviewed source without importing unrelated Writing drafts. The pilot allows 45 seconds for individual HTTP requests. Admin reads retry at most twice on network interruptions or HTTP 502, 503 or 504. If a keyed publication has an uncertain outcome, the pilot reads back the exact document and version. It requires one matching index with one embedded chunk. ACTIVE at the next version confirms publication. READY at the original version permits one repeat with the same idempotency key. Ambiguous state stops the run. Indexing, report creation, generation and judging are never replayed by this recovery logic. The 20-case receipt includes recovery counts.
 
 The disposable pilot creates a synthetic source, indexes it, prepares one case and exercises both retrieval variants with Hybrid-only answer and judge. The simulated judge copies evidence locally. Its scores have no academic significance. The pilot prints only metrics, counts and status codes. Expect REVIEW if any citation needs attention, even with perfect Faithfulness. Never infer the cause of an older zero score without claim diagnostics. For an explicitly authorized owner-only live run use `python3 scripts/rag-pilot.py --live` once in a private interactive terminal. Check the [text](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [embedding](https://developers.openai.com/api/docs/models/text-embedding-3-small) prices first. The isolated quota covers four calls, 60,000 tokens and USD 1 at the configured rates. Enter credentials only at the hidden prompt. Stop on error or unknown outcome. Never repeat a paid run automatically.
 

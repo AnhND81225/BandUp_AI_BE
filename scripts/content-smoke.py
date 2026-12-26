@@ -25,7 +25,7 @@ def actor_factory(request, expect, identity, admin_token):
     return actor
 
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None, skills=False):
+def reviewed_source(request, expect, identity, gateway, admin_token):
     actor=actor_factory(request, expect, identity, admin_token)
     author,author_id=actor('content-test-author','CONTENT_AUTHOR','KNOWLEDGE_AUTHOR')
     reviewer,reviewer_id=actor('content-test-reviewer','CONTENT_REVIEWER','KNOWLEDGE_REVIEWER')
@@ -35,6 +35,10 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
     src=command('/admin/content/knowledge/sources',{'uri':'urn:bandup:test-only:content','title':'Synthetic test-only rights','author':'Synthetic test fixture',
         'allowedUses':['DISPLAY','EMBED','TEACH','GENERATE'],'license':'Synthetic fixture only','terms':'Disposable testing use only, not production corpus authorization','permissionRef':'Disposable test fixture, not real corpus permission','attribution':'Synthetic acceptance content','reviewerId':reviewer_id},author)
     command('/admin/content/knowledge/sources/'+src['id']+'/review',{'expectedVersion':0,'approved':True,'evidence':'Synthetic independent test identity, not an expert attestation'},reviewer)
+    return command, author, reviewer, publisher, src, reviewer_id
+
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None, skills=False):
+    command, author, reviewer, publisher, src, reviewer_id = reviewed_source(request, expect, identity, gateway, admin_token)
     if skills:
         import skills_fixture
         return skills_fixture.publish(command, author, reviewer, publisher, src, reviewer_id)
@@ -55,6 +59,7 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
     command(path+'/retire',{'expectedVersion':3,'reason':'Author cannot retire'},author,403)
     print('PASS native Content roles, independent review, rights, publish and denied author retirement',flush=True)
     # The reviewed sample above is synthetic only; real candidate seeds stay UNKNOWN/DRAFT.
+    actor=actor_factory(request, expect, identity, admin_token)
     seeder,_=actor('content-test-seeder','CONTENT_AUTHOR','KNOWLEDGE_AUTHOR')
     import importlib.util
     spec=importlib.util.spec_from_file_location('seed_import',__file__.replace('content-smoke.py','import-content-seeds.py'))

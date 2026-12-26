@@ -46,7 +46,7 @@ class PilotFailure(unittest.TestCase):
             expect(200, (503, {"code": "private", "detail": "private"}), "private")
 
         local.compose.side_effect = compose
-        smoke.load.return_value.prepare.side_effect = prepare
+        smoke.load.return_value.reviewed_source.side_effect = prepare
         local.request.side_effect = [
             (200, {"access_token": "private"}), (200, {}), (200, {}),
             (200, {"requests": 1, "estimatedCostUsd": 0.00001}),
@@ -57,9 +57,9 @@ class PilotFailure(unittest.TestCase):
             pilot["main"]()
         self.assertNotIn("private", output.getvalue())
         receipt = json.loads(output.getvalue().splitlines()[0].removeprefix("INCOMPLETE "))
-        self.assertEqual("fixtures-and-first-index", receipt["stage"])
+        self.assertEqual("source-review", receipt["stage"])
         self.assertEqual(503, receipt["http"])
         self.assertEqual("OTHER", receipt["code"])
         self.assertEqual(1, receipt["ledger"]["requests"])
         self.assertEqual(["GET", "GET"], [c.args[0] for c in local.request.call_args_list[3:]])
-        smoke.load.return_value.prepare.assert_called_once()
+        smoke.load.return_value.reviewed_source.assert_called_once()
