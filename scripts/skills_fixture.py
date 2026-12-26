@@ -59,3 +59,32 @@ def publish(command, author, reviewer, publisher, source, reviewer_id):
         command(path+'/publish', dict(expectedVersion=2, reason='Isolated browser check'), publisher)
         fixtures[skill] = dict(title=title, version=item['versionId'], lines=lines, cues=section.get('transcript'))
     return fixtures
+
+
+def publish_exams(command, author, reviewer, publisher, source, reviewer_id):
+    sections = publish(command, author, reviewer, publisher, source, reviewer_id)
+    pair = {key: value['version'] for key, value in sections.items()}
+    for key, title, prompt in [
+        ('writing', 'Transport choices', 'Should towns invest in bus routes instead of wider roads? Explain your position with examples.'),
+        ('discussion', 'Public spaces', 'Describe a public space in your town and explain how it could be improved.'),
+    ]:
+        item = command('/admin/content/items', dict(
+            sourceId=source['id'], skillId='writing.task2', track='Academic', type='WRITING_TASK_2',
+            language='en', title=title, prompt=prompt, objective='Support a position with reasons',
+            difficulty='B1', minutes=40, minWords=250, reviewerId=reviewer_id), author)
+        path = '/admin/content/items/' + item['id'] + '/versions/' + item['versionId']
+        command(path+'/submit', dict(expectedVersion=0, reason='Disposable exam'), author)
+        command(path+'/review', dict(expectedVersion=1, approved=True, evidence='Independent fixture review'), reviewer)
+        command(path+'/publish', dict(expectedVersion=2, reason='Isolated exam acceptance'), publisher)
+        pair[key] = item['versionId']
+    exams = {}
+    for mode, title in [('full', 'City life and public spaces'), ('short', 'Library and garden')]:
+        body = dict(pair, title=title, evidence='Reviewed disposable exam sections')
+        if mode == 'short':
+            del body['writing'], body['discussion']
+        reviewed = command('/admin/content/exams/review', body, reviewer)
+        result = command('/admin/content/exams/'+reviewed['id']+'/publish', {}, publisher)
+        assert result['state'] == 'PUBLISHED'
+        exams[mode] = dict(id=reviewed['id'], title=title)
+    print('PASS published two reviewed exam formats', flush=True)
+    return exams

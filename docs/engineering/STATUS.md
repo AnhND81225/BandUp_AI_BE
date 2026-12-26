@@ -12,6 +12,8 @@ Learning Profile supports optional `studyDays` on the [dashboard](M20-GUIDED-LEA
 
 ## Practice Library
 
+The isolated [Mock Tests check](M10D-HANDOFF.md) passed locally with `python3 scripts/local-check.py --exam-e2e`. A four-section submission scored 3/6 across Listening and Reading. Writing and Speaking remained unscored. Replaying the final command returned the original attempts. Progress recorded one independent attempt per objective skill and Mistake DNA included both skills. A second learner could neither read nor change the exam. In the two-section expiry case, one saved answer survived, a late write returned HTTP 409 with `EXAM_DEADLINE_EXPIRED` and results stayed unchanged. Playwright captured 15 desktop and mobile pairs using synthetic material and a virtual microphone.
+
 The [Speaking and recording check](M10A-HANDOFF.md) passed locally with `python3 scripts/local-check.py --speaking-e2e`. Playwright verified the timer, consent, permission denial, browser recording, private playback after reload, transcript edits, cited feedback, cross-account isolation, deletion and microphone cleanup. The 13 desktop and mobile pairs use a virtual microphone and simulated speech and language providers. Live provider validation remains separate.
 
 The [published bank](M16-SKILL-BANK.md) supports optional title and objective search, exact difficulty and scoped level discovery. The Content Service suite covers validation, track scope and literal matching. Deploy Content before the paired UI and revert the UI first on rollback. No migration or change to grading, ownership or publication is required.
