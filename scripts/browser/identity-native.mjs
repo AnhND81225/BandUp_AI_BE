@@ -9,6 +9,14 @@ const browser = await chromium.launch({headless:true, executablePath:fixture.chr
 const context = await browser.newContext();
 const page = await context.newPage();
 async function checkAlignment(form, selectors, width) {
+  await form.evaluate(() => document.fonts.ready);
+  await form.mouse.move(0, 0);
+  const button = form.locator('#kc-form-buttons input[type="submit"]');
+  const colors = await button.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.backgroundColor, style.color];
+  });
+  assert.deepEqual(colors, ['rgb(11, 29, 58)', 'rgb(255, 255, 255)'], 'Readable primary action');
   const bounds = await form.evaluate(selectors => selectors.map(selector => {
     const { left, right } = document.querySelector(selector).getBoundingClientRect();
     return { left, right };
@@ -35,6 +43,25 @@ try {
     await checkAlignment(page, ['#username', '#kc-page-title', '.pf-c-input-group', '#kc-login', '#kc-info-wrapper'], width);
     await page.screenshot({path:fixture.artifacts+'/native-login-'+width+'.png',fullPage:true});
   }
+  const recovery = await browser.newPage();
+  try {
+    await recovery.goto(fixture.origin + '/realms/bandup/protocol/openid-connect/auth?' + fixture.query);
+    await recovery.locator('a[href*="reset-credentials"]').click();
+    await recovery.locator('#kc-reset-password-form').waitFor();
+    for (const width of [320, 1440]) {
+      await recovery.setViewportSize({width, height:width === 320 ? 568 : 900});
+      await checkAlignment(recovery, ['#username', '#kc-page-title', '#kc-form-buttons input'], width);
+      assert.ok(await recovery.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await recovery.screenshot({path:fixture.artifacts+'/native-reset-'+width+'.png',fullPage:true});
+    }
+  } finally { await recovery.close(); }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#username').fill('missing@example.invalid');
+  await page.locator('#password').fill('invalid-test-only');
+  await page.locator('#kc-login').click();
+  await page.locator('#input-error').waitFor();
+  await checkAlignment(page, ['#username', '.pf-c-input-group', '#kc-login'], 390);
+  await page.screenshot({path:fixture.artifacts+'/native-error-390.png',fullPage:true});
   const toggle = page.locator('[data-password-toggle]');
   await toggle.click();
   assert.equal(await page.locator('#password').getAttribute('type'), 'text');
@@ -68,7 +95,7 @@ try {
       await register.setViewportSize({width,height:width === 320 ? 568 : width === 390 ? 844 : 900});
       assert.ok(await register.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await checkAlignment(register, ['#email', '#kc-page-title', '#firstName', '#lastName', '#kc-form-buttons input'], width);
-    await register.screenshot({path:fixture.artifacts+'/native-register-'+width+'.png',fullPage:true});
+      await register.screenshot({path:fixture.artifacts+'/native-register-'+width+'.png',fullPage:true});
     }
   } finally { await registration.close(); }
   // Returned to the parent fixture in memory, never logged or written to an artifact.

@@ -14,6 +14,8 @@ The [published bank](M16-SKILL-BANK.md) supports optional title and objective se
 
 ## 19 December 2026 · M20 guided learning
 
+The paired [first-session test](M20-GUIDED-LEARNING.md) passed locally with `python3 scripts/local-check.py --auth-onboarding`. It captured 18 checkpoints at 1280 and 390 px, including skip and resume, a persisted diagnostic answer and verification of lesson completion after a password reset. The learner received HTTP 403 for Admin permissions and HTTP 401 for the protected profile after session revocation. The run used a disposable mail sink and simulated AI. No API or database migration is required.
+
 [Paired implementation](M20-GUIDED-LEARNING.md) on `m20-guided-learning`. Three setup steps lead to a daily plan. Learning Hub, AI Studio and Knowledge Hub use shorter action labels with optional Vietnamese guidance. The profile service checks the saved setup revision and preserves an existing plan for the same day and duration. Profile migration V12 stores an optional English or Vietnamese preference. Coach and revision prompts use the saved language.
 
 The paired frontend shares a floating header across public, learner and Admin pages. Admin keeps its independent permission check. The header uses existing contracts. Profile and Adaptive contracts 1.8.0 cover Hard, the latest saved rating and seven days of recorded activity. Learning Profile V13 stores one study clock per learner and daily totals. All 63 Learning Profile tests passed, including 49 adaptive tests covering review replay, invalid ratings, calendar boundaries, multiple tabs and account isolation. The privacy suite checked erasure of both study tables. Playwright exercised all four ratings, focus loss, idle time, conflict and offline recovery, daily chart selection and incomplete weeks. The frontend passed 65 unit tests and OpenAPI validation passed with 25 warnings. Synthetic frontend checks covered seven Admin sections at four widths, RAG uploads at six widths, diagnostic drafts and all 18 routes.
@@ -94,7 +96,7 @@ An earlier cold run exceeded 500 ms at p95 for session creation, exam start and 
 
 ## 17 December 2026 · Keycloak form alignment
 
-The native BandUp theme aligns login and registration fields, password visibility control and account links. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, password visibility and PKCE sign-in. No change to authentication policy or realm configuration.
+The native BandUp theme uses the study palette and local brand assets for sign-in, registration and password recovery. `python3 scripts/check-identity-native.py` passed in isolated Keycloak 26.8.2 with Chrome at 320, 390, 767, 768 and 1440 px. The fixture checks horizontal alignment, overflow, primary button colors, password visibility and PKCE sign-in. It captures invalid credentials at 390 px and password recovery at 320 and 1440 px without sending email. No change to authentication policy or realm configuration.
 
 ## 17 December 2026 · M13 Adaptive Journey
 

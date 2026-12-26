@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Isolated local acceptance stack. No env-file reads/writes, no paid providers."""
+import contextlib
 import json
 import os
 import secrets
@@ -49,13 +50,26 @@ GATEWAY_ORIGIN = ENV['PUBLIC_ORIGIN']
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
-WITH_FRONTEND = '--frontend' in sys.argv
-with socket.socket() as probe:
-    probe.bind(('127.0.0.1',0)); ENV['MAIL_SINK_PORT'] = str(probe.getsockname()[1])
-if WITH_FRONTEND:
-    with socket.socket() as probe:
-        probe.bind(('127.0.0.1',0)); frontend_port = probe.getsockname()[1]
-    ENV['PUBLIC_ORIGIN'] = f'http://localhost:{frontend_port}'
+ONBOARDING = '--auth-onboarding' in sys.argv
+if ONBOARDING and sys.argv[1:] != ['--auth-onboarding']:
+    raise SystemExit('Run --auth-onboarding alone')
+WITH_FRONTEND = ONBOARDING or '--frontend' in sys.argv
+with contextlib.ExitStack() as sockets:
+    def loopback_port():
+        sock = sockets.enter_context(socket.socket())
+        sock.bind(('127.0.0.1', 0))
+        return str(sock.getsockname()[1])
+    ENV['MAIL_SINK_PORT'] = loopback_port()
+    if WITH_FRONTEND:
+        frontend_port = loopback_port()
+        ENV['PUBLIC_ORIGIN'] = 'http://localhost:'+frontend_port
+    if ONBOARDING:
+        ENV.update(CHECK_GATEWAY_PORT=loopback_port(), CHECK_IDENTITY_PORT=loopback_port())
+if ONBOARDING:
+    GATEWAY_ORIGIN = 'http://localhost:'+ENV['CHECK_GATEWAY_PORT']
+    ENV['IDENTITY_ORIGIN'] = 'http://localhost:'+ENV['CHECK_IDENTITY_PORT']
+    ENV['OIDC_ISSUER'] = ENV['IDENTITY_ORIGIN']+'/realms/bandup'
+    COMPOSE += ['-f', str(ROOT/'infra/compose.onboarding-test.yaml')]
 
 def compose(*args, check=True, capture=False):
     return subprocess.run(COMPOSE + list(args), cwd=ROOT, env=ENV, check=check,
@@ -88,8 +102,8 @@ def expect(status, result, label):
     return result[1]
 
 def smoke():
-    gateway = 'http://localhost:8080'
-    identity = 'http://localhost:8081'
+    gateway = GATEWAY_ORIGIN
+    identity = ENV['IDENTITY_ORIGIN']
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
         {'grant_type':'password','client_id':'admin-cli','username':ENV['KEYCLOAK_ADMIN_USER'], 'password':ENV['KEYCLOAK_ADMIN_PASSWORD']}, form=True), 'local identity admin')
     admin_expires_at = (time.time() + admin['expires_in']) * 1000
@@ -131,7 +145,7 @@ def smoke():
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'content':published_content,'ui':WITH_FRONTEND,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
@@ -160,7 +174,7 @@ def smoke():
             raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
     finally:
         if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
-    if SPEAKING_ONLY: return
+    if SPEAKING_ONLY or ONBOARDING: return
     # The browser lifecycle can exceed the master's short access-token TTL.
     # Acquire a fresh fixture-control token; do not lengthen identity security settings.
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
@@ -333,7 +347,7 @@ def smoke():
 if __name__ == '__main__':
     try:
         if WITH_FRONTEND:
-            frontend_env = dict(ENV, NODE_ENV='production', PORT=str(frontend_port), BANDUP_GATEWAY_URL='http://127.0.0.1:8080')
+            frontend_env = dict(ENV, NODE_ENV='production', PORT=str(frontend_port), BANDUP_GATEWAY_URL=GATEWAY_ORIGIN.replace('localhost','127.0.0.1'))
             subprocess.run(['npm','run','build'],cwd=FRONTEND,env=frontend_env,check=True)
             FRONTEND_PROCESS = subprocess.Popen(['node','--import','tsx','server.ts'],cwd=FRONTEND,env=frontend_env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         config=json.loads(compose('config','--format','json',capture=True).stdout)
