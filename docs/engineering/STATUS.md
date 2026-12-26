@@ -2,7 +2,7 @@
 
 ## RAG verification
 
-The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. The owner-reported single rag-v1 OpenAI case scored 1.0 on Faithfulness and 0.0 on Citation Accuracy. Its summary cannot identify the failed claim. The rag-v2 simulated pilot reported one exact supported pair and no missing citations. The SDK response tests used a loopback server. No new paid result is available. Independent labels and a live baseline remain outstanding.
+The [RAG benchmark](RAG-BENCHMARK.md) adds independent dataset and result review, filtered exports and job-level timing. The isolated simulated pilot passed. A synthetic 200-row import verifies capacity only. The owner-reported single rag-v1 OpenAI case scored 1.0 on Faithfulness and 0.0 on Citation Accuracy. Its summary cannot identify the failed claim. The rag-v2 simulated pilot reported one exact supported pair and no missing citations. The SDK response tests used a loopback server. The owner subsequently reported a passing rag-v2 OpenAI pilot on one synthetic case. Hybrid returned one exact supported citation with Faithfulness and Citation Accuracy both at 1.0. Four calls cost an estimated USD 0.00044896. Independent labels and a live baseline remain outstanding.
 
 The disposable acceptance harness checks one [Coach source](M15-COACH.md) from direct upload through saved citation and revocation. The fixture uses simulated providers and an isolated publisher. No production behavior, API, grants or migration changes. Revert the harness changes to roll back the check.
 
