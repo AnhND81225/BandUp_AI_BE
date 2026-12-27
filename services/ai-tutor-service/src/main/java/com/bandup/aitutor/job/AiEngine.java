@@ -431,7 +431,11 @@ public class AiEngine {
               + ("vi".equals(learnerContext.get("preferredLanguage")) ? "Vietnamese" : "English")
               + ". Keep IELTS examples and corrected sentences in English. Preserve verbatim quotations, citations and identifiers.";
     }
-    if (feature.equals("ASSESSMENT"))
+    boolean writingEvidence = feature.equals("ASSESSMENT") || feature.equals("COACH");
+    if (feature.equals("COACH"))
+      instructions +=
+          " Answer the question in reply with source citations. Use an empty findings array unless annotating the essay. Never take finding quotes from the question, history or corrections.";
+    if (writingEvidence)
       instructions +=
           " For each finding copy skillId exactly from the input and criterion exactly from rubric."
               + " Quote a unique verbatim passage of essay, preserving whitespace, spelling and punctuation."
@@ -473,8 +477,7 @@ public class AiEngine {
       if (revisionText.equals(snapshot.get("text").toString().trim()))
         throw new ProviderFailure("AI_EVIDENCE_INVALID", answer.usage());
     }
-    if (feature.equals("ASSESSMENT"))
-      resolveWritingOffsets(answer.body(), snapshot.get("text").toString());
+    if (writingEvidence) resolveWritingOffsets(answer.body(), snapshot.get("text").toString());
     var result = validate(answer.body(), snapshot, rubric, selected);
     long verifyStart = System.nanoTime();
     verify(retrieval.get("retrievalId"), result.get("citations"));

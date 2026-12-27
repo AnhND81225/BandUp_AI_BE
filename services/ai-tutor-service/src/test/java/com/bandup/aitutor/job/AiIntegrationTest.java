@@ -434,6 +434,59 @@ class AiIntegrationTest {
     assertEquals(0L, s.db.sql("SELECT count(*) FROM ai_call_usage").query(Long.class).single());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"shifted", "absent", "ambiguous", "wrongSkill", "outOfRange"})
+  void coachRequiresExactEvidence(String scenario) {
+    String essay = "😀 Many student goes to university by bus.";
+    snapshot.put("text", scenario.equals("ambiguous") ? essay + " Another student goes." : essay);
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    doAnswer(
+            invocation -> {
+              var answer = (AiProvider.Text) invocation.callRealMethod();
+              var finding = answer.body().findings.getFirst();
+              finding.start--;
+              finding.end--;
+              switch (scenario) {
+                case "absent" -> finding.quote = "students go by bus";
+                case "wrongSkill" -> finding.skillId = "writing.task1";
+                case "outOfRange" -> finding.end = Integer.MAX_VALUE;
+                default -> {}
+              }
+              return answer;
+            })
+        .when(provider)
+        .generate(anyString(), anyString(), anyString(), anyInt());
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var created =
+        controller.createThread(
+            jwt, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"));
+    UUID thread = UUID.fromString(created.get("id").toString());
+    controller.message(
+        jwt, thread, UUID.randomUUID(), new AiController.Message("Explain the agreement rule."));
+    assertTrue(engine.runOne());
+    var job =
+        s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE thread_id=:id", Map.of("id", thread));
+    verify(provider, times(1)).generate(anyString(), anyString(), anyString(), anyInt());
+    if (scenario.equals("shifted")) {
+      assertEquals("COMPLETED", job.get("state"));
+      var finding = s.json.valueToTree(job.get("result")).path("findings").get(0);
+      assertEquals(8, finding.path("start").asInt());
+      assertEquals(20, finding.path("end").asInt());
+      assertEquals("student goes", finding.path("quote").asString());
+      verify(http).call(eq("POST"), contains("/retrieval/verify"), any());
+    } else {
+      assertEquals("REVIEW_NEEDED", job.get("state"));
+      assertEquals("AI_EVIDENCE_INVALID", job.get("error_code"));
+      assertNull(job.get("result"));
+    }
+  }
+
   @Test
   void coachRechecksSourcesForDisplayAndProviderHistory() {
     when(http.get(contains("/internal/profile/learner-context")))
