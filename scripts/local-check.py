@@ -91,7 +91,7 @@ def compose(*args, check=True, capture=False):
     return subprocess.run(COMPOSE + list(args), cwd=ROOT, env=ENV, check=check,
                           stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE if capture else None)
 
-def request(method, url, data=None, token=None, form=False, extra_headers=None):
+def request(method, url, data=None, token=None, form=False, extra_headers=None, timeout=15):
     headers = {'Content-Type': 'application/x-www-form-urlencoded' if form else 'application/json'}
     headers.update(extra_headers or {})
     if token:
@@ -101,7 +101,7 @@ def request(method, url, data=None, token=None, form=False, extra_headers=None):
         headers[csrf['headerName']] = csrf['token']
     body = (urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()) if data is not None else None
     try:
-        with HTTP.open(urllib.request.Request(url, data=body, headers=headers, method=method), timeout=15) as r:
+        with HTTP.open(urllib.request.Request(url, data=body, headers=headers, method=method), timeout=timeout) as r:
             raw = r.read()
             return r.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:

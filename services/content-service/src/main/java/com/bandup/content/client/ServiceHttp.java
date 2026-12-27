@@ -64,7 +64,11 @@ public class ServiceHttp {
   public Map<String, Object> call(String method, String uri, Object body) {
     var builder =
         HttpRequest.newBuilder(URI.create(uri))
-            .timeout(Duration.ofSeconds(uri.endsWith("/internal/ai/embeddings") ? 35 : 5))
+            .timeout(
+                Duration.ofSeconds(
+                    uri.endsWith("/internal/ai/rag-evaluations")
+                        ? 95
+                        : uri.endsWith("/internal/ai/embeddings") ? 35 : 5))
             .header("Authorization", "Bearer " + token())
             .header("Content-Type", "application/json");
     builder.method(
