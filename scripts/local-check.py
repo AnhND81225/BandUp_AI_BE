@@ -120,7 +120,7 @@ def expect(status, result, label):
     print('PASS ' + label, flush=True)
     return result[1]
 
-def smoke():
+def smoke(coach_run=None):
     gateway = GATEWAY_ORIGIN
     identity = ENV['IDENTITY_ORIGIN']
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
@@ -148,15 +148,18 @@ def smoke():
             from rag_pilot_http import PilotHttp
             readiness = PilotHttp(request, gateway, {}).read(gateway+'/api/v1/admin/ai/usage/summary',token)
             expect(200, readiness, 'Coach budget readiness')
+            if coach_run:
+                coach_run.configure(request, expect, gateway, token)
         return request(method,url,data,token,form,extra_headers)
     coach_source = json.loads((ROOT/"scripts/fixtures/coach-writing.json").read_text())["source"] if COACH else None
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, coach_source=coach_source, m5_quota={} if SPEAKING_ONLY or COACH else None, with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, coach_source=coach_source, m5_quota=coach_run.quota if coach_run else ({} if SPEAKING_ONLY or COACH else None), with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
     if COACH:
         publisher, _ = content_smoke.actor_factory(control_request, expect, identity, token)(
             'coach-check-publisher', None, 'KNOWLEDGE_PUBLISHER')
     token=admin['access_token']
     admin_expires_at=(time.time()+admin['expires_in'])*1000
-    expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
+    if not coach_run:
+        expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
     password = secrets.token_urlsafe(24)
     expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',
         'enabled':True,'emailVerified':True,'firstName':'Local','lastName':'Check',
@@ -172,11 +175,13 @@ def smoke():
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    browser.stdin.write(json.dumps({'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+    browser.stdin.write(json.dumps({'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
         'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'exams':EXAMS,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
+            if coach_run:
+                coach_run.observe(line)
             if COACH and line.strip() == 'READY revoke coach source':
                 path = '/api/v1/admin/content/knowledge/sources/'+published_content['sourceId']+'/revoke'
                 revoked = expect(200, request('POST', gateway+path, {

@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 
-const essay =
+const defaultEssay =
   "Many student goes to university. Reliable buses would help them arrive on time.";
 const correction = "Many students go to university.";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 
-export function firstWriting({ content, capture, step }) {
+export function firstWriting({
+  content,
+  capture,
+  step,
+  retryLibraryRead = false,
+  essay = defaultEssay,
+}) {
   let attempt;
   const title = "Synthetic published transport practice";
   async function library(page) {
@@ -22,6 +28,12 @@ export function firstWriting({ content, capture, step }) {
     step("Writing library");
     const task = await library(page);
     const start = button(task, "Start " + title);
+    if (retryLibraryRead) {
+      const retry = button(page.getByRole("alert"), "Retry");
+      await start.or(retry).first().waitFor();
+      if (!(await start.isVisible()) && (await retry.isVisible()))
+        await retry.click();
+    }
     await start.waitFor();
     await capture(page, "12a-library");
     await start.click();
