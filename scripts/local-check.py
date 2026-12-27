@@ -6,6 +6,7 @@ import os
 import secrets
 import subprocess
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,11 +25,14 @@ for key in ('POSTGRES_ADMIN_PASSWORD', 'IDENTITY_DB_PASSWORD', 'PROFILE_DB_PASSW
 ENV.update(KEYCLOAK_ADMIN_USER='local-check-admin', PUBLIC_ORIGIN='http://localhost:8080',
            IDENTITY_ORIGIN='http://localhost:8081', OIDC_ISSUER='http://localhost:8081/realms/bandup', SESSION_COOKIE_SECURE='false')
 COMPOSE = ['docker', 'compose', '--env-file', '/dev/null', '-p', PROJECT, '--profile', 'messaging', '-f', str(ROOT/'infra/compose.yaml'), '-f', str(ROOT/'infra/compose.test.yaml')]
+EXAMS = '--exam-e2e' in sys.argv
+if EXAMS and sys.argv[1:] != ['--exam-e2e']:
+    raise SystemExit('Run --exam-e2e alone')
 VOICE_UI = '--speaking-e2e' in sys.argv
 if VOICE_UI and sys.argv[1:] != ['--speaking-e2e']:
     raise SystemExit('Run --speaking-e2e alone')
 SPEAKING_ONLY = '--speaking-only' in sys.argv or VOICE_UI
-WITH_SPEAKING = '--speaking' in sys.argv or SPEAKING_ONLY
+WITH_SPEAKING = '--speaking' in sys.argv or SPEAKING_ONLY or EXAMS
 if WITH_SPEAKING:
     ENV.update(MEDIA_S3_ACCESS_KEY='TESTONLY'+secrets.token_hex(7).upper(), MEDIA_S3_SECRET_KEY=secrets.token_urlsafe(32), MEDIA_SIGNING_KEY=secrets.token_urlsafe(32))
     COMPOSE += ['-f',str(ROOT/'infra/compose.media.yaml'),'-f',str(ROOT/'infra/compose.speaking-test.yaml')]
@@ -55,10 +59,10 @@ FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
 ONBOARDING = '--auth-onboarding' in sys.argv
 SKILLS = '--skills-e2e' in sys.argv
-ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI
+ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI or EXAMS
 if SKILLS and sys.argv[1:] != ['--skills-e2e']:
     raise SystemExit('Run --skills-e2e alone')
-if SKILLS and not shutil.which('say'):
+if (SKILLS or EXAMS) and not shutil.which('say'):
     raise SystemExit('The speech fixture requires macOS say with the Daniel voice')
 if ONBOARDING and sys.argv[1:] != ['--auth-onboarding']:
     raise SystemExit('Run --auth-onboarding alone')
@@ -134,7 +138,7 @@ def smoke():
             admin.update(refreshed)
             token=admin['access_token']
         return request(method,url,data,token,form,extra_headers)
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING, skills=SKILLS)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
     token=admin['access_token']
     admin_expires_at=(time.time()+admin['expires_in'])*1000
     expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
@@ -147,18 +151,28 @@ def smoke():
     if chrome.is_file(): browser_env['BANDUP_TEST_CHROME'] = str(chrome)
     elif installed_chrome := shutil.which('google-chrome'):
         browser_env['BANDUP_TEST_CHROME'] = installed_chrome
-    if WITH_FRONTEND and WITH_SPEAKING and not VOICE_UI:
+    if WITH_FRONTEND and WITH_SPEAKING and not (VOICE_UI or EXAMS):
         screenshot=ROOT.parent.parent/'work/m10a-speaking-mobile.png'
         screenshot.parent.mkdir(parents=True,exist_ok=True)
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     browser.stdin.write(json.dumps({'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
-        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
+        'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'exams':EXAMS,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
-            if line.strip() == 'READY gateway restart':
+            if EXAMS and line.startswith('READY exam deadline '):
+                # Limit the wait to a few seconds only in this run's disposable database.
+                exam_id = uuid.UUID(line.split()[-1])
+                sql = ("UPDATE exam_simulation SET expires_at=clock_timestamp()+interval '8 seconds' "
+                       f"WHERE id='{exam_id}' AND state='ACTIVE' AND expires_at>clock_timestamp()+interval '8 seconds' RETURNING id")
+                row = compose('exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'practice_db',
+                              '-Atq', '-c', sql, capture=True)
+                assert row.stdout.decode().strip() == str(exam_id)
+                browser.stdin.write('continue\n')
+                browser.stdin.flush()
+            elif line.strip() == 'READY gateway restart':
                 compose('restart','gateway',capture=True)
                 for _ in range(60):
                     try:
@@ -168,7 +182,7 @@ def smoke():
                 browser.stdin.write('continue\n'); browser.stdin.flush()
             elif line.strip() == 'READY M9 incident':
                 issued=expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',{'grant_type':'client_credentials','client_id':'ops-monitor','client_secret':ENV['OPS_MONITOR_CLIENT_SECRET']},form=True),'issue scoped operational signal identity')
-                import base64,uuid
+                import base64
                 claims=json.loads(base64.urlsafe_b64decode(issued['access_token'].split('.')[1]+'=='))
                 assert claims.get('azp')=='ops-monitor' and 'LEARNER' not in claims.get('realm_access',{}).get('roles',[])
                 signal={'eventId':str(uuid.uuid4()),'service':'gateway','version':'local','code':'BACKUP_FAILED','severity':'WARNING'}
@@ -182,7 +196,13 @@ def smoke():
             # Never print browser call logs, action links, authorization codes or form values.
             raise RuntimeError('Real browser auth/profile acceptance failed; inspect using disposable accounts')
     finally:
-        if browser.poll() is None: browser.terminate(); browser.wait(timeout=10)
+        if browser.poll() is None:
+            browser.stdin.close()
+            try:
+                browser.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                browser.kill()
+                browser.wait()
     if SPEAKING_ONLY or ISOLATED_UI: return
     # The browser lifecycle can exceed the master's short access-token TTL.
     # Acquire a fresh fixture-control token; do not lengthen identity security settings.
