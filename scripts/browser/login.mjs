@@ -153,13 +153,18 @@ async function registerLearner() {
 }
 async function run() {
 try {
-  if (voiceUI || exams) {
-    phase = exams ? "Exam login" : "Speaking login";
+  if (voiceUI || exams || config.coach) {
+    phase = config.coach ? "Coach login" : exams ? "Exam login" : "Speaking login";
     const context = await browser.newContext();
     const page = await login(context, username, password);
     await page.getByRole("button", { name: "English", exact: true }).click();
     await page.getByRole("button", { name: "Skip setup", exact: true }).click();
     await page.waitForURL("**/#today");
+    if (config.coach) {
+      const { checkCoach } = await import("./coach.mjs");
+      await checkCoach({ live: config.liveCoach, browser, context, page, origin, content, admin, login, password, lines, step: name => phase = name });
+      return;
+    }
     if (exams) {
       const { checkExams } = await import("./exam.mjs");
       await checkExams({ browser, context, page, origin, content, admin, login, password, lines, step: name => phase = name });
@@ -547,7 +552,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|voice-ui|exam|adaptive|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|voice-ui|coach|exam|adaptive|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {

@@ -57,12 +57,15 @@ GATEWAY_ORIGIN = ENV['PUBLIC_ORIGIN']
 HTTP = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 FRONTEND = ROOT.parent/'BandUp_AI_FE'
 FRONTEND_PROCESS = None
+COACH = '--coach-e2e' in sys.argv
+if COACH and sys.argv[1:] != ['--coach-e2e']:
+    raise SystemExit('Run --coach-e2e alone')
 ADAPTIVE = '--adaptive-e2e' in sys.argv
 if ADAPTIVE and sys.argv[1:] != ['--adaptive-e2e']:
     raise SystemExit('Run --adaptive-e2e alone')
 ONBOARDING = '--auth-onboarding' in sys.argv
 SKILLS = '--skills-e2e' in sys.argv
-ISOLATED_UI = ONBOARDING or SKILLS or VOICE_UI or EXAMS or ADAPTIVE
+ISOLATED_UI = COACH or ONBOARDING or SKILLS or VOICE_UI or EXAMS or ADAPTIVE
 if SKILLS and sys.argv[1:] != ['--skills-e2e']:
     raise SystemExit('Run --skills-e2e alone')
 if (SKILLS or EXAMS) and not shutil.which('say'):
@@ -117,7 +120,7 @@ def expect(status, result, label):
     print('PASS ' + label, flush=True)
     return result[1]
 
-def smoke():
+def smoke(coach_run=None):
     gateway = GATEWAY_ORIGIN
     identity = ENV['IDENTITY_ORIGIN']
     admin = expect(200, request('POST', identity+'/realms/master/protocol/openid-connect/token',
@@ -140,11 +143,23 @@ def smoke():
                 {'grant_type':'refresh_token','client_id':'admin-cli','refresh_token':admin['refresh_token']},form=True),'renew fixture control session')
             admin.update(refreshed)
             token=admin['access_token']
+        if COACH and method == 'PATCH' and '/admin/ai/quotas/' in url:
+            # Ensure the cold AI service accepts this actor before the first write.
+            from rag_pilot_http import PilotHttp
+            readiness = PilotHttp(request, gateway, {}).read(gateway+'/api/v1/admin/ai/usage/summary',token)
+            expect(200, readiness, 'Coach budget readiness')
+            if coach_run:
+                coach_run.configure(request, expect, gateway, token)
         return request(method,url,data,token,form,extra_headers)
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, m5_quota={} if SPEAKING_ONLY else None, with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
+    coach_source = json.loads((ROOT/"scripts/fixtures/coach-writing.json").read_text())["source"] if COACH else None
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, coach_source=coach_source, m5_quota=coach_run.quota if coach_run else ({} if SPEAKING_ONLY or COACH else None), with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
+    if COACH:
+        publisher, _ = content_smoke.actor_factory(control_request, expect, identity, token)(
+            'coach-check-publisher', None, 'KNOWLEDGE_PUBLISHER')
     token=admin['access_token']
     admin_expires_at=(time.time()+admin['expires_in'])*1000
-    expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
+    if not coach_run:
+        expect(204, request('PUT', base, {'accessTokenLifespan':15}, token), 'short learner TTL for actual renewal tests')
     password = secrets.token_urlsafe(24)
     expect(201,request('POST',base+'/users',{'username':'browser-check@example.invalid','email':'browser-check@example.invalid',
         'enabled':True,'emailVerified':True,'firstName':'Local','lastName':'Check',
@@ -160,12 +175,21 @@ def smoke():
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    browser.stdin.write(json.dumps({'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+    browser.stdin.write(json.dumps({'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
         'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'exams':EXAMS,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
         for line in browser.stdout:
-            if EXAMS and line.startswith('READY exam deadline '):
+            if coach_run:
+                coach_run.observe(line)
+            if COACH and line.strip() == 'READY revoke coach source':
+                path = '/api/v1/admin/content/knowledge/sources/'+published_content['sourceId']+'/revoke'
+                revoked = expect(200, request('POST', gateway+path, {
+                    'expectedVersion':1, 'reason':'End the disposable Coach evidence check'
+                }, publisher, extra_headers={'Idempotency-Key':str(uuid.uuid4())}), 'withdraw synthetic evidence')
+                assert revoked['state'] == 'REVOKED'
+                browser.stdin.write('revoked\n'); browser.stdin.flush()
+            elif EXAMS and line.startswith('READY exam deadline '):
                 # Limit the wait to a few seconds only in this run's disposable database.
                 exam_id = uuid.UUID(line.split()[-1])
                 sql = ("UPDATE exam_simulation SET expires_at=clock_timestamp()+interval '8 seconds' "

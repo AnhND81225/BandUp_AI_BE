@@ -1,0 +1,21 @@
+# Bound startup memory and JIT work on a shared development machine. Disposable only.
+x-coach-jvm: &coach-jvm "-Xms48m -Xmx256m -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+services:
+  gateway:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
+  ai-tutor-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
+  learning-profile-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
+  practice-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
+  content-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
+  assessment-service:
+    environment:
+      JAVA_TOOL_OPTIONS: *coach-jvm
