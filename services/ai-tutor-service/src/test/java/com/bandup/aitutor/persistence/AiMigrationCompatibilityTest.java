@@ -38,7 +38,7 @@ class AiMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(6, upgrade.migrate().migrationsExecuted);
+    assertEquals(8, upgrade.migrate().migrationsExecuted);
     assertEquals(
         1L,
         db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v1'")

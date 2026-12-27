@@ -17,12 +17,23 @@ def budget_actor(request,expect,identity,gateway,admin_token):
 
 def prepare(request,expect,identity,gateway,admin,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
     token=budget_actor(request,expect,identity,gateway,admin)
+    return prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota,coach_source)
+
+def prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
     def command(path,body,who=token,method='POST',expected=200):return expect(expected,request(method,gateway+'/api/v1'+path,body,who,extra_headers={'Idempotency-Key':str(uuid.uuid4())}),'M5 '+path.rsplit('/',1)[-1])
     policy={'enabled':True,'maxRequests':1000,'maxTokens':10000000,'maxInputTokens':50000,'maxOutputTokens':2048,'maxConcurrent':10,'spendUsd':None,'reason':'Synthetic fake-provider allowance in disposable test stack only'}
     if quota:policy.update(quota)
     command('/admin/ai/quotas/00000000-0000-0000-0000-000000000001',dict(policy,expectedVersion=0),method='PATCH')
     for plan in ['DEFAULT','SYSTEM_INGEST']:command('/admin/ai/quotas',dict(policy,scope='PLAN',scopeKey=plan))
-    doc=command('/admin/content/knowledge/documents',{'sourceId':source['id'],'skillId':'writing.task2','track':'Academic','language':'en','title':'Synthetic reviewed agreement explanation','objective':'Match subjects and verbs','reviewerId':reviewer_id,'chunks':[{'section':'Agreement','text':coach_source or 'Plural subjects take matching verbs. Many students go to university. This is a synthetic plumbing fixture, not human-reviewed production knowledge.'}]},author)
+    return publish_fixture(request,expect,gateway,author,reviewer,publisher,source,reviewer_id,
+                           'writing.task2','Agreement','Match subjects and verbs',coach_source or 'Plural subjects take matching verbs. Many students go to university. This is a synthetic plumbing fixture, not human-reviewed production knowledge.')
+
+def publish_fixture(request,expect,gateway,author,reviewer,publisher,source,reviewer_id,skill,section,objective,text):
+    def command(path,body,who,expected=200):
+        return expect(expected,request('POST',gateway+'/api/v1'+path,body,who,
+                      extra_headers={'Idempotency-Key':str(uuid.uuid4())}),'M5 '+path.rsplit('/',1)[-1])
+    title='Synthetic reviewed agreement explanation' if section=='Agreement' else 'Synthetic '+section
+    doc=command('/admin/content/knowledge/documents',{'sourceId':source['id'],'skillId':skill,'track':'Academic','language':'en','title':title,'objective':objective,'reviewerId':reviewer_id,'chunks':[{'section':section,'text':text}]},author)
     path='/admin/content/knowledge/documents/'+doc['id']+'/versions/'+doc['versionId']
     command(path+'/submit',{'expectedVersion':0,'reason':'Synthetic fixture only'},author)
     command(path+'/review',{'expectedVersion':1,'approved':True,'evidence':'Synthetic independent identity for deterministic tests only'},reviewer)

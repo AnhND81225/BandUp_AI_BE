@@ -577,6 +577,9 @@ class AiIntegrationTest {
         "COMPLETED",
         12);
     var viewer = jwt().authorities(new SimpleGrantedAuthority("PERM_AI_VIEWER"));
+    mvc.perform(get("/api/v1/admin/ai/usage/rag").with(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
     mvc.perform(get("/api/v1/admin/ai/usage/summary").with(viewer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.requests").value(1))

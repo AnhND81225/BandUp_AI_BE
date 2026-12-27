@@ -27,6 +27,38 @@ class AiAdminController {
   static final String BUDGET = "hasAuthority('PERM_AI_BUDGET_MANAGER')";
   static final String OPERATOR = "hasAuthority('PERM_AI_OPERATOR')";
 
+  @GetMapping("/ai/usage/rag")
+  @PreAuthorize(READ)
+  List<Map<String, Object>> rag() {
+    return s.rows(
+        """
+        WITH jobs AS (
+        SELECT j.id,j.feature,j.state,j.attempts,extract(epoch FROM j.finished_at-j.created_at)*1000 AS elapsed
+        FROM ai_job j WHERE j.created_at>=now()-interval '30 days' AND j.finished_at IS NOT NULL
+        AND j.state IN ('COMPLETED','CANCELLED','FAILED','REVIEW_NEEDED')
+        AND j.feature IN ('COACH','ASSESSMENT','REVISION','SPEAKING_TEXT','SPEAKING_AUDIO')),
+        billing AS (
+        SELECT j.id,count(*) AS calls,
+        CASE WHEN count(*)=count(u.estimated_cost) THEN sum(u.estimated_cost) END AS usd,
+        sum(u.latency_ms) FILTER(WHERE u.feature='QUERY_EMBEDDING') AS embedding,
+        sum(u.latency_ms) FILTER(WHERE u.feature=j.feature) AS generation
+        FROM jobs j JOIN ai_call_usage u ON u.logical_job_id=j.id GROUP BY j.id),
+        timing AS (SELECT job_id AS id,sum(search_ms) AS search,sum(verify_ms) AS verify FROM rag_stage_measurement GROUP BY job_id)
+        SELECT jsonb_build_object('feature',feature,'state',state,'requests',count(*),'known',count(usd),
+        'meanUsd',avg(usd),'retries',sum(greatest(attempts-1,0)),
+        'totalUsd',sum(usd),'calls',coalesce(sum(calls),0),
+        'endToEnd',percentile_disc(array[0.5,0.95,0.99]) WITHIN GROUP (ORDER BY elapsed),
+        'embedding',percentile_disc(array[0.5,0.95,0.99]) WITHIN GROUP (ORDER BY embedding),
+        'generation',percentile_disc(array[0.5,0.95,0.99]) WITHIN GROUP (ORDER BY generation),
+        'search',percentile_disc(array[0.5,0.95,0.99]) WITHIN GROUP (ORDER BY search),
+        'verify',percentile_disc(array[0.5,0.95,0.99]) WITHIN GROUP (ORDER BY verify),
+        'samples',jsonb_build_array(count(elapsed),count(embedding),count(search),count(generation),count(verify)))::text
+        FROM jobs LEFT JOIN billing USING(id) LEFT JOIN timing USING(id)
+        GROUP BY feature,state ORDER BY feature,state
+        """,
+        Map.of());
+  }
+
   @GetMapping("/ai/usage/calls")
   @PreAuthorize(READ)
   List<Map<String, Object>> calls(

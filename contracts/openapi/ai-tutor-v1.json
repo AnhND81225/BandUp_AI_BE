@@ -4117,6 +4117,33 @@
           }
         }
       }
+    },
+    "/admin/ai/usage/rag": {
+      "get": {
+        "operationId": "ragJobUsage",
+        "summary": "Rag job usage",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "422": {
+            "description": "Invalid input or unavailable data"
+          }
+        }
+      }
     }
   },
   "components": {

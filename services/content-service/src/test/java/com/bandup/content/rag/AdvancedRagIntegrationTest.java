@@ -35,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
       "bandup.security.jwk-set-uri=https://identity.example/jwks",
       "bandup.ingest.enabled=false",
       "bandup.generation.enabled=false",
+      "bandup.rag-judge.enabled=true",
       "bandup.rag-evaluation.enabled=false"
     })
 @AutoConfigureMockMvc
@@ -493,6 +494,20 @@ class AdvancedRagIntegrationTest {
             .param("id", reportId)
             .query(String.class)
             .single();
+    String reportPath = base + "/rag/reports/" + reportId;
+    var metricsViewer = actor("viewer", "PERM_AI_VIEWER");
+    mvc.perform(get(reportPath).with(metricsViewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].Precision5").value(0.2));
+    mvc.perform(get(reportPath + "/export?scope=summary&format=csv").with(metricsViewer))
+        .andExpect(status().isOk());
+    mvc.perform(get(reportPath + "/export?scope=cases&format=json").with(metricsViewer))
+        .andExpect(status().isForbidden());
+    mvc.perform(get(reportPath + "/export?scope=cases&format=json").with(publisher()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].caseId").value(caseId))
+        .andExpect(jsonPath("$[0].query_text").doesNotExist());
+    mvc.perform(get(reportPath + "/results").with(learner())).andExpect(status().isForbidden());
     var metrics = json.readTree(report);
     assertEquals(1, metrics.path("sampleSize").asInt());
     assertEquals(1, metrics.path("answerableCases").asInt());
@@ -516,6 +531,34 @@ class AdvancedRagIntegrationTest {
             .param("id", reportId)
             .query(Long.class)
             .single();
+    UUID judgment = UUID.randomUUID();
+    db.sql(
+            """
+            INSERT INTO rag_judgment(id,report_id,case_id,variant,result,sampled,disputed)
+            VALUES(:id,:report,:cid,'hybrid','{"claims":1,"pairs":1,"exactPairs":0}',true,false)
+            """)
+        .param("id", judgment)
+        .param("report", reportId)
+        .param("cid", UUID.fromString(caseId))
+        .update();
+    mvc.perform(get(reportPath + "/reviews").with(reviewer()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].caseId").value(caseId));
+    mvc.perform(get(reportPath + "/reviews").with(actor("other", "PERM_KNOWLEDGE_REVIEWER")))
+        .andExpect(status().isForbidden());
+    post(
+        reportPath + "/review",
+        new RagEvaluation.Review(version, true, "Pending", 1.0, 1.0),
+        reviewer(),
+        409);
+    String decisionPath = reportPath + "/results/" + judgment + "/review";
+    post(decisionPath, new RagReviews.Decision(0L, "Impossible", 0, 1), reviewer(), 422);
+    post(decisionPath, new RagReviews.Decision(0L, "Non-verbatim quote", 1, 1), reviewer(), 422);
+    var decision = new RagReviews.Decision(0L, "Evidence checked", 1, 0);
+    post(decisionPath, decision, reviewer(), 200);
+    post(decisionPath, decision, reviewer(), 409);
+    mvc.perform(get(reportPath).with(metricsViewer))
+        .andExpect(jsonPath("$[0].reviewVersion").value(1));
     post(
         base + "/rag/reports/" + reportId + "/review",
         new RagEvaluation.Review(
@@ -1223,5 +1266,167 @@ class AdvancedRagIntegrationTest {
             .get(0);
     assertEquals("REMOVED", status.path("state").asString());
     assertEquals(0L, db.sql("SELECT count(*) FROM review").query(Long.class).single());
+  }
+
+  @Test
+  void datasetsAreAtomicAndRequireReview() throws Exception {
+    var label =
+        new RagEvaluation.Case(
+            "No context",
+            "Academic",
+            "grammar.agreement",
+            "en",
+            "UNANSWERABLE",
+            List.of(),
+            "reviewer",
+            null);
+    var draft = new RagDatasets.Draft(label, "NEGATIVE", "COACH", "GUIDED", "Abstain", "Synthetic");
+    String path = base + "/rag/datasets/prepare";
+    post(path, new RagDatasets.Batch("Test", List.of(draft, draft)), author(), 422);
+    assertEquals(0, db.sql("SELECT count(*) FROM rag_case").query(Integer.class).single());
+    var batch = new RagDatasets.Batch("Test", List.of(draft));
+    UUID key = UUID.randomUUID();
+    var response = post(path, batch, author(), 200, key);
+    assertEquals(response, post(path, batch, author(), 200, key));
+    assertEquals(
+        1,
+        db.sql("SELECT count(*) FROM rag_case WHERE state='PENDING_REVIEW'")
+            .query(Integer.class)
+            .single());
+    post(path, batch, reviewer(), 403);
+  }
+
+  @Test
+  void fullDatasetNeedsIndividualApprovalAndRejectsOverflow() throws Exception {
+    when(http.call(eq("POST"), contains("/internal/ai/rag-evaluations"), any()))
+        .thenReturn(
+            Map.of(
+                "provider",
+                "SIMULATED",
+                "claims",
+                1,
+                "pairs",
+                1,
+                "supported",
+                1,
+                "correct",
+                1,
+                "disputed",
+                false));
+    var skills =
+        List.of(
+            "listening",
+            "reading",
+            "writing.task2",
+            "writing.cohesion",
+            "grammar.agreement",
+            "grammar.articles");
+    var purposes = List.of("COACH", "ASSESSMENT", "REVISION", "SPEAKING_TEXT", "SPEAKING_AUDIO");
+    var origins = List.of("LICENSED", "LIBRARY", "AUTHORED", "NEGATIVE");
+    int[][] distribution = {
+      {25, 25, 20, 20, 10, 0}, {10, 10, 12, 12, 6, 0}, {5, 5, 8, 8, 4, 0}, {0, 0, 0, 0, 0, 20}
+    };
+    var drafts = new ArrayList<RagDatasets.Draft>();
+    for (int g = 0; g < skills.size(); g++) {
+      var skill = skills.get(g);
+      var gold =
+          g == 5
+              ? List.<UUID>of()
+              : List.of(
+                  document(
+                          "Synthetic IELTS exercise " + skill,
+                          skill,
+                          "Academic",
+                          "VERIFIED",
+                          UUID.randomUUID())
+                      .chunk());
+      for (int o = 0; o < origins.size(); o++) {
+        for (int n = 0; n < distribution[o][g]; n++) {
+          int i = drafts.size();
+          var label =
+              new RagEvaluation.Case(
+                  "Synthetic IELTS exercise " + i,
+                  "Academic",
+                  skill,
+                  "en",
+                  gold.isEmpty() ? "UNANSWERABLE" : "ANSWERABLE",
+                  gold,
+                  "reviewer",
+                  null);
+          drafts.add(
+              new RagDatasets.Draft(
+                  label,
+                  origins.get(o),
+                  purposes.get(i % 5),
+                  i % 2 == 0 ? "GUIDED" : "INDEPENDENT",
+                  "Synthetic reference",
+                  "Fixture " + i));
+        }
+      }
+    }
+    drafts.add(drafts.getFirst());
+    String path = base + "/rag/datasets/prepare";
+    post(path, new RagDatasets.Batch("Overflow", drafts), author(), 422);
+    var batch = new RagDatasets.Batch("Full", drafts.subList(0, 200));
+    var submitted = post(path, batch, author(), 200);
+    assertEquals(
+        200,
+        db.sql(
+                "SELECT count(*) FROM rag_dataset_case x JOIN rag_case c ON c.id=x.case_id WHERE c.state='PENDING_REVIEW'")
+            .query(Integer.class)
+            .single());
+    var ids =
+        ((List<?>) submitted.get("caseIds"))
+            .stream().map(x -> UUID.fromString(x.toString())).toList();
+    for (var id : ids)
+      post(
+          base + "/rag/cases/" + id + "/review",
+          new RagEvaluation.Review(0L, true, "Simulated only", null, null),
+          reviewer(),
+          200);
+    var run =
+        post(base + "/rag/reports", new RagEvaluation.Run(ids, "reviewer", null), publisher(), 202);
+    for (int i = 0; i < 200; i++) assertTrue(evaluationWorker.runOne(), "Case " + i);
+    String reportPath = base + "/rag/reports/" + run.get("id");
+    mvc.perform(get(reportPath).with(publisher()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].cases").value(200))
+        .andExpect(jsonPath("$[1].FaithfulnessSamples").value(180));
+    mvc.perform(get(reportPath + "/results").with(publisher()))
+        .andExpect(jsonPath("$.length()").value(400));
+    mvc.perform(
+            get(reportPath + "/export?scope=summary&format=json&purpose=COACH").with(publisher()))
+        .andExpect(jsonPath("$[0].cases").value(40));
+    assertEquals(
+        72,
+        db.sql("SELECT count(*) FROM rag_judgment WHERE sampled").query(Integer.class).single());
+  }
+
+  @Test
+  void exactlyTwentyPercentWithDisputes() throws Exception {
+    var id = UUID.randomUUID();
+    db.sql(
+            "INSERT INTO rag_report(id,actor_id,reviewer_id,corpus_hash,model) VALUES(:id,'p','r','abc','test')")
+        .param("id", id)
+        .update();
+    db.sql(
+            "INSERT INTO rag_case(id,query_text,track,skill_id,language,category,gold_chunks,corpus_hash,author_id,reviewer_id) SELECT gen_random_uuid(),'q'||i,'Academic','grammar.agreement','en','UNANSWERABLE','{}','abc','a','r' FROM generate_series(1,200) i")
+        .update();
+    db.sql(
+            "INSERT INTO rag_judgment(id,report_id,case_id,variant,result,disputed) SELECT gen_random_uuid(),:id,id,'hybrid','{}',false FROM rag_case")
+        .param("id", id)
+        .update();
+    RagReviews.sample(db, id);
+    assertEquals(
+        40,
+        db.sql("SELECT count(*) FROM rag_judgment WHERE sampled").query(Integer.class).single());
+    db.sql(
+            "UPDATE rag_judgment SET disputed=true WHERE id IN ((SELECT id FROM rag_judgment WHERE sampled LIMIT 5) UNION ALL (SELECT id FROM rag_judgment WHERE NOT sampled LIMIT 7))")
+        .update();
+    assertEquals(
+        47,
+        db.sql("SELECT count(*) FROM rag_judgment WHERE sampled OR disputed")
+            .query(Integer.class)
+            .single());
   }
 }

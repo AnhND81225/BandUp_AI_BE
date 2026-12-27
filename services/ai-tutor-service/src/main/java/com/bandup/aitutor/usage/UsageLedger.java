@@ -40,6 +40,11 @@ public class UsageLedger {
         job, owner, feature, model, inputBound, desiredOutput, kind, 0, promptVersion(feature));
   }
 
+  public Reservation reserveEvaluation(UUID id, String model, int bound, String prompt) {
+    return reserveUnit(
+        id, "system:content", "CONTENT_GENERATION", model, bound, 2048, "TEXT", 0, prompt);
+  }
+
   public Reservation reserveDiagnostic(UUID job, String model, int inputBound) {
     return reserveUnit(
         job,

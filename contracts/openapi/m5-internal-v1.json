@@ -2121,6 +2121,121 @@
           }
         }
       }
+    },
+    "/internal/ai/rag-evaluations": {
+      "post": {
+        "operationId": "evaluateRagEvidence",
+        "summary": "Evaluate rag evidence",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "exactPairs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "citationStatuses": {
+                      "type": "array",
+                      "description": "Machine outcomes in claim order for rag-v2",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "MISSING_SOURCE",
+                          "INVALID_SOURCE",
+                          "EMPTY_QUOTE",
+                          "QUOTE_MISMATCH",
+                          "UNGROUNDED",
+                          "UNSUPPORTED_QUOTE",
+                          "SUPPORTED"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "422": {
+            "description": "Invalid input or unavailable data"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "question": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "COACH",
+                      "ASSESSMENT",
+                      "REVISION",
+                      "SPEAKING_TEXT",
+                      "SPEAKING_AUDIO"
+                    ]
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "chunkId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "documentVersionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 16000
+                        }
+                      },
+                      "required": [
+                        "chunkId",
+                        "documentVersionId",
+                        "text"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "id",
+                  "question",
+                  "purpose",
+                  "sources"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

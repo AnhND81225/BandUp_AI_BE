@@ -28,6 +28,13 @@ public interface AiProvider {
 
   Knowledge generateKnowledge(String instructions, String data, String model, int maxOutput);
 
+  record Evaluation<T>(T body, Usage usage) {}
+
+  default <T> Evaluation<T> evaluate(
+      String instructions, String data, String model, int maxOutput, Class<T> type) {
+    throw new UnsupportedOperationException("Evaluation unavailable");
+  }
+
   record Vector(List<Double> values, Usage usage) {}
 
   Text generate(String instructions, String data, String model, int maxOutput);
