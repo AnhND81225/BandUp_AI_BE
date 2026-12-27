@@ -9,7 +9,8 @@ import { m10a } from "./m10a.mjs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const { origin, username, password, ui, onboarding, skills, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly, voiceUI, exams } = JSON.parse((await lines.next()).value);
+const config = JSON.parse((await lines.next()).value);
+const { origin, username, password, ui, onboarding, skills, content, identity, adminToken, adminRefreshToken, adminExpiresAt, mailSink, speaking, speakingOnly, voiceUI, exams } = config;
 const browser = await chromium.launch({ headless: true, ...(speaking?{args:["--use-fake-device-for-media-stream"]}:{}), ...(process.env.BANDUP_TEST_CHROME ? { executablePath: process.env.BANDUP_TEST_CHROME } : {}) });
 let refreshToken = adminRefreshToken;
 const admin = async (path, method = "GET", data) => {
@@ -166,6 +167,11 @@ try {
     }
     await m10a({ browser, page, context, origin, ui, fresh:true, admin, login, password,
       step: name => phase = name });
+    return;
+  }
+  if (config.adaptive) {
+    const { checkAdaptive } = await import("./adaptive.mjs");
+    await checkAdaptive({ origin, browser, login, username, password, admin, profile, content, step: name => phase = name });
     return;
   }
   if (skills) {
@@ -541,7 +547,7 @@ try {
   const fields = await failedPage?.locator("input,select").evaluateAll(inputs => inputs.map(input => `${input.id}:${input.getAttribute("type") ?? input.tagName}`).join(",")).catch(() => "unavailable");
   console.log(`FAIL route chunk boundary visible: ${!!(await failedPage?.getByRole("heading", {name:"Page unavailable",exact:true}).count().catch(()=>0))}`);
   console.log(`FAIL form field IDs: ${fields}`);
-  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|voice-ui|exam|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
+  const location=String(error.stack).match(/(?:m6|m7|m8|m9|m10a|voice-ui|exam|adaptive|skills|first-writing|onboarding|login)\.mjs:\d+:\d+/)?.[0];if(location)console.log(`FAIL adaptive check location: ${location}`);
   console.log(`FAIL browser phase: ${phase}; ${error.name}; ${String(error.message).split("\n")[0].replace(/https?:\/\/\S+/g, "[url]").replaceAll(password,"[test-secret]").replaceAll(adminToken,"[test-secret]")}`);
   process.exitCode = 1;
 } finally {
