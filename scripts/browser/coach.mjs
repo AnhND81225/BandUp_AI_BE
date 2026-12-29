@@ -1,3 +1,5 @@
+import { checkAnswer } from "./coach-answer.mjs";
+import { multiTurn } from "./coach-quality.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createCapture } from "./onboarding.mjs";
@@ -22,8 +24,12 @@ async function captureConversation(page, name, evidence, directory) {
     const log = page.getByRole("log");
     const target = evidence
       ? log.locator("blockquote").first()
-      : log.getByText(/verify the sources for this reply/);
-    if (evidence) await log.getByText(/^Sources \(\d+\)$/).click();
+      : log.getByText(/verify the sources for this reply/).last();
+    if (evidence)
+      await log
+        .getByText(/^Sources \(\d+\)$/)
+        .last()
+        .click();
     await target.waitFor();
     await target.scrollIntoViewIfNeeded();
     assert.ok(await log.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
@@ -39,6 +45,7 @@ async function captureConversation(page, name, evidence, directory) {
 }
 
 export async function checkCoach({
+  quality = false,
   live = false,
   browser,
   context,
@@ -51,7 +58,12 @@ export async function checkCoach({
   lines,
   step,
 }) {
-  const directory = live ? "artifacts/coach-live" : "artifacts/coach";
+  assert.ok(!quality || !live);
+  const directory = quality
+    ? "artifacts/coach-quality"
+    : live
+      ? "artifacts/coach-live"
+      : "artifacts/coach";
   const capture = createCapture(true, directory);
   let sends = 0;
   page.on("request", (req) => {
@@ -85,6 +97,7 @@ export async function checkCoach({
   await input.fill(fixture.question);
   await button(page, "Expand AI Coach").click();
   assert.equal(await input.inputValue(), fixture.question);
+  const start = performance.now();
   const [res] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().endsWith("/messages"),
@@ -116,6 +129,8 @@ export async function checkCoach({
   await log.locator("blockquote").first().waitFor();
   const read = async (url) => {
     const result = await context.request.get(url);
+    if (quality && !result.ok())
+      console.log("FAIL Coach read HTTP " + result.status());
     assert.equal(result.status(), 200);
     return result.json();
   };
@@ -144,22 +159,32 @@ export async function checkCoach({
     assert.ok(fixture.source.includes(citation.quote));
   }
   if (!live) assert.equal(reply.citations[0].quote, fixture.source);
-  const [first, ...rest] = reply.text.split(".");
-  const corrected =
-    first
-      .replace(/[*_"“”]/g, "")
-      .trim()
-      .replace(/\s+/g, " ") + ".";
-  const matched =
-    corrected.toLowerCase() === fixture.answer.toLowerCase() &&
-    /[a-z]/i.test(rest.join(""));
-  if (live) console.log("PASS Coach answer " + (matched ? "MATCH" : "REVIEW"));
+  if (live) {
+    const checks = checkAnswer(reply.text, fixture.answer);
+    console.log("PASS Coach answer " + checks.verdict);
+    console.log("Coach checks " + JSON.stringify(checks));
+  }
 
+  const firstMs = Math.round(performance.now() - start);
   step("Coach restored conversation");
   await page.reload();
   await button(page, "Show AI Coach").click();
   await log.getByText(reply.text, { exact: true }).waitFor();
   await captureConversation(page, "coach-evidence", true, directory);
+  const lastQuestion = quality
+    ? await multiTurn({
+        firstMs,
+        page,
+        input,
+        log,
+        read,
+        threadUrl,
+        origin,
+        fixture,
+        content,
+        directory,
+      })
+    : fixture.question;
   step("Coach other learner");
   const email = "coach-peer@example.invalid";
   await admin("/users", "POST", {
@@ -179,18 +204,34 @@ export async function checkCoach({
   console.log("READY revoke coach source");
   assert.equal((await lines.next()).value, "revoked");
   await button(page, "Refresh saved conversation").click();
-  await log.getByText(/verify the sources for this reply/).waitFor();
-  await log.getByText(fixture.question, { exact: true }).waitFor();
+  await log
+    .getByText(/verify the sources for this reply/)
+    .last()
+    .waitFor();
+  await log.getByText(lastQuestion, { exact: true }).waitFor();
   assert.equal(await log.getByText(reply.text, { exact: true }).count(), 0);
   assert.equal(await log.locator("blockquote").first().count(), 0);
-  const hidden = (await read(threadUrl)).messages.at(-1);
+  const history = (await read(threadUrl)).messages;
+  const withdrawn = history.filter((m) => m.role === "ASSISTANT");
+  assert.equal(withdrawn.length, quality ? 20 : 1);
+  assert.ok(
+    withdrawn.every(
+      (m) =>
+        m.groundingStatus === "UNAVAILABLE" &&
+        !m.citations &&
+        m.text !== reply.text,
+    ),
+  );
+  const hidden = history.at(-1);
   assert.equal(hidden.groundingStatus, "UNAVAILABLE");
   assert.equal(hidden.citations, undefined);
   assert.notEqual(hidden.text, reply.text);
-  assert.equal(sends, 1);
+  assert.equal(sends, quality ? 30 : 1);
   await captureConversation(page, "coach-withdrawn", false, directory);
-  assert.equal(sends, 1);
+  assert.equal(sends, quality ? 30 : 1);
   console.log(
-    "PASS Coach single send, saved evidence, peer isolation and revoked source",
+    quality
+      ? "PASS Coach quality complete"
+      : "PASS Coach single send, saved evidence, peer isolation and revoked source",
   );
 }

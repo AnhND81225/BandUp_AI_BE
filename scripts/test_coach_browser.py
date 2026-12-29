@@ -59,3 +59,24 @@ class CoachBrowserTest(unittest.TestCase):
                 self.assertRaises(SystemExit, browser["main"])
                 key.assert_not_called()
                 invoke.assert_not_called()
+
+    def test_quality_requires_all_turns_and_only_simulated_usage(self):
+        exercise = browser["Exercise"]
+        self.assertRaises(ValueError, exercise, True, True)
+        run = exercise(False, True)
+        usage = dict(self.usage, requests=61, successCount=61, simulatedRequests=61)
+        for turn in range(1, 31):
+            run.observe(f"PASS Coach case {turn}")
+        self.assertRaises(RuntimeError, run.verify, usage)
+        run.observe("PASS Coach quality complete")
+        run.verify(usage)
+        self.assertRaises(RuntimeError, run.verify, dict(usage, simulatedRequests=60))
+        run.observe("PASS Coach case 30")
+        self.assertRaises(RuntimeError, run.verify, usage)
+        self.assertEqual(3, exercise(True).quota["maxRequests"])
+
+    def test_labelled_answer_preserves_review_and_only_safe_flags(self):
+        self.run.observe("PASS Coach answer REVIEW")
+        self.run.observe('Coach checks {"correction":true,"format":false,"explanation":true,"reply":"private"}')
+        self.assertEqual(dict(correction=True, format=False, explanation=True), self.run.checks)
+        self.assertEqual("REVIEW", self.run.answer)
