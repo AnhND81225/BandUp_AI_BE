@@ -175,7 +175,7 @@ def smoke(coach_run=None):
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
     browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    browser.stdin.write(json.dumps({'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+    browser.stdin.write(json.dumps({'qualityCoach':bool(coach_run and coach_run.quality),'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
         'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'exams':EXAMS,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:

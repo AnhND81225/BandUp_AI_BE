@@ -22,11 +22,18 @@ class Exercise:
     quota = dict(maxRequests=3, maxConcurrent=1, maxTokens=60000, spendUsd=0.10,
                  reason="Disposable guided Coach browser exercise")
 
-    def __init__(self, live):
+    def __init__(self, live, quality=False):
+        if quality and live:
+            raise ValueError("Quality runs are simulation only")
+        self.quality = quality
+        self.cases = []
+        if quality:
+            self.quota = dict(self.quota, maxRequests=61, maxTokens=2000000, spendUsd=5)
         self.live = live
         self.fetch = None
         self.stage = "startup"
         self.answer = None
+        self.checks = {}
         self.completed = False
         self.usage = {}
         self.read_errors = []
@@ -51,7 +58,13 @@ class Exercise:
 
     def observe(self, line):
         line = line.strip()
-        if line == "FAIL Coach AI_EVIDENCE_INVALID":
+        if self.quality and line.startswith("PASS Coach case "):
+            self.cases.append(int(line.split()[3]))
+        elif self.live and line.startswith("Coach checks "):
+            checks = json.loads(line.removeprefix("Coach checks "))
+            self.checks = {k: checks[k] for k in ("correction", "format", "explanation")
+                           if type(checks.get(k)) is bool}
+        elif line == "FAIL Coach AI_EVIDENCE_INVALID":
             self.answer = "AI_EVIDENCE_INVALID"
         elif line == "PASS Coach before draft":
             self.stage = "library-and-draft"
@@ -65,23 +78,26 @@ class Exercise:
             if self.fetch:
                 self.usage = snapshot(self.fetch)
             self.stage = "withdrawal"
-        elif line == "PASS Coach single send, saved evidence, peer isolation and revoked source":
+        elif line == ("PASS Coach quality complete" if self.quality else "PASS Coach single send, saved evidence, peer isolation and revoked source"):
             self.completed = True
 
     def verify(self, ledger):
         if not self.completed or (self.live and self.answer not in ("MATCH", "REVIEW")):
             raise RuntimeError("Missing browser receipt")
-        if (not ledger or ledger.get("requests") != 3 or ledger.get("successCount") != 3
-                or ledger.get("simulatedRequests") != (0 if self.live else 3)
+        if self.quality and self.cases != list(range(1, 31)):
+            raise RuntimeError("Incomplete quality cases")
+        expected = self.quota["maxRequests"]
+        if (not ledger or ledger.get("requests") != expected or ledger.get("successCount") != expected
+                or ledger.get("simulatedRequests") != (0 if self.live else expected)
                 or any(ledger.get(k) != 0 for k in ("failedCount","unknownUsageRequests","unknownCostRequests"))
                 or not 0 <= ledger.get("estimatedCostUsd", -1) <= self.quota["spendUsd"]):
             raise RuntimeError("Usage mismatch")
 
 
 def main():
-    if sys.argv[1:] not in (["--simulate"], ["--live"]):
-        raise SystemExit("Choose --simulate or --live")
-    run = Exercise(sys.argv[1] == "--live")
+    if sys.argv[1:] not in (["--simulate"], ["--live"], ["--quality"]):
+        raise SystemExit("Choose --simulate, --quality or --live")
+    run = Exercise(sys.argv[1] == "--live", sys.argv[1] == "--quality")
     spec = importlib.util.spec_from_file_location("local_coach", ROOT/"scripts/local-check.py")
     local = importlib.util.module_from_spec(spec)
     original = sys.argv
@@ -157,6 +173,10 @@ def main():
             status = "INCOMPLETE"
             receipt["cleanupFailed"] = local.PROJECT
         compose_env.clear()
+    if run.checks:
+        receipt["checks"] = run.checks
+    if run.quality:
+        receipt["turns"] = len(run.cases)
     print(status, "Coach browser", json.dumps(dict(receipt,stage=run.stage,answer=run.answer)))
     return 0 if status == "PASS" else 1
 

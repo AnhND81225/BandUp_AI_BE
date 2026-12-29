@@ -162,7 +162,7 @@ try {
     await page.waitForURL("**/#today");
     if (config.coach) {
       const { checkCoach } = await import("./coach.mjs");
-      await checkCoach({ live: config.liveCoach, browser, context, page, origin, content, admin, login, password, lines, step: name => phase = name });
+      await checkCoach({ quality: config.qualityCoach, live: config.liveCoach, browser, context, page, origin, content, admin, login, password, lines, step: name => phase = name });
       return;
     }
     if (exams) {

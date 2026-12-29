@@ -488,6 +488,41 @@ class AiIntegrationTest {
   }
 
   @Test
+  void coachSendsOnlyLastFourCompletePairsBeforeCurrentQuestion() {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var created =
+        controller.createThread(
+            jwt, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"));
+    UUID thread = UUID.fromString(created.get("id").toString());
+    when(http.call(eq("POST"), contains("/retrieval/verify-batch"), any()))
+        .thenReturn(Map.of("validations", Map.of(retrieval.toString(), true)));
+    for (int turn = 1; turn <= 6; turn++) {
+      controller.message(
+          jwt, thread, UUID.randomUUID(), new AiController.Message("Giải thích câu " + turn));
+      assertTrue(engine.runOne());
+    }
+    var data = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider, times(6)).generate(anyString(), data.capture(), anyString(), anyInt());
+    var input = s.json.readTree(data.getValue());
+    assertEquals("Giải thích câu 6", input.path("question").asString());
+    var history = input.path("history");
+    assertEquals(8, history.size());
+    var saved = engine.messages("alice", thread, null);
+    assertEquals(12, saved.size());
+    for (int i = 0; i < 8; i++) {
+      assertEquals(i % 2 == 0 ? "USER" : "ASSISTANT", history.get(i).path("role").asString());
+      assertEquals(saved.get(i + 2).get("text"), history.get(i).path("text").asString());
+    }
+  }
+
+  @Test
   void coachRechecksSourcesForDisplayAndProviderHistory() {
     when(http.get(contains("/internal/profile/learner-context")))
         .thenThrow(
