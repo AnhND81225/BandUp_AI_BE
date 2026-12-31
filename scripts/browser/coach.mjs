@@ -1,4 +1,4 @@
-import { checkAnswer } from "./coach-answer.mjs";
+import { checkAnswer, coachWaitMs, diagnoseWait } from "./coach-answer.mjs";
 import { multiTurn } from "./coach-quality.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -45,6 +45,7 @@ async function captureConversation(page, name, evidence, directory) {
 }
 
 export async function checkCoach({
+  extended = false,
   quality = false,
   live = false,
   browser,
@@ -58,12 +59,17 @@ export async function checkCoach({
   lines,
   step,
 }) {
-  assert.ok(!quality || !live);
-  const directory = quality
-    ? "artifacts/coach-quality"
-    : live
-      ? "artifacts/coach-live"
-      : "artifacts/coach";
+  const directory = extended
+    ? live
+      ? "artifacts/coach-live-80"
+      : "artifacts/coach-quality-80"
+    : quality
+      ? live
+        ? "artifacts/coach-live-30"
+        : "artifacts/coach-quality"
+      : live
+        ? "artifacts/coach-live"
+        : "artifacts/coach";
   const capture = createCapture(true, directory);
   let sends = 0;
   page.on("request", (req) => {
@@ -109,22 +115,20 @@ export async function checkCoach({
   const threadUrl = res.url().replace(/\/messages$/, "");
   const log = page.getByRole("log");
   step("Coach grounded answer");
-  if (!live) await log.getByText("Simulated reply").waitFor();
   const sources = log.getByText(/^Sources \(\d+\)$/);
   const review = log.getByText(/The reply needs review/);
-  await sources.or(review).first().waitFor({ timeout: 90000 });
+  try {
+    await sources.or(review).first().waitFor({ timeout: coachWaitMs });
+  } catch {
+    console.log("FAIL Coach " + (await diagnoseWait(page, origin, job.id)));
+    throw Error("Coach first reply unavailable");
+  }
   if (await review.isVisible()) {
-    const result = await context.request.get(
-      origin + "/api/v1/ai/jobs/" + job.id,
-    );
-    if (
-      result.ok() &&
-      (await result.json()).errorCode === "AI_EVIDENCE_INVALID"
-    )
-      console.log("FAIL Coach AI_EVIDENCE_INVALID");
+    console.log("FAIL Coach " + (await diagnoseWait(page, origin, job.id)));
     await page.screenshot({ path: directory + "/coach-review.png" });
     throw Error("Coach reply requires review");
   }
+  if (!live) await log.getByText("Simulated reply").waitFor();
   await sources.click();
   await log.locator("blockquote").first().waitFor();
   const read = async (url) => {
@@ -143,7 +147,7 @@ export async function checkCoach({
   const proof = (await read(origin + "/api/v1/ai/jobs/" + job.id)).result;
   assert.equal(proof.providerMode, reply.providerMode);
   assert.equal(proof.groundingStatus, "GROUNDED");
-  assert.equal(proof.promptVersion, "grounded-coach-v1");
+  assert.equal(proof.promptVersion, "grounded-coach-v6.0");
   assert.equal(reply.text, proof.reply);
   assert.deepEqual(reply.citations, proof.citations);
   assert.ok(reply.citations.length);
@@ -158,7 +162,7 @@ export async function checkCoach({
     );
     assert.ok(fixture.source.includes(citation.quote));
   }
-  if (!live) assert.equal(reply.citations[0].quote, fixture.source);
+  if (!live) assert.equal(reply.citations[0].quote, "Many requires a plural count noun.");
   if (live) {
     const checks = checkAnswer(reply.text, fixture.answer);
     console.log("PASS Coach answer " + checks.verdict);
@@ -174,6 +178,8 @@ export async function checkCoach({
   const lastQuestion = quality
     ? await multiTurn({
         firstMs,
+        live,
+        firstReply: reply,
         page,
         input,
         log,
@@ -229,6 +235,11 @@ export async function checkCoach({
   assert.equal(sends, quality ? 30 : 1);
   await captureConversation(page, "coach-withdrawn", false, directory);
   assert.equal(sends, quality ? 30 : 1);
+  if (extended) {
+    const { topics } = await import("./coach-topics.mjs");
+    await topics({ page, context, origin, lines, live, directory, read, step });
+    assert.equal(sends, 80);
+  }
   console.log(
     quality
       ? "PASS Coach quality complete"

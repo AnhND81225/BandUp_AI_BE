@@ -3,6 +3,7 @@
 Never loads owner .env. Removes only this randomly named disposable project's volumes.
 """
 import importlib.util
+from stack_images import configure_images, remove_run_images
 import json
 import os
 from pathlib import Path
@@ -23,7 +24,7 @@ assert ENV['OPENAI_API_KEY']==ENV['DEEPGRAM_API_KEY']==''
 project='bandup-ready-check-'+secrets.token_hex(4)
 BACKEND_ONLY='--backend-only' in sys.argv
 TARGETS=['gateway','learning-profile-service','content-service','practice-service','assessment-service','ai-tutor-service','postgres','redis','keycloak','kafka','objectstore','mailpit'] if BACKEND_ONLY else []
-if BACKEND_ONLY: ENV.update(REGISTRY_PREFIX='bandup-ready-check',IMAGE_TAG=project)
+configure_images(ENV, project)
 ENV.update(COMPOSE_BAKE='false',COMPOSE_PARALLEL_LIMIT='1')
 def port():
     with socket.socket() as probe:
@@ -34,7 +35,14 @@ identity_origin='http://localhost:'+str(identity)
 ENV.update(PUBLIC_ORIGIN=origin,IDENTITY_ORIGIN=identity_origin,OIDC_ISSUER=identity_origin+'/realms/bandup')
 work=tempfile.TemporaryDirectory(prefix='bandup-ready-ports-')
 override=Path(work.name)/'ports.yaml'
-override.write_text('services:\n'+''.join('  '+name+':\n    ports: !override ["127.0.0.1:'+str(host)+':'+str(container)+'"]\n' for name,host,container in [('frontend',front,8080),('keycloak',identity,8080),('gateway',gateway,8080),('mailpit',mail,8025)]))
+ports = [('frontend',front,8080),('keycloak',identity,8080),('gateway',gateway,8080),('mailpit',mail,8025)]
+lines = ['services:', '  postgres:', f'    image: bandup-check/postgres-vector:{project}']
+for name, host, container in ports:
+    lines.append(f'  {name}:')
+    if name == 'frontend':
+        lines.append(f'    image: bandup-check/frontend:{project}')
+    lines.append(f'    ports: !override ["127.0.0.1:{host}:{container}"]')
+override.write_text('\n'.join(lines) + '\n')
 COMPOSE=['docker' ,'compose','--env-file','/dev/null','-p',project,'--profile','messaging','-f',str(ROOT/'infra/compose.yaml'),'-f',str(ROOT/'infra/compose.media.yaml'),'-f',str(ROOT/'infra/compose.local.yaml'),'-f',str(override)]
 def compose(*args):
     result=subprocess.run(COMPOSE+list(args),env=ENV,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
@@ -84,6 +92,10 @@ try:
     else:
         print('PASS personal-local Docker app, same-origin microphone/CSP, private S3 network, imported Mailpit SMTP, bounded fresh policies and blank provider keys; no paid calls')
 finally:
-    subprocess.run(COMPOSE+['down','--volumes','--remove-orphans'],env=ENV,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    down = subprocess.run(COMPOSE+['down','--volumes','--remove-orphans'],env=ENV,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
     work.cleanup()
+    if down.returncode or not remove_run_images(ENV, project):
+        print("Check disposable project cleanup: " + project, file=sys.stderr)
+        if sys.exc_info()[0] is None:
+            raise SystemExit(1)

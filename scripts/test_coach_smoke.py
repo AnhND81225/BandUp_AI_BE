@@ -14,7 +14,7 @@ class CoachReceiptTest(unittest.TestCase):
     def verify(self, *, text=None, citation=None, saved=None, proof_change=None):
         evidence = dict(quote=case['source'].split('.')[0], chunkId='chunk', documentVersionId='version')
         evidence.update(citation or {})
-        proof = dict(promptVersion='grounded-coach-v1', providerMode='OPENAI', groundingStatus='GROUNDED',
+        proof = dict(promptVersion='grounded-coach-v6.0', providerMode='OPENAI', groundingStatus='GROUNDED',
                      reply=text or case['answer']+' Many requires a plural noun and a plural subject takes go.',
                      citations=[evidence])
         proof.update(proof_change or {})

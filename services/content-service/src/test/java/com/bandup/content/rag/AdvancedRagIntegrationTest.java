@@ -1161,6 +1161,25 @@ class AdvancedRagIntegrationTest {
   }
 
   @Test
+  void timedOutIndexIsRetainedWithoutPublishingOrAutomaticRetry() throws Exception {
+    var input = directUpload("rules.md", "Synthetic test for a lost embedding result.");
+    post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202);
+    when(http.call(eq("POST"), contains("/internal/ai/embeddings"), any()))
+        .thenThrow(
+            new com.bandup.content.exception.ContentProblem(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "AI_EMBEDDING_TIMEOUT",
+                "private",
+                null));
+    assertTrue(indexWorker.runOne());
+    assertFalse(indexWorker.runOne());
+    var failed = post("/api/v1/admin/content/knowledge/uploads", input, publisher(), 202);
+    assertEquals("FAILED", failed.get("state"));
+    assertEquals("AI_EMBEDDING_TIMEOUT", failed.get("errorCode"));
+    assertEquals(0L, db.sql("SELECT count(*) FROM chunk_embedding").query(Long.class).single());
+  }
+
+  @Test
   void directUploadDeduplicatesAndNeverRequeuesUnknownOrFailedWorkAutomatically() throws Exception {
     var input = directUpload("rules.md", "Plural subjects take plural verbs.");
     UUID key = UUID.randomUUID();

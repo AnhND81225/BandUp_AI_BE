@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Isolated local acceptance stack. No env-file reads/writes, no paid providers."""
 import contextlib
+from stack_images import configure_images, remove_run_images
 import json
 import os
 import secrets
@@ -36,6 +37,7 @@ WITH_SPEAKING = '--speaking' in sys.argv or SPEAKING_ONLY or EXAMS
 if WITH_SPEAKING:
     ENV.update(MEDIA_S3_ACCESS_KEY='TESTONLY'+secrets.token_hex(7).upper(), MEDIA_S3_SECRET_KEY=secrets.token_urlsafe(32), MEDIA_SIGNING_KEY=secrets.token_urlsafe(32))
     COMPOSE += ['-f',str(ROOT/'infra/compose.media.yaml'),'-f',str(ROOT/'infra/compose.speaking-test.yaml')]
+configure_images(ENV, PROJECT)
 ENV.update(COMPOSE_BAKE='false',COMPOSE_PARALLEL_LIMIT='1')
 OPERATIONS_ONLY = '--operations-only' in sys.argv
 PERFORMANCE = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--k6=')), None)
@@ -130,7 +132,7 @@ def smoke(coach_run=None):
     base = identity+'/admin/realms/bandup'
     # SMTP/action links are generated and consumed solely inside this disposable stack.
     expect(204, request('PUT', base, {'smtpServer':{'host':'mail-sink','port':'1025','from':'noreply@example.invalid','auth':'false','ssl':'false','starttls':'false'},
-        'accessTokenLifespan':300}, token), 'configure test-only email sink and short token TTL')
+        'accessTokenLifespan':1800 if coach_run and coach_run.extended else 900 if coach_run and coach_run.quality else 300}, token), 'configure test-only email sink and short token TTL')
     import importlib.util
     spec = importlib.util.spec_from_file_location('content_smoke', ROOT/'scripts/content-smoke.py')
     content_smoke = importlib.util.module_from_spec(spec); spec.loader.exec_module(content_smoke)
@@ -152,7 +154,9 @@ def smoke(coach_run=None):
                 coach_run.configure(request, expect, gateway, token)
         return request(method,url,data,token,form,extra_headers)
     coach_source = json.loads((ROOT/"scripts/fixtures/coach-writing.json").read_text())["source"] if COACH else None
-    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, coach_source=coach_source, m5_quota=coach_run.quota if coach_run else ({} if SPEAKING_ONLY or COACH else None), with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS)
+    published_content = content_smoke.prepare(control_request, expect, identity, gateway, token, coach_source=coach_source, m5_quota=coach_run.quota if coach_run else ({} if SPEAKING_ONLY or COACH else None), with_speaking=WITH_SPEAKING, skills=SKILLS, exams=EXAMS, index_observer=coach_run.indexing if coach_run else None, topic_run=coach_run if coach_run and coach_run.extended else None)
+    if coach_run:
+        coach_run.stage = "browser-setup"
     if COACH:
         publisher, _ = content_smoke.actor_factory(control_request, expect, identity, token)(
             'coach-check-publisher', None, 'KNOWLEDGE_PUBLISHER')
@@ -173,9 +177,10 @@ def smoke(coach_run=None):
         screenshot=ROOT.parent.parent/'work/m10a-speaking-mobile.png'
         screenshot.parent.mkdir(parents=True,exist_ok=True)
         browser_env['BANDUP_M10A_SCREENSHOT']=str(screenshot)
-    browser = subprocess.Popen(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
+    launch = coach_run.start_browser if coach_run else subprocess.Popen
+    browser = launch(['node',str(ROOT/'scripts/browser/login.mjs')], env=browser_env,cwd=ROOT,
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-    browser.stdin.write(json.dumps({'qualityCoach':bool(coach_run and coach_run.quality),'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
+    browser.stdin.write(json.dumps({'extendedCoach':bool(coach_run and coach_run.extended),'qualityCoach':bool(coach_run and coach_run.quality),'liveCoach':bool(coach_run and coach_run.live),'coach':COACH,'adaptive':ADAPTIVE,'origin':ENV['PUBLIC_ORIGIN'],'username':'browser-check@example.invalid','password':password,
         'content':published_content,'ui':WITH_FRONTEND,'onboarding':ONBOARDING,'skills':SKILLS,'speaking':WITH_SPEAKING,'speakingOnly':SPEAKING_ONLY,'voiceUI':VOICE_UI,'exams':EXAMS,'identity':identity,'adminToken':token,'adminRefreshToken':admin['refresh_token'],'adminExpiresAt':admin_expires_at,'mailSink':'http://localhost:'+ENV['MAIL_SINK_PORT']})+'\n')
     browser.stdin.flush()
     try:
@@ -189,6 +194,9 @@ def smoke(coach_run=None):
                 }, publisher, extra_headers={'Idempotency-Key':str(uuid.uuid4())}), 'withdraw synthetic evidence')
                 assert revoked['state'] == 'REVOKED'
                 browser.stdin.write('revoked\n'); browser.stdin.flush()
+            elif coach_run and line.startswith('READY topic '):
+                browser.stdin.write(json.dumps(coach_run.next_topic(line))+'\n')
+                browser.stdin.flush()
             elif EXAMS and line.startswith('READY exam deadline '):
                 # Limit the wait to a few seconds only in this run's disposable database.
                 exam_id = uuid.UUID(line.split()[-1])
@@ -430,8 +438,20 @@ if __name__ == '__main__':
         print('Acceptance failed; raw service logs withheld to protect signed links, transcripts and credentials.',flush=True)
         raise
     finally:
-        if FRONTEND_PROCESS:
-            FRONTEND_PROCESS.terminate(); FRONTEND_PROCESS.wait(timeout=10)
-        # Only this randomly named disposable test project's volumes are deleted.
-        compose('down','--volumes','--remove-orphans',check=False,capture=True)
-        if OPERATIONS_TEMP: OPERATIONS_TEMP.cleanup()
+        try:
+            if FRONTEND_PROCESS:
+                FRONTEND_PROCESS.terminate()
+                try:
+                    FRONTEND_PROCESS.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    FRONTEND_PROCESS.kill()
+                    FRONTEND_PROCESS.wait()
+        finally:
+            try:
+                down = compose('down','--volumes','--remove-orphans',check=False,capture=True)
+                if down.returncode or not remove_run_images(ENV, PROJECT):
+                    print("Check disposable project cleanup: " + PROJECT, file=sys.stderr)
+                    if sys.exc_info()[0] is None:
+                        raise SystemExit(1)
+            finally:
+                if OPERATIONS_TEMP: OPERATIONS_TEMP.cleanup()

@@ -15,20 +15,20 @@ def budget_actor(request,expect,identity,gateway,admin_token):
     expect(204,request('POST',base+'/users/'+user['id']+'/role-mappings/clients/'+resource['id'],[role],admin_token),'assign isolated budget grant')
     return expect(200,request('POST',identity+'/realms/bandup/protocol/openid-connect/token',{'grant_type':'client_credentials','client_id':name,'client_secret':secret},form=True),'M5 budget token')['access_token']
 
-def prepare(request,expect,identity,gateway,admin,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
+def prepare(request,expect,identity,gateway,admin,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None,index_observer=None):
     token=budget_actor(request,expect,identity,gateway,admin)
-    return prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota,coach_source)
+    return prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota,coach_source,index_observer)
 
-def prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None):
+def prepare_with_budget(request,expect,gateway,token,author,reviewer,publisher,source,reviewer_id,quota=None,coach_source=None,index_observer=None):
     def command(path,body,who=token,method='POST',expected=200):return expect(expected,request(method,gateway+'/api/v1'+path,body,who,extra_headers={'Idempotency-Key':str(uuid.uuid4())}),'M5 '+path.rsplit('/',1)[-1])
     policy={'enabled':True,'maxRequests':1000,'maxTokens':10000000,'maxInputTokens':50000,'maxOutputTokens':2048,'maxConcurrent':10,'spendUsd':None,'reason':'Synthetic fake-provider allowance in disposable test stack only'}
     if quota:policy.update(quota)
     command('/admin/ai/quotas/00000000-0000-0000-0000-000000000001',dict(policy,expectedVersion=0),method='PATCH')
     for plan in ['DEFAULT','SYSTEM_INGEST']:command('/admin/ai/quotas',dict(policy,scope='PLAN',scopeKey=plan))
     return publish_fixture(request,expect,gateway,author,reviewer,publisher,source,reviewer_id,
-                           'writing.task2','Agreement','Match subjects and verbs',coach_source or 'Plural subjects take matching verbs. Many students go to university. This is a synthetic plumbing fixture, not human-reviewed production knowledge.')
+                           'writing.task2','Agreement','Match subjects and verbs',coach_source or 'Plural subjects take matching verbs. Many students go to university. This is a synthetic plumbing fixture, not human-reviewed production knowledge.',index_observer=index_observer)
 
-def publish_fixture(request,expect,gateway,author,reviewer,publisher,source,reviewer_id,skill,section,objective,text):
+def publish_fixture(request,expect,gateway,author,reviewer,publisher,source,reviewer_id,skill,section,objective,text,index_observer=None):
     def command(path,body,who,expected=200):
         return expect(expected,request('POST',gateway+'/api/v1'+path,body,who,
                       extra_headers={'Idempotency-Key':str(uuid.uuid4())}),'M5 '+path.rsplit('/',1)[-1])
@@ -37,15 +37,23 @@ def publish_fixture(request,expect,gateway,author,reviewer,publisher,source,revi
     path='/admin/content/knowledge/documents/'+doc['id']+'/versions/'+doc['versionId']
     command(path+'/submit',{'expectedVersion':0,'reason':'Synthetic fixture only'},author)
     command(path+'/review',{'expectedVersion':1,'approved':True,'evidence':'Synthetic independent identity for deterministic tests only'},reviewer)
+    if index_observer: index_observer('index-submit')
     job=command(path+'/index',{'expectedVersion':2,'reason':'Index synthetic reviewed fixture'},publisher,expected=202)
     complete=False
     for _ in range(90):
+        if index_observer: index_observer("index-status")
         jobs=expect(200,request('GET',gateway+'/api/v1/admin/content/knowledge/ingestion-jobs',token=publisher),'read synthetic ingestion status')
         state=next(j for j in jobs if j['id']==job['id'])
         if state['state']=='COMPLETED':complete=True;break
-        if state['state']=='FAILED':raise RuntimeError('Synthetic ingestion failed: '+str(state['error_code']))
+        if index_observer: index_observer("index-embedding")
+        if state['state'] in ('FAILED','CANCELLED'):
+            if index_observer: index_observer("index-embedding",state.get("error_code") or "OTHER")
+            raise RuntimeError("Synthetic ingestion stopped")
         time.sleep(1)
-    assert complete,'Synthetic ingestion timed out'
+    if not complete:
+        if index_observer: index_observer('index-embedding','INDEX_WAIT_EXPIRED')
+        raise RuntimeError('Synthetic ingestion timed out')
+    if index_observer: index_observer('index-publish')
     command(path+'/publish',{'expectedVersion':3,'reason':'Publish complete index in disposable DB only'},publisher)
     print('PASS M5 native budget grants and synthetic-fixture embedding/index publication; provider mode is declared by the caller',flush=True)
     return doc['versionId']

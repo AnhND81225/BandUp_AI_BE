@@ -37,7 +37,7 @@ def reviewed_source(request, expect, identity, gateway, admin_token):
     command('/admin/content/knowledge/sources/'+src['id']+'/review',{'expectedVersion':0,'approved':True,'evidence':'Synthetic independent test identity, not an expert attestation'},reviewer)
     return command, author, reviewer, publisher, src, reviewer_id
 
-def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None, skills=False, exams=False):
+def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with_speaking=False, performance_bank=None, coach_source=None, skills=False, exams=False, index_observer=None, topic_run=None):
     command, author, reviewer, publisher, src, reviewer_id = reviewed_source(request, expect, identity, gateway, admin_token)
     if exams:
         import skills_fixture
@@ -73,7 +73,11 @@ def prepare(request, expect, identity, gateway, admin_token, m5_quota=None, with
     print('PASS candidate corpus imports 20 unreviewed drafts without publication',flush=True)
     spec=importlib.util.spec_from_file_location('m5_prepare',__file__.replace('content-smoke.py','m5-smoke.py'))
     m5=importlib.util.module_from_spec(spec);spec.loader.exec_module(m5)
-    version=m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota,coach_source=coach_source)
+    version=m5.prepare(request,expect,identity,gateway,admin_token,author,reviewer,publisher,src,reviewer_id,quota=m5_quota,coach_source=coach_source,index_observer=index_observer)
+    if topic_run:
+        from coach_topics import topic_publisher
+        topic_run.publish_topic = topic_publisher(command, author, reviewer, publisher, reviewer_id,
+            lambda *args: m5.publish_fixture(request,expect,gateway,author,reviewer,publisher,*args,index_observer=index_observer))
     if coach_source: item["coachVersionId"]=version
     if m5_quota is None:
         spec=importlib.util.spec_from_file_location('m6_prepare',__file__.replace('content-smoke.py','m6-smoke.py'))

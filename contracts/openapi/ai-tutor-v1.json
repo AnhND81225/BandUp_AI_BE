@@ -419,6 +419,13 @@
                           "learnerContextNotice": {
                             "type": "string"
                           },
+                          "responseLanguage": {
+                            "type": "string",
+                            "enum": ["en", "vi"]
+                          },
+                          "responseKind": {
+                            "$ref": "#/components/schemas/CoachResponseKind"
+                          },
                           "citations": {
                             "type": "array",
                             "maxItems": 6,
@@ -507,11 +514,15 @@
                                 "$ref": "#/components/schemas/Feedback"
                               },
                               {
+                                "$ref": "#/components/schemas/CoachResult"
+                              },
+                              {
                                 "type": "null"
                               }
                             ]
                           },
                           "errorCode": {
+                            "description": "Coach review codes include COACH_PROVIDER_TIMEOUT, COACH_PROVIDER_IO_UNKNOWN, AI_CALL_OUTCOME_UNKNOWN (unknown billing outcome, do not replay), COACH_STRUCTURE_INVALID, COACH_REPLY_EMPTY, COACH_REPLY_TOO_LONG, COACH_LANGUAGE_MISMATCH, COACH_REFERENCE_MISMATCH, COACH_AGREEMENT_INCONSISTENT, COACH_AGREEMENT_UNVERIFIED, COACH_EDIT_SCOPE_INVALID, COACH_CITATIONS_MISSING, COACH_CITATIONS_EXCESS, COACH_REFUSAL_SCOPE_INVALID. Older jobs may return AI_OUTPUT_INVALID.",
                             "type": [
                               "string",
                               "null"
@@ -4537,11 +4548,15 @@
                 "$ref": "#/components/schemas/Feedback"
               },
               {
+                "$ref": "#/components/schemas/CoachResult"
+              },
+              {
                 "type": "null"
               }
             ]
           },
           "errorCode": {
+            "description": "Coach review codes include COACH_PROVIDER_TIMEOUT, COACH_PROVIDER_IO_UNKNOWN, AI_CALL_OUTCOME_UNKNOWN (unknown billing outcome, do not replay), COACH_STRUCTURE_INVALID, COACH_REPLY_EMPTY, COACH_REPLY_TOO_LONG, COACH_LANGUAGE_MISMATCH, COACH_REFERENCE_MISMATCH, COACH_AGREEMENT_INCONSISTENT, COACH_AGREEMENT_UNVERIFIED, COACH_EDIT_SCOPE_INVALID, COACH_CITATIONS_MISSING, COACH_CITATIONS_EXCESS, COACH_REFUSAL_SCOPE_INVALID. Older jobs may return AI_OUTPUT_INVALID.",
             "type": [
               "string",
               "null"
@@ -4550,6 +4565,164 @@
           "version": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "CoachResponseKind": {
+        "type": "string",
+        "description": "For refusals the citation identifies material checked, not support for a claim. Older replies omit this field.",
+        "enum": [
+          "ANSWER",
+          "INSUFFICIENT_EVIDENCE",
+          "PRIVACY",
+          "FABRICATION"
+        ]
+      },
+      "CoachResult": {
+        "description": "Grounded Coach reply with source provenance. Render the reverified thread for conversation history.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reply",
+          "groundingStatus",
+          "citations",
+          "retrievalId",
+          "promptVersion",
+          "rubricVersion",
+          "scorerVersion",
+          "providerMode",
+          "isOfficial"
+        ],
+        "if": { "properties": { "providerMode": { "const": "POLICY" } } },
+        "then": {
+          "required": ["responseKind"],
+          "properties": {
+            "responseKind": { "enum": ["INSUFFICIENT_EVIDENCE", "PRIVACY", "FABRICATION"] },
+            "model": { "not": {} },
+            "resolvedModel": { "not": {} },
+            "callId": { "not": {} }
+          }
+        },
+        "else": {
+          "properties": { "model": {}, "resolvedModel": {}, "callId": {} },
+          "required": ["model", "resolvedModel", "callId"]
+        },
+        "properties": {
+          "responseLanguage": {
+            "type": "string",
+            "enum": ["en", "vi"]
+          },
+          "responseKind": {
+            "$ref": "#/components/schemas/CoachResponseKind"
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "groundingStatus": {
+            "type": "string",
+            "enum": [
+              "GROUNDED"
+            ]
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chunkId",
+                "documentVersionId",
+                "quote",
+                "label",
+                "url",
+                "attribution"
+              ],
+              "properties": {
+                "chunkId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "documentVersionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attribution": {
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 6
+          },
+          "retrievalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "rubricVersion": {
+            "type": "string"
+          },
+          "scorerVersion": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "callId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "SIMULATED",
+              "POLICY",
+              "OPENAI"
+            ]
+          },
+          "isOfficial": {
+            "type": "boolean",
+            "const": false
+          },
+          "resolvedModel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "learnerContextNotice": {
+            "enum": [
+              "NOT_REQUESTED",
+              "CURRENT_AS_OF",
+              "PROJECTION_INCOMPLETE",
+              "PROFILE_CONTEXT_UNAVAILABLE"
+            ]
+          },
+          "learnerProjection": {
+            "anyOf": [
+              {
+                "$ref": "adaptive-v1.json#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

@@ -2989,6 +2989,7 @@
                         ]
                       },
                       "error_code": {
+                        "description": "Indexing interruptions include AI_EMBEDDING_TIMEOUT, AI_EMBEDDING_DNS, AI_EMBEDDING_TLS, AI_EMBEDDING_CONNECT, AI_EMBEDDING_IO_UNKNOWN and RAG_EMBEDDING_SERVICE_TIMEOUT. Check usage before any manual retry. A transport code alone cannot establish billing.",
                         "type": [
                           "string",
                           "null"

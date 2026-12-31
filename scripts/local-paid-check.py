@@ -13,6 +13,7 @@ def isolated_stack(*, paid=True):
     local=load('local_check_paid','local-check.py')
     local.PROJECT=local.PROJECT.replace('bandup-check-','bandup-paid-check-' if paid else 'bandup-rag-sim-')
     local.COMPOSE[local.COMPOSE.index('-p')+1]=local.PROJECT
+    local.configure_images(local.ENV, local.PROJECT)
     if paid:
         local.COMPOSE+=['-f',str(ROOT/'infra/compose.paid-check.yaml')]
     with socket.socket() as gateway, socket.socket() as auth:
@@ -48,7 +49,7 @@ def check_coach(post, get, attempt, version):
     proof = result.get('result') or {}
     if (reply.get('providerMode') != 'OPENAI' or reply.get('groundingStatus') != 'GROUNDED'
             or proof.get('providerMode') != 'OPENAI' or proof.get('groundingStatus') != 'GROUNDED'
-            or proof.get('promptVersion') != 'grounded-coach-v1'
+            or proof.get('promptVersion') != 'grounded-coach-v6.0'
             or not reply.get('citations') or reply['citations'] != proof.get('citations')
             or not reply.get('text') or reply['text'] != proof.get('reply')):
         raise RuntimeError('Saved Coach reply or evidence could not be verified.')
@@ -143,7 +144,7 @@ def main():
     finally:
         cleanup=compose('down','--volumes','--remove-orphans',check=False) if started else None
         local.ENV.pop('OPENAI_API_KEY',None);key=None
-        if cleanup and cleanup.returncode:raise RuntimeError('Check cleanup of '+local.PROJECT+'. Do not retry the paid check.')
+        if cleanup and (cleanup.returncode or not local.remove_run_images(local.ENV, local.PROJECT)):raise RuntimeError('Check cleanup of '+local.PROJECT+'. Do not retry the paid check.')
         if started:print('Disposed the dedicated test stack.')
 
 if __name__=='__main__':

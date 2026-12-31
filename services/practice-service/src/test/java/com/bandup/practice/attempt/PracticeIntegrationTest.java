@@ -850,6 +850,22 @@ class PracticeIntegrationTest {
         });
     var input = Map.of("blueprintId", blueprint, "track", "Academic");
     var exam = postJson("/exams", input, "alice", 200);
+    var id =
+        db.sql("SELECT attempt_id FROM exam_section_attempt WHERE exam_id=:exam AND position=1")
+            .param("exam", UUID.fromString(exam.get("id").toString()))
+            .query(UUID.class)
+            .single();
+    var ai =
+        jwt()
+            .jwt(j -> j.subject("service-ai").claim("azp", "ai-tutor-worker"))
+            .authorities(new SimpleGrantedAuthority("PERM_READ_SUBMISSION"));
+    mvc.perform(
+            get("/internal/practice/attempts/" + id)
+                .param("ownerId", "alice")
+                .param("purpose", "COACH")
+                .with(ai))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.text").doesNotExist());
     String path = "/exams/" + exam.get("id"), url = "/api/v1/practice" + path;
     postJson("/exams", input, "alice", 409);
     mvc.perform(get(url).with(learner("bob"))).andExpect(status().isNotFound());

@@ -187,6 +187,8 @@ def main():
         failed = sys.exc_info()[0] is not None
         try:
             compose("down","--volumes","--remove-orphans")
+            if not local.remove_run_images(local.ENV, local.PROJECT):
+                raise RuntimeError("Test image cleanup failed")
         except Exception:
             print("Cleanup incomplete. Check the disposable project. Do not repeat the pilot.", file=sys.stderr)
             if not failed:

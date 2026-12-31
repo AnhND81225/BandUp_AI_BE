@@ -62,13 +62,17 @@ public class ServiceHttp {
   }
 
   public Map<String, Object> call(String method, String uri, Object body) {
+    boolean index =
+        uri.endsWith("/internal/ai/embeddings")
+            && body instanceof Map<?, ?> payload
+            && !Objects.toString(payload.get("chunkerVersion"), "").startsWith("query-");
     var builder =
         HttpRequest.newBuilder(URI.create(uri))
             .timeout(
                 Duration.ofSeconds(
                     uri.endsWith("/internal/ai/rag-evaluations")
                         ? 95
-                        : uri.endsWith("/internal/ai/embeddings") ? 35 : 5))
+                        : index ? 48 : uri.endsWith("/internal/ai/embeddings") ? 35 : 5))
             .header("Authorization", "Bearer " + token())
             .header("Content-Type", "application/json");
     builder.method(
@@ -97,6 +101,14 @@ public class ServiceHttp {
             null);
       }
       return response;
+    } catch (java.net.http.HttpTimeoutException ex) {
+      if (request.uri().getPath().equals("/internal/ai/embeddings"))
+        throw new ContentProblem(
+            HttpStatus.GATEWAY_TIMEOUT,
+            "RAG_EMBEDDING_SERVICE_TIMEOUT",
+            "The embedding service did not respond in time. Check the saved outcome.",
+            null);
+      throw failure();
     } catch (java.io.IOException ex) {
       throw failure();
     } catch (InterruptedException ex) {

@@ -2,6 +2,7 @@ package com.bandup.aitutor.provider;
 
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.core.RequestOptions;
 import com.openai.models.embeddings.EmbeddingCreateParams;
 import com.openai.models.responses.ResponseCreateParams;
 import java.time.Duration;
@@ -40,6 +41,11 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
 
   private record Generated<T>(T body, Usage usage) {}
 
+  public Coach coach(String instructions, String data, String model, int maxOutput) {
+    var output = structured(instructions, data, model, maxOutput, CoachReply.class);
+    return new Coach(output.body(), output.usage());
+  }
+
   public Text generate(String instructions, String data, String model, int maxOutput) {
     var output = structured(instructions, data, model, maxOutput, Feedback.class);
     return new Text(output.body(), output.usage());
@@ -59,6 +65,11 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
 
   private <T> Generated<T> structured(
       String instructions, String data, String model, int maxOutput, Class<T> type) {
+    // Coach has a 90 s job lease shared with query embedding (25 s) and source checks.
+    var options =
+        type == CoachReply.class
+            ? RequestOptions.builder().timeout(Duration.ofSeconds(40)).build()
+            : RequestOptions.none();
     var response =
         client
             .responses()
@@ -70,7 +81,8 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
                     .store(false)
                     .maxOutputTokens(maxOutput)
                     .text(type)
-                    .build());
+                    .build(),
+                options);
     var usage =
         response
             .usage()
@@ -99,11 +111,22 @@ public class OpenAiProvider implements AiProvider, AutoCloseable {
   }
 
   public Vector embed(String text, String model) {
+    return embed(text, model, RequestOptions.none());
+  }
+
+  @Override
+  public Vector embedForIndex(String text, String model) {
+    // Leave room for accounting and the Content worker's 60-second lease.
+    return embed(text, model, RequestOptions.builder().timeout(Duration.ofSeconds(40)).build());
+  }
+
+  private Vector embed(String text, String model, RequestOptions options) {
     var response =
         client
             .embeddings()
             .create(
-                EmbeddingCreateParams.builder().model(model).input(text).dimensions(1536).build());
+                EmbeddingCreateParams.builder().model(model).input(text).dimensions(1536).build(),
+                options);
     var usage =
         new Usage(
             response.usage().promptTokens(), 0L, 0L, 0L, null, false, response.model().toString());

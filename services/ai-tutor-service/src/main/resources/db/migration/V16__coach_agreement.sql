@@ -1,0 +1,4 @@
+INSERT INTO prompt_version(id, instructions)
+SELECT 'grounded-coach-v4.5', instructions || '
+For agreementFactor DESTINATION, apply the cited subject-verb rule to the same subject. A change to a destination alone leaves the subject and its number unchanged. Never infer a hypothetical new subject. Use the same conclusion when restating in either language, even if earlier text suggested otherwise. If the sources do not support the agreement rule, return INSUFFICIENT_EVIDENCE. Otherwise give one sentence using this structure, choosing the correct predicate and omitting brackets. EN: Changing the destination alone [changes / does not change] subject-verb agreement because the subject stays the same. VI: Đổi điểm đến [làm thay đổi / không làm thay đổi] cách chia động từ vì chủ ngữ không đổi. Keep the supporting quotation in citations only.'
+FROM prompt_version WHERE id='grounded-coach-v4.4';

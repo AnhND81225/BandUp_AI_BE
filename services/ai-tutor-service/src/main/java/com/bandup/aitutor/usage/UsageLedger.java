@@ -19,7 +19,7 @@ public class UsageLedger {
 
   public static String promptVersion(String feature) {
     return switch (feature) {
-      case "COACH" -> "grounded-coach-v1";
+      case "COACH" -> "grounded-coach-v6.0";
       case "SPEAKING_AUDIO" -> "grounded-speaking-v1";
       case "CONTENT_GENERATION" -> "knowledge-draft-v1";
       default -> "grounded-writing-v1";
