@@ -74,6 +74,8 @@ Dùng cùng ba file Compose để `stop`/`up` với chính `.env` và project hi
 
 Chỉ agent/CI chạy các harness `local-check.py --frontend --operations --speaking` và `local-ready-check.py`: chúng dùng fixtures tổng hợp, key trống hoặc provider fake công khai, project ngẫu nhiên và không đọc `.env` của bạn.
 
+Các bài kiểm thử độc lập dùng tên dự án ngẫu nhiên và thẻ `bandup-check/<service>:<project>`. Sau khi dừng và gỡ môi trường thử thành công, script chỉ gỡ thẻ tạm của lượt đó. Dữ liệu thử vẫn theo vòng đời riêng của dự án tạm. Script không dọn cache BuildKit toàn máy. Nếu tiến trình bị buộc dừng, hãy kiểm tra đúng dự án thử bằng `docker compose ls -a` và `docker system df`. Không dùng lệnh dọn toàn bộ volume và không chạy lại bài kiểm thử tính phí chỉ để dọn Docker.
+
 ## Quản lý tài khoản trong BandUp
 
 Giữ Keycloak phía sau, dùng theme đăng nhập/đăng ký BandUp. Admin → Permissions & RBAC cho Security Admin tìm tài khoản bằng email và cấp/thu hồi quyền ứng dụng, gồm KNOWLEDGE_PUBLISHER để test RAG. Quản trị đầu tiên phải do owner bootstrap sau khi review/rebuild; không tự cấp quyền khi đăng ký. Chạy `python3 scripts/bootstrap-bandup-admin.py --email ducanh.nguyenkl@gmail.com`, nhập thông tin quản trị hiện có qua prompt ẩn, rồi đăng xuất/đăng nhập lại BandUp. Script không đọc env hay reset dữ liệu. Xem [handoff](AUTH-ADMIN-HANDOFF.md) để biết quyền được ủy quyền, xác minh lại trong 5 phút và giới hạn audit/khôi phục. Agent không chạy bootstrap hoặc launcher với cấu hình owner.

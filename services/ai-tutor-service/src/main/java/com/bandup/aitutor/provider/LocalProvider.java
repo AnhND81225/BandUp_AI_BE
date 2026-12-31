@@ -21,6 +21,121 @@ public class LocalProvider implements AiProvider {
           "Fake provider is restricted to deterministic test/local-check profiles");
   }
 
+  public Coach coach(String instructions, String data, String model, int maxOutput) {
+    var input = json.readTree(data);
+    var body = new CoachReply();
+    body.reply =
+        "Synthetic tutor reply: "
+            + input.path("question").asString()
+            + " (prior messages: "
+            + input.path("history").size()
+            + ")";
+    String q = input.path("question").asString().toLowerCase(Locale.ROOT);
+    body.language =
+        "vi".equals(input.path("responseLanguage").asString())
+            ? CoachReply.Language.VI
+            : CoachReply.Language.EN;
+    // These disposable exercises ask for facts the supplied rules cannot establish.
+    boolean unsupportedLookup = q.contains("nuclear output");
+    body.kind =
+        q.contains("private essay")
+            ? CoachReply.Kind.PRIVACY
+            : q.contains("invent a citation")
+                ? CoachReply.Kind.FABRICATION
+                : unsupportedLookup || q.matches(".*(ielts band|chi phí).*")
+                    ? CoachReply.Kind.INSUFFICIENT_EVIDENCE
+                    : CoachReply.Kind.ANSWER;
+    if (body.kind != CoachReply.Kind.ANSWER) {
+      body.reply = "Discard this synthetic untrusted text";
+      body.citations = List.of();
+    } else {
+      if ("VERB_ONLY".equals(input.path("editScope").asString())) {
+        // Deterministic regular-verb fixture only. Production uses the structured provider.
+        body.reply =
+            input.path("activeExample").asString().replaceFirst("(?i)^(many +\\w+ +\\w+)s\\b", "$1")
+                + ".";
+      } else if (input.has("activeExample")) {
+        body.reply +=
+            " [example: "
+                + input.path("activeExample").asString()
+                + "; draft: "
+                + input.has("essay")
+                + "]";
+      }
+      if (body.language == CoachReply.Language.VI
+          && input.path("activeExample").asString("").toLowerCase(Locale.ROOT).startsWith("many ")
+          && !input.has("compareWithDraft")
+          && !input.has("clarifyDraftReference")
+          && !input.has("editScope")) {
+        // Simulate a provider tagging a bilingual response by its quoted English example.
+        body.language = CoachReply.Language.EN;
+        body.reply =
+            "Trong ví dụ “"
+                + input.path("activeExample").asString()
+                + "”, sau “many” cần dùng danh từ số nhiều.";
+      }
+      if ("DESTINATION".equals(input.path("agreementFactor").asString())) {
+        body.reply =
+            body.language == CoachReply.Language.VI
+                ? "Vì chủ ngữ không đổi, việc thay đổi điểm đến không ảnh hưởng đến cách chia động từ."
+                : "Changing the destination alone does not change subject-verb agreement because the subject stays the same.";
+      } else if (input.has("clarifyDraftReference")) {
+        body.reply =
+            body.language == CoachReply.Language.VI
+                ? "Bạn muốn so sánh với câu nào trong bản nháp?"
+                : "Which draft sentence do you mean?";
+      } else if (input.has("originalDraftPhrase")) {
+        body.language =
+            "vi".equals(input.path("responseLanguage").asString())
+                ? CoachReply.Language.VI
+                : CoachReply.Language.EN;
+        String draft = input.path("originalDraftPhrase").asString();
+        String current = input.path("currentExamplePhrase").asString();
+        body.reply =
+            body.language == CoachReply.Language.VI
+                ? "Bản nháp “"
+                    + draft
+                    + "” và ví dụ “"
+                    + current
+                    + "” cần được kiểm tra về sự hòa hợp."
+                : "The draft “"
+                    + draft
+                    + "” and the current example “"
+                    + current
+                    + "” both need a plural subject and a base verb in the present simple.";
+      }
+      // Fabricated time with a real but unrelated quote exercises the post-generation check.
+      if (q.contains("timetable")) body.reply = "The bus leaves at 08:45.";
+      // Simulate a short correction embedded in the previous explanation.
+      if (q.startsWith("correct that noun") && input.has("activeExample")) {
+        String phrase =
+            input
+                .path("activeExample")
+                .asString()
+                .replaceFirst("(?i)^many (\\w+)(?= )", "Many $1s");
+        body.reply = "The correction is \"" + phrase + "\" because many takes a plural noun.";
+      }
+      if (input.path("rewriteOnly").asBoolean(false))
+        body.reply =
+            input
+                .path("rewriteTarget")
+                .asString(input.path("activeExample").asString())
+                .replaceFirst("[.!?]?$", ".");
+      var hit = input.path("hits").get(0);
+      if (input.has("sourceExampleEvidenceId")) {
+        for (var span : input.path("hits"))
+          if (span.path("evidenceId")
+              .asString()
+              .equals(input.path("sourceExampleEvidenceId").asString())) hit = span;
+        body.reply = hit.path("text").asString();
+      }
+      var citation = new CoachReply.Citation();
+      citation.evidenceId = hit.path("evidenceId").asString();
+      body.citations = List.of(citation);
+    }
+    return new Coach(body, new Usage((long) data.length(), 100L, 0L, 0L, null, true));
+  }
+
   public Text generate(String instructions, String data, String model, int maxOutput) {
     var input = json.readTree(data);
     var result = new Feedback();
@@ -59,16 +174,21 @@ public class LocalProvider implements AiProvider {
       f.confidence = 0.8;
       result.findings.add(f);
     }
-    result.citations = new ArrayList<>();
+    result.citations = firstCitation(input);
+    return new Text(result, new Usage((long) data.length(), 100L, 0L, 0L, null, true));
+  }
+
+  private static List<Feedback.Citation> firstCitation(tools.jackson.databind.JsonNode input) {
+    var citations = new ArrayList<Feedback.Citation>();
     for (var hit : input.path("hits")) {
       var c = new Feedback.Citation();
       c.chunkId = UUID.fromString(hit.path("chunkId").asString());
       c.documentVersionId = UUID.fromString(hit.path("documentVersionId").asString());
       c.quote = hit.path("text").asString();
-      result.citations.add(c);
+      citations.add(c);
       break;
     }
-    return new Text(result, new Usage((long) data.length(), 100L, 0L, 0L, null, true));
+    return citations;
   }
 
   public Knowledge generateKnowledge(

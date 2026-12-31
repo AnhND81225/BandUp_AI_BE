@@ -12,6 +12,36 @@ public class ProviderFailure extends RuntimeException {
     this.usage = usage;
   }
 
+  // Leave the ledger outcome unknown even when a transport symptom is identifiable.
+  public static String coachCode(Exception ex) {
+    if (!(ex instanceof com.openai.errors.OpenAIIoException)) return safeCode(ex);
+    return isTimeout(ex) ? "COACH_PROVIDER_TIMEOUT" : "COACH_PROVIDER_IO_UNKNOWN";
+  }
+
+  public static String indexCode(Exception ex) {
+    if (!(ex instanceof com.openai.errors.OpenAIIoException)) return safeCode(ex);
+    if (isTimeout(ex)) return "AI_EMBEDDING_TIMEOUT";
+    Throwable cause = ex;
+    for (int i = 0; cause != null && i < 12; i++, cause = cause.getCause()) {
+      if (cause instanceof java.net.UnknownHostException) return "AI_EMBEDDING_DNS";
+      if (cause instanceof javax.net.ssl.SSLException) return "AI_EMBEDDING_TLS";
+      if (cause instanceof java.net.ConnectException) return "AI_EMBEDDING_CONNECT";
+    }
+    return "AI_EMBEDDING_IO_UNKNOWN";
+  }
+
+  private static boolean isTimeout(Exception ex) {
+    Throwable cause = ex;
+    for (int i = 0; cause != null && i < 12; i++, cause = cause.getCause()) {
+      if (cause instanceof java.net.SocketTimeoutException
+          || cause instanceof java.net.http.HttpTimeoutException
+          || cause instanceof java.util.concurrent.TimeoutException
+          || (cause instanceof java.io.InterruptedIOException
+              && "timeout".equals(cause.getMessage()))) return true;
+    }
+    return false;
+  }
+
   public static String safeCode(Exception ex) {
     if (ex instanceof ProviderFailure failure) return failure.code;
     if (ex instanceof DomainProblem p) return p.code;

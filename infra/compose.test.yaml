@@ -1,5 +1,8 @@
 # Disposable acceptance stack only. Never include this file in staging.
 services:
+  postgres:
+    image: bandup-check/postgres-vector:${IMAGE_TAG:?}
+
   mail-sink:
     image: maven:3.9.11-eclipse-temurin-21
     command: [java, /test/MailSink.java]

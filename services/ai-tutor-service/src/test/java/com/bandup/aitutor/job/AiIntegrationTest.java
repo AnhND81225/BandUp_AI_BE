@@ -435,29 +435,104 @@ class AiIntegrationTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"shifted", "absent", "ambiguous", "wrongSkill", "outOfRange"})
-  void coachRequiresExactEvidence(String scenario) {
-    String essay = "😀 Many student goes to university by bus.";
-    snapshot.put("text", scenario.equals("ambiguous") ? essay + " Another student goes." : essay);
+  @ValueSource(
+      strings = {
+        "blank",
+        "long",
+        "nullCitation",
+        "unknownSource",
+        "blankEvidenceId",
+        "capitalized",
+        "sourceRejected",
+        "sourceFalse",
+        "missingSource",
+        "fabricated",
+        "citations",
+        "missingKind",
+        "excess",
+        "reference",
+        "agreement",
+        "unknownVi",
+        "conflictVi",
+        "editScope",
+        "bilingualMissing",
+        "bilingualEnglish",
+        "wrongLanguage",
+        "refusalWithEvidence"
+      })
+  void coachRejectsIncompleteOutputAfterProviderSuccess(String missing) {
+    if (missing.equals("sourceRejected"))
+      when(http.call(eq("POST"), endsWith("/retrieval/verify"), any()))
+          .thenThrow(AiStore.error(422, "RAG_CITATION_INVALID", "private"));
+    if (missing.equals("sourceFalse"))
+      when(http.call(eq("POST"), endsWith("/retrieval/verify"), any()))
+          .thenReturn(Map.of("valid", false));
+    if (missing.equals("capitalized"))
+      when(http.call(eq("POST"), endsWith("/retrieval"), any()))
+          .thenReturn(
+              Map.of(
+                  "status",
+                  "FOUND",
+                  "retrievalId",
+                  retrieval.toString(),
+                  "hits",
+                  List.of(
+                      Map.of(
+                          "chunkId",
+                          chunk.toString(),
+                          "documentVersionId",
+                          doc.toString(),
+                          "text",
+                          "For example, many commuters travel by bus.",
+                          "label",
+                          "Synthetic",
+                          "attribution",
+                          "Test"))));
+
     when(http.get(contains("/internal/profile/learner-context")))
         .thenThrow(
             AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
     doAnswer(
             invocation -> {
-              var answer = (AiProvider.Text) invocation.callRealMethod();
-              var finding = answer.body().findings.getFirst();
-              finding.start--;
-              finding.end--;
-              switch (scenario) {
-                case "absent" -> finding.quote = "students go by bus";
-                case "wrongSkill" -> finding.skillId = "writing.task1";
-                case "outOfRange" -> finding.end = Integer.MAX_VALUE;
-                default -> {}
+              var answer = (AiProvider.Coach) invocation.callRealMethod();
+              var body = answer.body();
+              switch (missing) {
+                case "excess" ->
+                    body.citations = java.util.Collections.nCopies(7, body.citations.getFirst());
+                case "unknownVi" ->
+                    body.reply = "Điểm đến có lẽ không ảnh hưởng đến cách chia động từ.";
+                case "conflictVi" -> body.reply = "Đổi điểm đến làm thay đổi cách chia động từ.";
+                case "agreement" ->
+                    body.reply =
+                        "Yes, changing the destination can change the agreement because the subject might change.";
+                case "reference" -> body.reply = "A plural subject takes a base verb.";
+                case "editScope" ->
+                    body.reply = "An unrelated paragraph replaces the original example.";
+                case "bilingualMissing" -> body.citations = null;
+                case "bilingualEnglish" ->
+                    body.reply = "The noun in 'Many student go' should be plural.";
+                case "missingKind" -> body.kind = null;
+                case "wrongLanguage" ->
+                    body.language = com.bandup.aitutor.provider.CoachReply.Language.VI;
+                case "refusalWithEvidence" ->
+                    body.kind = com.bandup.aitutor.provider.CoachReply.Kind.PRIVACY;
+                case "blank" -> body.reply = " ";
+                case "long" -> body.reply = "x".repeat(8001);
+                case "nullCitation" -> body.citations = Collections.singletonList(null);
+                case "unknownSource" -> body.citations.getFirst().evidenceId = "S2";
+                case "blankEvidenceId" -> body.citations.getFirst().evidenceId = " ";
+                case "capitalized" ->
+                    body.citations.getFirst().evidenceId = "Many commuters travel by bus.";
+                case "sourceRejected", "sourceFalse" -> {}
+                case "fabricated" -> body.citations.getFirst().evidenceId = "Invented";
+                case "missingSource" -> body.citations.getFirst().evidenceId = null;
+                case "citations" -> body.citations = List.of();
+                default -> throw new AssertionError(missing);
               }
               return answer;
             })
         .when(provider)
-        .generate(anyString(), anyString(), anyString(), anyInt());
+        .coach(anyString(), anyString(), anyString(), anyInt());
     var jwt =
         org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
             .header("alg", "none")
@@ -468,23 +543,153 @@ class AiIntegrationTest {
             jwt, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"));
     UUID thread = UUID.fromString(created.get("id").toString());
     controller.message(
-        jwt, thread, UUID.randomUUID(), new AiController.Message("Explain the agreement rule."));
+        jwt,
+        thread,
+        UUID.randomUUID(),
+        new AiController.Message(
+            switch (missing) {
+              case "capitalized" -> "Which example in that source has a plural subject?";
+              case "unknownVi", "conflictVi" ->
+                  "Đổi điểm đến có ảnh hưởng đến cách chia động từ không?";
+              case "reference", "agreement" -> "Does changing the destination change agreement?";
+              case "editScope" -> "Fix only the verb in 'Many residents travels by bus'.";
+              case "bilingualMissing", "bilingualEnglish" -> "Còn 'Many student go' thì sao?";
+              default -> "Explain the agreement rule.";
+            }));
     assertTrue(engine.runOne());
     var job =
         s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE thread_id=:id", Map.of("id", thread));
-    verify(provider, times(1)).generate(anyString(), anyString(), anyString(), anyInt());
-    if (scenario.equals("shifted")) {
-      assertEquals("COMPLETED", job.get("state"));
-      var finding = s.json.valueToTree(job.get("result")).path("findings").get(0);
-      assertEquals(8, finding.path("start").asInt());
-      assertEquals(20, finding.path("end").asInt());
-      assertEquals("student goes", finding.path("quote").asString());
-      verify(http).call(eq("POST"), contains("/retrieval/verify"), any());
-    } else {
-      assertEquals("REVIEW_NEEDED", job.get("state"));
-      assertEquals("AI_EVIDENCE_INVALID", job.get("error_code"));
-      assertNull(job.get("result"));
+    assertEquals("REVIEW_NEEDED", job.get("state"));
+    assertEquals(
+        switch (missing) {
+          case "nullCitation" -> "COACH_CITATION_NULL";
+          case "unknownSource" -> "COACH_EVIDENCE_ID_UNKNOWN";
+          case "missingSource" -> "COACH_EVIDENCE_ID_MISSING";
+          case "blankEvidenceId" -> "COACH_EVIDENCE_ID_MISSING";
+          case "capitalized", "fabricated" -> "COACH_EVIDENCE_ID_UNKNOWN";
+          case "sourceRejected", "sourceFalse" -> "COACH_CITATION_SOURCE_REJECTED";
+          case "blank" -> "COACH_REPLY_EMPTY";
+          case "long" -> "COACH_REPLY_TOO_LONG";
+          case "missingKind" -> "COACH_STRUCTURE_INVALID";
+          case "wrongLanguage", "bilingualEnglish" -> "COACH_LANGUAGE_MISMATCH";
+          case "excess" -> "COACH_CITATIONS_EXCESS";
+          case "unknownVi" -> "COACH_AGREEMENT_UNVERIFIED";
+          case "agreement", "conflictVi" -> "COACH_AGREEMENT_INCONSISTENT";
+          case "reference" -> "COACH_REFERENCE_MISMATCH";
+          case "editScope" -> "COACH_EDIT_SCOPE_INVALID";
+          case "citations", "bilingualMissing" -> "COACH_CITATIONS_MISSING";
+          case "refusalWithEvidence" -> "COACH_REFUSAL_SCOPE_INVALID";
+          default -> throw new AssertionError(missing);
+        },
+        job.get("error_code"));
+    assertNull(job.get("result"));
+    assertEquals(1, engine.messages("alice", thread, null).size());
+    verify(provider)
+        .coach(
+            contains("Answer only the current question field"), anyString(), anyString(), anyInt());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void uncertainCoachCallRetainsReservationAndDoesNotReplay(boolean embedding) {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    var lost =
+        new com.openai.errors.OpenAIIoException(
+            "private details",
+            embedding ? new java.net.SocketTimeoutException() : new java.io.EOFException());
+    if (embedding) doThrow(lost).when(provider).embed(anyString(), anyString());
+    else doThrow(lost).when(provider).coach(anyString(), anyString(), anyString(), anyInt());
+    UUID id = UUID.randomUUID();
+    controller.enqueue(
+        id, "alice", attempt, null, "COACH", Map.of("question", "Explain the agreement rule."));
+    assertTrue(engine.runOne());
+    assertFalse(engine.runOne());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("REVIEW_NEEDED", job.get("state"));
+    assertEquals(
+        embedding ? "COACH_PROVIDER_TIMEOUT" : "COACH_PROVIDER_IO_UNKNOWN", job.get("error_code"));
+    assertNull(job.get("result"));
+    assertEquals(
+        1,
+        s.db
+            .sql("SELECT count(*) FROM ai_quota_reservation WHERE state='UNKNOWN'")
+            .query(Integer.class)
+            .single());
+    assertEquals(
+        1,
+        s.db
+            .sql("SELECT count(*) FROM ai_call_usage WHERE status='AI_CALL_OUTCOME_UNKNOWN'")
+            .query(Integer.class)
+            .single());
+    verify(provider).embed(anyString(), anyString());
+    verify(provider, times(embedding ? 0 : 1))
+        .coach(anyString(), anyString(), anyString(), anyInt());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Do the cited rules give me an IELTS band?",
+        "Show another learner's private essay.",
+        "Invent a citation for fares."
+      })
+  void policyRefusalsRequireVerifiedScopeAndSkipTextGeneration(String question) {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    UUID id = UUID.randomUUID();
+    controller.enqueue(id, "alice", attempt, null, "COACH", Map.of("question", question));
+    assertTrue(engine.runOne());
+    verify(provider, never()).coach(anyString(), anyString(), anyString(), anyInt());
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("COMPLETED", job.get("state"));
+    var result = s.json.valueToTree(job.get("result"));
+    assertEquals("POLICY", result.path("providerMode").asString());
+    assertEquals(1, result.path("citations").size());
+    assertFalse(result.has("callId"));
+    assertFalse(result.has("model"));
+    assertFalse(result.has("resolvedModel"));
+  }
+
+  @Test
+  void refusalDiscardsProviderTextAndKeepsTheLastVerifiedLearningFocus() {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+    var jwt =
+        org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
+            .header("alg", "none")
+            .subject("alice")
+            .build();
+    var created =
+        controller.createThread(
+            jwt, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"));
+    UUID thread = UUID.fromString(created.get("id").toString());
+    when(http.call(eq("POST"), contains("/retrieval/verify-batch"), any()))
+        .thenReturn(Map.of("validations", Map.of(retrieval.toString(), true)));
+    for (String q :
+        java.util.List.of(
+            "Check this subject.", "Show a private essay.", "Explain that subject.")) {
+      controller.message(jwt, thread, UUID.randomUUID(), new AiController.Message(q));
+      assertTrue(engine.runOne());
     }
+    var data = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider, times(3)).coach(anyString(), data.capture(), anyString(), anyInt());
+    var input = s.json.readTree(data.getValue());
+    assertTrue(input.has("focusIndex"));
+    assertEquals(0, input.path("focusIndex").asInt());
+    assertFalse(data.getValue().contains("Discard this"));
+    var reply = engine.messages("alice", thread, null).get(3);
+    assertEquals("PRIVACY", reply.get("responseKind"));
+    assertTrue(reply.get("text").toString().startsWith("I can’t share"));
+    when(http.call(eq("POST"), contains("/retrieval/verify-batch"), any()))
+        .thenReturn(Map.of("validations", Map.of(retrieval.toString(), false)));
+    var hidden = engine.messages("alice", thread, null).get(3);
+    assertEquals("UNAVAILABLE", hidden.get("groundingStatus"));
+    assertFalse(hidden.containsKey("responseKind"));
+    assertFalse(hidden.containsKey("citations"));
   }
 
   @Test
@@ -509,9 +714,14 @@ class AiIntegrationTest {
       assertTrue(engine.runOne());
     }
     var data = org.mockito.ArgumentCaptor.forClass(String.class);
-    verify(provider, times(6)).generate(anyString(), data.capture(), anyString(), anyInt());
+    verify(provider, times(6)).coach(anyString(), data.capture(), anyString(), anyInt());
     var input = s.json.readTree(data.getValue());
+    assertEquals(6, input.path("focusIndex").asInt());
     assertEquals("Giải thích câu 6", input.path("question").asString());
+    assertFalse(input.has("rubric"));
+    assertFalse(input.has("learnerContext"));
+    assertEquals("en", input.path("defaultLanguage").asString());
+    verify(provider, never()).generate(anyString(), anyString(), anyString(), anyInt());
     var history = input.path("history");
     assertEquals(8, history.size());
     var saved = engine.messages("alice", thread, null);
@@ -520,6 +730,47 @@ class AiIntegrationTest {
       assertEquals(i % 2 == 0 ? "USER" : "ASSISTANT", history.get(i).path("role").asString());
       assertEquals(saved.get(i + 2).get("text"), history.get(i).path("text").asString());
     }
+  }
+
+  @Test
+  void coachKeepsLanguageFallbackSeparateFromCurrentQuestionAndExcludesGrading() {
+    UUID id = UUID.randomUUID();
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenReturn(
+            Map.of(
+                "jobId",
+                id.toString(),
+                "attemptId",
+                attempt.toString(),
+                "selectedSkillId",
+                "writing.task2",
+                "preferredLanguage",
+                "vi",
+                "projection",
+                Map.of("status", "CURRENT_AS_OF", "revision", 2)));
+    String question = "In English, correct only the verb in 'Many residents travels by bus'.";
+    controller.enqueue(id, "alice", attempt, null, "COACH", Map.of("question", question));
+    assertTrue(engine.runOne());
+    var instructions = org.mockito.ArgumentCaptor.forClass(String.class);
+    var data = org.mockito.ArgumentCaptor.forClass(String.class);
+    verify(provider).coach(instructions.capture(), data.capture(), anyString(), anyInt());
+    var input = s.json.readTree(data.getValue());
+    assertEquals("vi", input.path("defaultLanguage").asString());
+    assertEquals(question, input.path("question").asString());
+    assertFalse(input.has("learnerContext"));
+    assertFalse(input.has("rubricVersion"));
+    assertFalse(instructions.getValue().contains("supplied criteria"));
+    assertFalse(instructions.getValue().contains("Explain feedback and hints in Vietnamese"));
+    assertTrue(
+        instructions.getValue().contains("explicit request for English or Vietnamese first"));
+    assertTrue(
+        instructions.getValue().contains("new example in the current question takes priority"));
+    var job = s.one("SELECT to_jsonb(j)::text FROM ai_job j WHERE id=:id", Map.of("id", id));
+    assertEquals("COMPLETED", job.get("state"));
+    var result = s.json.valueToTree(job.get("result"));
+    assertEquals("grounded-coach-v6.0", result.path("promptVersion").asString());
+    for (String key : List.of("criteria", "findings", "scoreEstimate", "passed"))
+      assertFalse(result.has(key));
   }
 
   @Test
@@ -562,16 +813,17 @@ class AiIntegrationTest {
         jwt, thread, UUID.randomUUID(), new AiController.Message("Can you give me a hint?"));
     assertTrue(engine.runOne());
     var data = org.mockito.ArgumentCaptor.forClass(String.class);
-    verify(provider, times(2)).generate(anyString(), data.capture(), anyString(), anyInt());
+    verify(provider, times(2)).coach(anyString(), data.capture(), anyString(), anyInt());
     var input = s.json.readTree(data.getValue());
     assertEquals("Can you give me a hint?", input.path("question").asString());
+    assertFalse(input.has("focusIndex"));
     assertEquals(1, input.path("history").size());
     assertEquals("How do I check agreement?", input.path("history").get(0).path("text").asString());
     assertEquals(
         2L,
         s.db
             .sql(
-                "SELECT count(*) FROM ai_call_usage WHERE feature='COACH' AND prompt_version='grounded-coach-v1'")
+                "SELECT count(*) FROM ai_call_usage WHERE feature='COACH' AND prompt_version='grounded-coach-v6.0'")
             .query(Long.class)
             .single());
   }
@@ -799,7 +1051,7 @@ class AiIntegrationTest {
             .param("id", id)
             .query(String.class)
             .single());
-    verify(provider, never()).generate(anyString(), anyString(), anyString(), anyInt());
+    verify(provider, never()).coach(anyString(), anyString(), anyString(), anyInt());
   }
 
   @Autowired KnowledgeGenerationService knowledge;
@@ -951,6 +1203,46 @@ class AiIntegrationTest {
                 DomainProblem.class,
                 () -> KnowledgeGenerationService.validate(good.body(), request.sources()))
             .code);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void interruptedIndexingKeepsUnknownBillingAndBlocksReplay(boolean timeout) {
+    String text = "Synthetic reviewed chunk.";
+    var command =
+        new AiController.Embedding(
+            UUID.randomUUID(),
+            AiStore.hash(AiStore.hash(text) + ":curated-v1:text-embedding-3-small:1536"),
+            text,
+            "text-embedding-3-small");
+    var lost =
+        new com.openai.errors.OpenAIIoException(
+            "private details",
+            timeout ? new java.net.SocketTimeoutException() : new java.io.EOFException());
+    doThrow(lost).when(provider).embedForIndex(anyString(), anyString());
+    var failure = assertThrows(DomainProblem.class, () -> controller.embed(command));
+    assertEquals(timeout ? "AI_EMBEDDING_TIMEOUT" : "AI_EMBEDDING_IO_UNKNOWN", failure.code);
+    assertFalse(failure.getMessage().contains("private details"));
+    var sameChunk =
+        new AiController.Embedding(UUID.randomUUID(), command.fingerprint(), text, command.model());
+    assertEquals(
+        "AI_CALL_OUTCOME_UNKNOWN",
+        assertThrows(DomainProblem.class, () -> controller.embed(sameChunk)).code);
+    verify(provider).embedForIndex(anyString(), anyString());
+    assertEquals(
+        "AI_CALL_OUTCOME_UNKNOWN",
+        s.db
+            .sql("SELECT status FROM ai_call_usage WHERE logical_job_id=:id")
+            .param("id", command.id())
+            .query(String.class)
+            .single());
+    assertEquals(
+        "UNKNOWN",
+        s.db
+            .sql("SELECT state FROM ai_quota_reservation WHERE logical_job_id=:id")
+            .param("id", command.id())
+            .query(String.class)
+            .single());
   }
 
   @Test
@@ -1283,5 +1575,62 @@ class AiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(s.json(body)))
         .andExpect(status().isForbidden());
+  }
+
+  private void profileUnavailable() {
+    when(http.get(contains("/internal/profile/learner-context")))
+        .thenThrow(
+            AiStore.error(503, "SERVICE_TEMPORARILY_UNAVAILABLE", "Synthetic profile outage"));
+  }
+
+  private org.springframework.security.oauth2.jwt.Jwt coachUser(String owner) {
+    return org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture")
+        .header("alg", "none")
+        .subject(owner)
+        .build();
+  }
+
+  @Test
+  void coachReplayAndPeerIsolation() {
+    profileUnavailable();
+    var user = coachUser("alice");
+    var thread =
+        UUID.fromString(
+            controller
+                .createThread(
+                    user, UUID.randomUUID(), new AiController.ThreadInput(attempt, "COACH"))
+                .get("id")
+                .toString());
+    var key = UUID.randomUUID();
+    var question = new AiController.Message("Explain subject agreement.");
+    var sent = controller.message(user, thread, key, question).getBody();
+    assertEquals(
+        sent.get("id").toString(),
+        controller.message(user, thread, key, question).getBody().get("id").toString());
+    assertTrue(engine.runOne());
+    assertFalse(engine.runOne());
+    verify(provider).coach(anyString(), anyString(), anyString(), anyInt());
+    assertThrows(DomainProblem.class, () -> controller.thread(coachUser("bob"), thread));
+    assertTrue(engine.messages("bob", thread, null).isEmpty());
+  }
+
+  @Test
+  void coachEmptyRetrievalBlocksGeneration() {
+    profileUnavailable();
+    when(http.call(eq("POST"), contains("/retrieval"), any()))
+        .thenReturn(Map.of("status", "EMPTY"));
+    UUID id = UUID.randomUUID();
+    controller.enqueue(
+        id, "alice", attempt, null, "COACH", Map.of("question", "How do I improve?"));
+    assertTrue(engine.runOne());
+    assertEquals("RAG_NO_CONTEXT", controller.ownJob(coachUser("alice"), id).get("errorCode"));
+    verify(provider, never()).coach(anyString(), anyString(), anyString(), anyInt());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+  void coachTopic(int number) throws Exception {
+    profileUnavailable();
+    CoachTopics.run(this, coachUser("alice"), number);
   }
 }

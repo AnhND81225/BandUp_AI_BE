@@ -20,6 +20,10 @@ public class DisabledProvider implements AiProvider {
     }
   }
 
+  public Coach coach(String instructions, String data, String model, int maxOutput) {
+    throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
+  }
+
   public Text generate(String instructions, String data, String model, int maxOutput) {
     throw new ProviderFailure("AI_PROVIDER_NOT_CONFIGURED", null);
   }

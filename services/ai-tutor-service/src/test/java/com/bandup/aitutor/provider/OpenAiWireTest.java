@@ -21,6 +21,8 @@ class OpenAiWireTest {
   final AtomicReference<String> response = new AtomicReference<>();
   final AtomicInteger calls = new AtomicInteger();
   int status = 200;
+  volatile boolean disconnect;
+  volatile boolean stall;
 
   @BeforeEach
   void start() throws Exception {
@@ -30,6 +32,11 @@ class OpenAiWireTest {
         exchange -> {
           calls.incrementAndGet();
           request.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          if (stall) java.util.concurrent.locks.LockSupport.parkNanos(900_000_000);
+          if (disconnect || stall) {
+            exchange.close();
+            return;
+          }
           byte[] bytes = response.get().getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(status, bytes.length);
@@ -51,6 +58,69 @@ class OpenAiWireTest {
   void close() {
     provider.close();
     server.stop(0);
+  }
+
+  @Test
+  void lostCoachConnectionDoesNotReplay() {
+    disconnect = true;
+    var failure =
+        assertThrows(
+            com.openai.errors.OpenAIIoException.class,
+            () -> provider.coach("test", "example", "test-model", 256));
+    assertEquals("COACH_PROVIDER_IO_UNKNOWN", ProviderFailure.coachCode(failure));
+    assertEquals("AI_CALL_OUTCOME_UNKNOWN", ProviderFailure.safeCode(failure));
+    assertEquals(1, calls.get());
+  }
+
+  @Test
+  void indexingConnectionLossIsNotReplayed() {
+    disconnect = true;
+    var ex =
+        assertThrows(
+            com.openai.errors.OpenAIIoException.class,
+            () -> provider.embedForIndex("fixture", "test-model"));
+    assertEquals("AI_EMBEDDING_IO_UNKNOWN", ProviderFailure.indexCode(ex));
+    assertEquals(1, calls.get());
+  }
+
+  @Test
+  void indexingClassifiesNestedTransportFailuresWithoutExposingDetails() {
+    Map<String, java.io.IOException> causes =
+        Map.of(
+            "AI_EMBEDDING_DNS",
+            new java.net.UnknownHostException(),
+            "AI_EMBEDDING_TLS",
+            new javax.net.ssl.SSLException("private"),
+            "AI_EMBEDDING_CONNECT",
+            new java.net.ConnectException(),
+            "AI_EMBEDDING_TIMEOUT",
+            new java.net.SocketTimeoutException());
+    causes.forEach((code, cause) -> {
+      var failure =
+          new com.openai.errors.OpenAIIoException("private", new java.io.IOException(cause));
+      assertEquals(code, ProviderFailure.indexCode(failure));
+      assertEquals("AI_CALL_OUTCOME_UNKNOWN", ProviderFailure.safeCode(failure));
+    });
+  }
+
+  @Test
+  void slowQueryKeepsBillingUnknownWithoutRetry() {
+    stall = true;
+    try (var slow =
+        new OpenAiProvider(
+            OpenAIOkHttpClient.builder()
+                .apiKey("fixture")
+                .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1")
+                .maxRetries(0)
+                .timeout(Duration.ofMillis(400))
+                .build())) {
+      var failure =
+          assertThrows(
+              com.openai.errors.OpenAIIoException.class, () -> slow.embed("example", "test-model"));
+      assertEquals("COACH_PROVIDER_TIMEOUT", ProviderFailure.coachCode(failure));
+      assertEquals("AI_CALL_OUTCOME_UNKNOWN", ProviderFailure.safeCode(failure));
+      assertEquals(1, calls.get());
+    }
   }
 
   @Test
@@ -81,6 +151,40 @@ class OpenAiWireTest {
     assertEquals(512, sent.path("max_output_tokens").asInt());
     assertEquals("json_schema", sent.path("text").path("format").path("type").asString());
     assertTrue(sent.path("text").path("format").path("strict").asBoolean());
+    assertEquals(1, calls.get());
+  }
+
+  @Test
+  void coachWireRequiresDispositionAndLanguage() {
+    respond(
+        Map.of(
+            "reply",
+            "Many students go.",
+            "kind",
+            "ANSWER",
+            "language",
+            "EN",
+            "citations",
+            List.of(Map.of("evidenceId", "S1-E1"))));
+    var result =
+        provider.coach("Answer only the question", "Synthetic question", "test-model", 512);
+    assertEquals("Many students go.", result.body().reply);
+    assertEquals(1, result.body().citations.size());
+    assertEquals(100, result.usage().input());
+    var sent = json.readTree(request.get());
+    var format = sent.path("text").path("format");
+    assertFalse(sent.path("store").asBoolean());
+    assertTrue(format.path("strict").asBoolean());
+    var fields = format.path("schema").path("properties");
+    assertEquals(4, fields.size());
+    assertTrue(fields.has("kind") && fields.has("language"));
+    assertEquals(CoachReply.Kind.ANSWER, result.body().kind);
+    assertEquals("S1-E1", result.body().citations.getFirst().evidenceId);
+    String schema = format.path("schema").toString();
+    assertTrue(schema.contains("evidenceId"));
+    assertFalse(schema.contains("sourceId") || schema.contains("quote"));
+    assertFalse(schema.contains("chunkId") || schema.contains("documentVersionId"));
+    assertTrue(fields.has("reply") && fields.has("citations"));
     assertEquals(1, calls.get());
   }
 

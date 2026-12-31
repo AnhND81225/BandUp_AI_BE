@@ -24,6 +24,10 @@ public interface AiProvider {
 
   record Text(Feedback body, Usage usage) {}
 
+  record Coach(CoachReply body, Usage usage) {}
+
+  Coach coach(String instructions, String data, String model, int maxOutput);
+
   record Knowledge(KnowledgeOutput body, Usage usage) {}
 
   Knowledge generateKnowledge(String instructions, String data, String model, int maxOutput);
@@ -40,4 +44,8 @@ public interface AiProvider {
   Text generate(String instructions, String data, String model, int maxOutput);
 
   Vector embed(String text, String model);
+
+  default Vector embedForIndex(String text, String model) {
+    return embed(text, model);
+  }
 }

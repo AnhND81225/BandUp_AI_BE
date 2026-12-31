@@ -43,7 +43,7 @@ def run(request,expect,compose,gateway,learner,other,writing_attempt,publisher):
     saved=get('/ai/coach/threads/'+thread['id'])['messages'][-1]
     assert saved['jobId']==job['id'] and saved['groundingStatus']=='GROUNDED'
     assert saved['citations']==reply['result']['citations'] and saved['citations']
-    assert saved['providerMode']=='SIMULATED' and reply['result']['promptVersion']=='grounded-coach-v1'
+    assert saved['providerMode']=='SIMULATED' and reply['result']['promptVersion']=='grounded-coach-v6.0'
     print('PASS M15 saved Coach citations and provider provenance',flush=True)
     # Match the synthetic writing objective so the deterministic provider cites this version.
     def publish(path, body, status=200):
@@ -68,7 +68,7 @@ def run(request,expect,compose,gateway,learner,other,writing_attempt,publisher):
     answer = wait(coached, 'Coach citation for the direct upload')['result']
     assert answer['providerMode'] == 'SIMULATED'
     citation = next(c for c in answer['citations'] if c['documentVersionId'] == ready['versionId'])
-    assert citation['chunkId'] and citation['quote'] == rule
+    assert citation['chunkId'] and citation['quote'] == 'Support a position with reasons.'
     before = get(path)['messages']
     assert before[-1]['jobId'] == job['id'] and before[-1]['citations'] == answer['citations']
     assert before[-1]['groundingStatus'] == 'GROUNDED' and before[-2]['text'] == question

@@ -38,7 +38,68 @@ class AiMigrationCompatibilityTest {
             .query(String.class)
             .single();
     var upgrade = Flyway.configure().dataSource(datasource).load();
-    assertEquals(8, upgrade.migrate().migrationsExecuted);
+    assertEquals(21, upgrade.migrate().migrationsExecuted);
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v6.0' AND instructions LIKE '%unrelated numbers%' AND instructions LIKE '%clarifyDraftReference%' AND instructions LIKE '%evidenceId%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v5.4' AND instructions LIKE '%clarifyDraftReference%' AND instructions LIKE '%universal factual claim%' AND instructions LIKE '%evidenceId%' AND instructions LIKE '%quoted commands%' AND instructions LIKE '%substitution request%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v5.3' AND instructions LIKE '%evidenceId%' AND instructions LIKE '%rewriteOnly%' AND instructions NOT LIKE '%chunkId%' AND instructions NOT LIKE '%sourceId%' AND instructions NOT LIKE '%documentVersionId%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v5.2' AND instructions LIKE '%sourceId%' AND instructions NOT LIKE '%chunkId%' AND instructions NOT LIKE '%documentVersionId%' AND instructions NOT LIKE '%both identifiers%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v5.1' AND instructions LIKE '%sourceExampleCitation%' AND instructions LIKE '%natural Vietnamese%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql(
+                "SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v4.6' AND instructions LIKE '%originalDraftPhrase%' AND instructions LIKE '%same conclusion%' AND instructions LIKE '%natural Vietnamese%'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v4.2'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v4.1'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v4'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v3'")
+            .query(Long.class)
+            .single());
+    assertEquals(
+        1L,
+        db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v2'")
+            .query(Long.class)
+            .single());
     assertEquals(
         1L,
         db.sql("SELECT count(*) FROM prompt_version WHERE id='grounded-coach-v1'")

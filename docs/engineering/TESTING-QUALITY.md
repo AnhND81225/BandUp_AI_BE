@@ -8,6 +8,8 @@ Version 4.0 | 02/12/2026 | Proposed design; evidence status in MASTER.md.
 - Integration: PostgreSQL with Testcontainers, Flyway, Kafka duplicate/outbox recovery, provider mock, object storage.
 - UI: Vitest, React component tests, Playwright critical flows, responsive/keyboard/accessibility.
 - E2E: user registers, submits writing/speaking, receives evidence-backed feedback, self-corrects, profile updates, targeted task appears.
+- Disposable Docker checks use the project tag from the backend runner. The existing Compose teardown handles the temporary stack and its own test volumes. Image cleanup runs only after teardown succeeds. It checks project format, repository allowlist and container references before removing exact tags without force, parent pruning or global cache cleanup. A hard kill can leave resources behind. Run `python3 -m unittest discover -s scripts -p 'test_stack_images.py'` to verify the guards.
+
 - Content gates: rights metadata, answer evidence, correctness, versioning, human review.
 - AI eval: human-labeled examples, error precision, rubric agreement, uncertain output, prompt injection, non-hallucinated evidence and repeatability.
 - Security: cross-account access, untrusted tool args, deletion, upload validation, admin role, secret scans.
